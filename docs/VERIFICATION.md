@@ -1,21 +1,26 @@
 # Verification record
 
-## Minecraft 26.4.1 · 0.5.2-alpha · Java 25
+## Fabricated Backpacks 1.0.1
 
-The December 28 development builds are for local playtesting. Use one loader on both the client and server. The [build guide](BUILDING.md) lists the dependencies and commands.
+All 12 [release builds](RELEASES.md) passed automated server and client checks on Java 25. Each Minecraft version used its own builds and test worlds.
 
-### Checks after the animation work
+| Minecraft | Fabric | Quilt | NeoForge | Forge |
+| --- | --- | --- | --- | --- |
+| 26.4.1 | Passed | Passed | Passed | Passed |
+| 26.4 | Passed | Passed | Passed | Passed |
+| 26.3 | Passed | Passed | Passed | Passed |
 
-- Fabric passed 18 conduit GameTests. The in-game workbench used a real steam engine, a placed bag with a tank and battery, and all three strands. The placed and worn appearance checks covered dye, armor, the front display, lid reversal and changes of facing.
-- Forge and NeoForge each passed four mod server scenarios and the vanilla control. Both live clients exercised the menus, water filter, front decoration, transfers and an engine sending power through a connected bundle. NeoForge ran with JEI.
-- The Quilt client loaded the packaged JAR in an isolated instance and passed the same machine and bag checks.
-- The asset audit checked 76 items and 414 resources against Minecraft 26.4.1. The four JARs passed archive checks and shared the same game assets and data. The local copies and SHA256SUMS are under `build/playtest/0.5.2-alpha+mc26.4.1/`.
+### What the checks covered
 
-[Watch the in-game demonstration](media/26.4.1/connected-workbench.mp4). The setup uses an isolated world and simulated viewer changes to show the bag opening. The lights show successful transfers at the ends of a connection. They do not trace a path through every intermediate block.
+- Fabric and Quilt each ran 169 mod GameTests per version. The Fabric suite includes 27 machine checks. Forge and NeoForge each ran four mod scenarios plus the vanilla control.
+- The Fabric client opened the backpack, used upgrades, saved and reopened a world in a new process, checked JEI and connected two players over TCP. A separate first-use walkthrough captured 32 screens per version, including narrow layouts.
+- Quilt, Forge and NeoForge clients exercised the bag and machine menus, filters, transfers and a steam engine connected to a bundle. NeoForge also loaded JEI.
 
-### Earlier development run
+The client runs used OpenGL with audio routed to a null output. These checks cover game behavior and rendered screens. They do not establish Vulkan compatibility, audible sound quality or manual playtesting. The automated reports leave manual acceptance unset.
 
-Before the final pocket and animation edits, the four-loader run passed with 343 unit cases, 169 Fabric mod GameTests including 27 machine checks, and 169 Quilt mod GameTests. The run included the Fabric walkthrough, a separate JVM restart, JEI and two-player automation. Those results apply to that earlier build. The last edits received the focused checks above. Manual release acceptance and publication remain outstanding.
+Each installable JAR has a matching `.release.json` report. Compare its SHA-256 with the JAR and the entry in `SHA256SUMS`. The [build guide](BUILDING.md) explains how to repeat the checks.
+
+[See six gameplay GIFs](GALLERY.md)
 
 <details>
 <summary>Historical Fabric 26.2 verification</summary>
