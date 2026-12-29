@@ -1,0 +1,112 @@
+// Shared source layout for the independent Forge and NeoForge builds.
+def repo = file('../..')
+def loader = projectDir.name
+def versions = new Properties()
+new File(repo, 'gradle.properties').withInputStream { versions.load(it) }
+version = versions.mod_version
+group = 'com.kadamitas'
+ext.minecraftVersion = versions.minecraft_version
+ext.jeiVersion = versions.jei_version
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+// Prefer loader overrides, then shared native bindings, then the common production source.
+// Adapt loader imports, item remainders and the menu holder accessor. Registration lives in Java.
+def preparePort = tasks.register('preparePort', Sync) {
+    into layout.buildDirectory.dir('generated/port/java')
+    include '**/*.java'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from 'src/main/java'
+    from(['../shared/src/main/java', new File(repo, 'src/main/java'), new File(repo, 'src/client/java')]) {
+        exclude '**/FabricatedBackpacksClient.java', '**/client/automation/ConduitBlockModel.java'
+        if (loader == 'forge') exclude '**/FabricatedBackpacksJeiPlugin.java'
+        filteringCharset = 'UTF-8'
+        filter { String line ->
+            line = line.replace('InventoryStorage', 'ContainerStorage').replace('.getRecipeRemainder()', '.getCraftingRemainingItem()')
+            if (!line.startsWith('import ')) {
+                return line.replace('com.kadamitas.fabricatedbackpacks.resource.ResourceComponents.EXPERIENCE','com.kadamitas.fabricatedbackpacks.resource.ExperienceFluid.EXPERIENCE')
+                    .replace('ResourceComponents.EXPERIENCE','com.kadamitas.fabricatedbackpacks.resource.ExperienceFluid.EXPERIENCE')
+                    .replaceAll(/((BackpackMenus|ConduitMenus|SteamEngineMenus)\.(BACKPACK|EQUIPMENT|CONDUIT|STEAM_ENGINE|SIDES))\b(?!\.)/, '$1.type()')
+            }
+            def platform = 'import com.kadamitas.fabricatedbackpacks.platform.'
+            def type = line.substring(line.lastIndexOf('.') + 1)
+            if (line.startsWith('import net.fabricmc.fabric.api.transfer.v1.client.')) return platform + 'client.' + type
+            if (line.startsWith('import net.fabricmc.fabric.api.transfer.v1.') ||
+                    line.startsWith('import net.fabricmc.fabric.api.lookup.v1.block.') ||
+                    line.startsWith('import team.reborn.energy.api.')) return platform + 'transfer.' + type
+            if (line.startsWith('import net.fabricmc.fabric.api.networking.v1.') ||
+                    line.startsWith('import net.fabricmc.fabric.api.client.networking.v1.')) return platform + 'network.' + type
+            return line
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java.setSrcDirs([preparePort])
+        resources {
+            srcDir new File(repo, 'src/main/resources')
+            srcDir '../shared/src/main/resources'
+            exclude 'fabric.mod.json'
+        }
+    }
+    serverGameTest {
+        java.srcDir '../shared/src/serverGameTest/java'
+        resources.srcDir '../shared/src/serverGameTest/resources'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+configurations {
+    serverGameTestImplementation.extendsFrom implementation
+    serverGameTestRuntimeOnly.extendsFrom runtimeOnly
+    serverGameTestCompileOnly.extendsFrom compileOnly
+    serverGameTestAnnotationProcessor.extendsFrom annotationProcessor
+}
+
+tasks.named('processServerGameTestResources') {
+    from(new File(repo, 'src/gametest/resources')) {
+        include 'data/fabricated_backpacks_tests/structure/platform.nbt'
+    }
+}
+
+tasks.named('processResources') {
+    inputs.property 'modVersion', project.version
+    inputs.property 'minecraftVersion', minecraftVersion
+    inputs.property 'loaderVersion', project.property(loader + '_version')
+    filesMatching('META-INF/*mods.toml') {
+        expand mod_version: project.version, minecraft_version: minecraftVersion, loader_version: project.property(loader + '_version')
+    }
+
+}
+
+repositories {
+    maven {
+        url = 'https://maven.blamejared.com'
+        content { includeGroup 'mezz.jei'; includeGroup 'net.mezzdev.config' }
+    }
+    mavenCentral()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-Xmaxerrs', '800'])
+    options.compilerArgs.addAll(['-Xlint:deprecation', '-Xlint:unchecked'])
+}
+
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from(new File(repo, 'LICENSE')) {
+        into 'META-INF'
+        rename { 'LICENSE-fabricated-backpacks.txt' }
+    }
+}
+
+tasks.named('jar', Jar) {
+    manifest.attributes('Implementation-Version': project.version)
+}
+if (file('../shared/client.gradle').exists()) apply from: '../shared/client.gradle'

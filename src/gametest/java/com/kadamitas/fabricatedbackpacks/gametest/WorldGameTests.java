@@ -84,6 +84,11 @@ public final class WorldGameTests {
 
     public static void spawnLifecycle(GameTestHelper helper) {
         var enabled = rules("{}").carriers();
+        var disabled = rules("{\"enabled\":false}");
+        Mob excluded = zombie(helper);
+        helper.assertFalse(WorldBackpacks.evaluate(excluded, 0, rules("{\"colors\":{},\"lootTables\":{}}").carriers(),
+                RandomSource.create(1)), "A monster absent from both maps cannot spawn with a backpack");
+        excluded.discard();
         Mob denied = zombie(helper);
         helper.assertFalse(WorldBackpacks.evaluate(denied, 0, rules("{\"spawnChance\":0}").carriers(), RandomSource.create(1)), "A zero spawn chance gives no backpack");
         helper.assertFalse(WorldBackpacks.evaluate(denied, 0, enabled, RandomSource.create(1)), "An evaluated mob cannot reroll after a rule change");
@@ -112,8 +117,15 @@ public final class WorldGameTests {
             natural.tick();
             helper.assertTrue(WorldBackpacks.isCarrier(natural), "The real Mob.tick injection performs the queued assignment");
             String identity = BagInventory.of(natural.getItemBySlot(EquipmentSlot.CHEST)).identity();
+            BackpackConfig.configure(disabled);
             natural.tick();
-            helper.assertValueEqual(BagInventory.of(natural.getItemBySlot(EquipmentSlot.CHEST)).identity(), identity, "Subsequent ticks retain one carrier identity");
+            helper.assertValueEqual(BagInventory.of(natural.getItemBySlot(EquipmentSlot.CHEST)).identity(), identity, "Disabling spawns preserves existing carriers");
+            Mob later = zombie(helper);
+            later.finalizeSpawn(helper.getLevel(), new DifficultyInstance(Difficulty.NORMAL, 0, 0, 0), MobSpawnType.NATURAL, null);
+            later.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            later.tick();
+            helper.assertTrue(later.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "Disabling carrier spawns wins even with chance one");
+            later.discard();
             var dropChances = natural.saveWithoutId(new CompoundTag()).getList("ArmorDropChances", net.minecraft.nbt.Tag.TAG_FLOAT);
             helper.assertValueEqual(dropChances.size(), 4, "Vanilla serializes every real armor-drop probability");
             helper.assertValueEqual(dropChances.getFloat(EquipmentSlot.CHEST.getIndex()), 0f, "Vanilla chest-drop probability is suppressed");

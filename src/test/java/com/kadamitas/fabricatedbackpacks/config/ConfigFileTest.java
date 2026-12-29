@@ -28,6 +28,8 @@ class ConfigFileTest {
         assertEquals(0, changed.capacity(BackpackTier.LEATHER).upgrades());
         assertEquals(120, changed.capacity(BackpackTier.NETHERITE).slots());
         assertTrue(changed.carriers().lootTables().isEmpty());
+        assertTrue(changed.carriers().enabled(), "Pre-1.1.0 files inherit enabled carriers");
+        assertFalse(ConfigFile.decode("{\"carriers\":{\"enabled\":false}}").carriers().enabled());
         assertEquals(changed, ConfigFile.decode(ConfigFile.encode(changed)));
     }
 

@@ -29,7 +29,7 @@ import java.util.Set;
 /** Bakes original named cuboids into Minecraft-native geometry on resource reload. */
 final class NativeBackpackModel {
     private static final ResourceLocation PROFILES = BackpackRegistry.id("backpack_profiles.json");
-    private static final Set<String> MATERIALS = Set.of("body", "trim", "lining", "pocket", "fittings");
+    private static final Set<String> MATERIALS = Set.of("body", "trim", "lining", "pocket", "canvas", "fittings");
     private final List<MaterialGroup> groups;
     private final WearTransform wearTransform;
     private final FlapTransform flapTransform;
@@ -102,7 +102,7 @@ final class NativeBackpackModel {
         for (JsonElement name : profile.getAsJsonArray("flap_parts")) {
             if (!moving.add(name.getAsString())) throw new IllegalArgumentException("Repeated moving flap part");
         }
-        if (!moving.containsAll(Set.of("flap_top", "flap_lip")) || moving.size() > 20)
+        if (!moving.containsAll(Set.of("flap_top", "flap_lip")) || moving.size() > 40)
             throw new IllegalArgumentException("Incomplete or excessive flap geometry");
         JsonArray parts = profile.getAsJsonArray("parts");
         if (parts.isEmpty() || parts.size() > 96) throw new IllegalArgumentException("Invalid backpack geometry part count");

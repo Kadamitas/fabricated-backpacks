@@ -6,7 +6,7 @@ import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -30,8 +30,9 @@ public final class BackpackRendering {
                 Arrays.stream(blocks).map(Block::asItem).toArray(net.minecraft.world.item.Item[]::new));
         BlockEntityRendererRegistry.register(BackpackRegistry.BLOCK_ENTITY, BackpackBlockRenderer::new);
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, registration, context) -> {
-            if (renderer instanceof PlayerRenderer player) registration.register(new BackpackRenderLayer(player,
-                    NativeBackpackModel.load(Minecraft.getInstance().getResourceManager())));
+            if (renderer instanceof PlayerRenderer || type.getCategory() == MobCategory.MONSTER) {
+                registration.register(new BackpackRenderLayer<>(renderer, context));
+            }
         });
     }
 }

@@ -1,0 +1,46 @@
+// Bridge the Fabric 1.21.1 client registration calls to native events. Keep browser
+// state, handlers and all screen behavior in the same files as the Fabric client.
+tasks.named('preparePort', Sync) {
+    filesMatching(['**/client/automation/SteamEngineRenderer.java', '**/client/render/BackpackBlockRenderer.java']) {
+        filter { String line ->
+            line.replace('final class ', 'public final class ')
+                .replace('    SteamEngineRenderer(', '    public SteamEngineRenderer(')
+                .replace('    BackpackBlockRenderer(', '    public BackpackBlockRenderer(')
+        }
+    }
+    filesMatching('**/client/browser/BrowserBookmarks.java') {
+        filter { String line ->
+            line.replace('import net.fabricmc.loader.api.FabricLoader;',
+                'import com.kadamitas.fabricatedbackpacks.platform.ConfigPaths;')
+                .replace('FabricLoader.getInstance().getConfigDir()', 'ConfigPaths.configDir()')
+        }
+    }
+    filesMatching('**/client/browser/RecipeBrowserClient.java') {
+        def omit = false
+        filter { String line ->
+            if (line.contains('ResourceLocation reload =')) omit = true
+            if (omit && line.trim() == '}') omit = false
+            if (omit) return null
+            line
+        }
+    }
+    filesMatching(['**/client/browser/RecipeBrowserClient.java', '**/client/browser/BrowserScreenHooks.java',
+                   '**/client/screen/WorkstationControls.java', '**/client/screen/BackpackInput.java']) {
+        filter { String line ->
+            if (line.startsWith('import net.fabricmc.') && !line.endsWith('.ClientPlayNetworking;')) return null
+            def hooks = 'com.kadamitas.fabricatedbackpacks.platform.client.ClientHooks'
+            if (line.startsWith('        ClientPlayConnectionEvents.JOIN')) return null
+            if (line.startsWith('        ClientPlayConnectionEvents.DISCONNECT'))
+                return '        ' + hooks + '.onDisconnect(() -> { refresh(); recipeBookCollections = null; });'
+            // Resource reloads and tags fire via each loader's listeners.
+            line.replace('static void refresh() {', 'public static void refresh() {')
+                .replace('ClientTickEvents.END_CLIENT_TICK.register', hooks + '.onTick')
+                .replace('KeyBindingHelper.registerKeyBinding', hooks + '.key')
+                .replace('ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {',
+                    hooks + '.onScreenInit((screen, install) -> { var client = net.minecraft.client.Minecraft.getInstance(); int width = screen.width;')
+                .replace('add(controls, screen, ', 'add(controls, screen, install, ')
+                .replace('controls, Screen screen, int action', 'controls, Screen screen, java.util.function.Consumer<net.minecraft.client.gui.components.AbstractWidget> install, int action')
+                .replace('Screens.getButtons(screen).add(', 'install.accept(')
+        }
+    }
+}

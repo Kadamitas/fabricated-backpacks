@@ -1,9 +1,14 @@
 # Changelog
 
-## 1.0.0+mc1.21.1 (unreleased)
+## 1.1.0+mc1.21.1
 
-- Set the planned release version to 1.0.0 without the alpha suffix.
-- Keep the legacy Minecraft 1.21.1 target unchanged. Release verification is still pending.
+- Update all six tiers with stitched leather, tier-specific fittings and a rolled flax sleeping mat that lifts with the lid.
+- Show equipped backpacks on mob carriers. New configurations enable carriers with a 1% spawn chance for eligible mobs. Existing settings still apply.
+- Add separate Quilt, Forge and NeoForge builds alongside Fabric. The [installation table](README.md#installation) lists the dependencies for each loader.
+
+## 1.0.0+mc1.21.1
+
+- Release the Fabric 1.21.1 port for Java 21 with optional Cobblemon 1.7.3 compatibility.
 
 ## 0.5.2-alpha+mc1.21.1
 

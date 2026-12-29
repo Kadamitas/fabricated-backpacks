@@ -60,7 +60,7 @@ public final class WorldBackpacks {
 
     public static void onFinalize(Mob mob, DifficultyInstance difficulty, MobSpawnType reason) {
         if (mob.level().isClientSide() || mob.getType().getCategory() != MobCategory.MONSTER
-                || reason == MobSpawnType.CONVERSION
+                || reason == MobSpawnType.CONVERSION || !BackpackConfig.get().carriers().enabled()
                 || mob.getAttachedOrElse(WorldComponents.SPAWN_CHECKED, false)) return;
         // Subclasses add ordinary armor after Mob.finalizeSpawn returns; inspect equipment next tick.
         mob.setAttached(WorldComponents.PENDING_DIFFICULTY, difficulty.getEffectiveDifficulty());
@@ -91,14 +91,17 @@ public final class WorldBackpacks {
     /** Deterministic entry point used by the deferred spawn hook and server tests. Never rerolls a mob. */
     public static boolean evaluate(Mob mob, double difficulty, ServerConfig.Carriers rules, RandomSource random) {
         rules.minimumTier(difficulty); // Validate before changing the persisted evaluation marker.
-        if (!(mob.level() instanceof ServerLevel) || mob.getAttachedOrElse(WorldComponents.SPAWN_CHECKED, false)) return false;
+        if (!rules.enabled() || !(mob.level() instanceof ServerLevel)
+                || mob.getAttachedOrElse(WorldComponents.SPAWN_CHECKED, false)) return false;
         mob.setAttached(WorldComponents.SPAWN_CHECKED, true);
         if (!mob.isAlive() || mob.getType().getCategory() != MobCategory.MONSTER || !mob.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
-                || mob instanceof Raider raider && raider.hasRaid() || random.nextDouble() >= rules.spawnChance()) return false;
+                || mob instanceof Raider raider && raider.hasRaid()) return false;
+        String type = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
+        if (!rules.colors().containsKey(type) && !rules.lootTables().containsKey(type)) return false;
+        if (random.nextDouble() >= rules.spawnChance()) return false;
         BackpackTier tier = CarrierSelection.choose(rules, difficulty, random::nextInt).orElse(null);
         if (tier == null) return false;
         BagInventory bag = BagInventory.of(new ItemStack(BackpackRegistry.item(tier)));
-        String type = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
         ServerConfig.Colors colors = rules.colors().get(type);
         if (colors != null) bag.dye(colors.body(), colors.trim());
         double healthBonus = rules.health() ? rules.healthPerTier() * (tier.ordinal() + 1) : 0;

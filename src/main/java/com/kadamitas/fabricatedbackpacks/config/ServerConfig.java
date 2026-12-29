@@ -97,7 +97,7 @@ public record ServerConfig(int format, Map<String, Capacity> capacities, Storage
         public Colors { range(body, 0, 0xffffff, "body color"); range(trim, 0, 0xffffff, "trim color"); }
     }
 
-    public record Carriers(double spawnChance, List<Integer> tierWeights, int midMinimumTier, int highMinimumTier,
+    public record Carriers(boolean enabled, double spawnChance, List<Integer> tierWeights, int midMinimumTier, int highMinimumTier,
                            double midDifficulty, double highDifficulty, boolean loot, boolean effects,
                            boolean health, boolean armor, boolean enchantments, boolean music,
                            boolean fakePlayerDrops, double dropChance, double lootingBonus,
@@ -159,7 +159,7 @@ public record ServerConfig(int format, Map<String, Capacity> capacities, Storage
             palette(colors, 0xC7C4B3, 0x666761, "skeleton"); palette(colors, 0x60824B, 0x41495D, "zombie", "zombie_villager");
             palette(colors, 0x9DAEAE, 0x455B60, "stray"); palette(colors, 0x654B80, 0x3D302E, "witch");
             palette(colors, 0x454642, 0x24251F, "wither_skeleton"); palette(colors, 0x84906A, 0xA16C5C, "zombified_piglin");
-            return new Carriers(.01, List.of(625, 250, 125, 25, 5, 1), 1, 2, 2, 4,
+            return new Carriers(true, .01, List.of(625, 250, 125, 25, 5, 1), 1, 2, 2, 4,
                     true, true, true, true, true, true, false, .5, .15,
                     List.of(1d, 1.25, 1.5, 3d, 4.5, 6d), 5, .25, .25, 4,
                     Set.of("botania:record_gaia_1", "botania:record_gaia_2"), loot, colors);

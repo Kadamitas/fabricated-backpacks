@@ -339,37 +339,65 @@ def item_icon(item: str) -> Raster:
 
 
 def leather_texture(kind: str) -> Raster:
+    """Low-contrast grain on the hide, stronger creases on folds and hand-sewn edges."""
     image = Raster(16, 16)
-    base = {"leather_body": 222, "leather_trim": 239, "leather_lining": 99, "leather_pocket": 222}[kind]
+    if kind == "leather_canvas":
+        # Undyed flax stays warm even when the leather is dyed blue or black.
+        colors = ("956239", "B8804D", "D9A060", "EBBD79", "FFD997")
+        for y, stripe in enumerate((2, 3, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 0)):
+            for x in range(16):
+                stitch = 1 if (x + y * 3) % 13 == 2 else -1 if (x - y * 2) % 17 == 0 else 0
+                image.put(x, y, colors[max(0, min(4, stripe + stitch))])
+        return image
+
+    def shade(x, y, level):
+        image.put(x, y, (level, level, level, 255))
+
     for y in range(16):
         for x in range(16):
-            # Sparse hand-positioned grain, with no seeded/random state.
-            change = -9 if (x * 7 + y * 11) % 37 == 0 else 4 if (x * 13 + y * 3) % 41 == 0 else 0
-            value = max(0, min(base + change, 255))
-            image.put(x, y, (value, value, value, 255))
+            grain = ((x * 3 + (x // 2) * 7 + y * 13 + (y // 3) * 5) % 23)
+            grain = -12 if grain < 2 else 8 if grain < 5 else 0
+            if kind == "leather_lining":
+                value = 76 + 12 * ((x + y // 2) % 3 == 0)
+            elif kind == "leather_trim":
+                value = (199, 247, 229, 217, 211, 219, 227, 222, 217, 215, 214, 202, 202, 197, 186, 148)[y]
+            else:
+                value = (204, 233, 244, 232, 231, 225, 223, 223, 218, 214, 212, 201, 202, 196, 175, 151)[y]
+                if x in (0, 15):
+                    value -= 23
+            shade(x, y, value + grain)
     if kind == "leather_pocket":
-        image.rect(0, 0, 16, 1, "ABABAB")
-        image.rect(0, 15, 16, 16, "A4A4A4")
-        for point in range(3, 14, 3):
-            image.put(point, 13, "F0F0F0")
-            image.put(2, point, "F0F0F0")
-            image.put(13, point, "F0F0F0")
-    if kind == "leather_trim":
-        for point in range(1, 16, 4):
-            image.put(3, point, "FFFFFF")
-            image.put(12, point, "FFFFFF")
+        for x in range(16):
+            shade(x, 0, 163)
+            shade(x, 1, 188)
+            shade(x, 2, 240)
+            shade(x, 15, 110)
+        for x in (0, 15):
+            for y in range(16):
+                shade(x, y, 139)
+        for x in (1, 14):
+            for y in (3, 6, 9, 12):
+                shade(x, y, 255)
+                shade(x, y + 1, 245)
+                shade(x, y + 2, 138)
+        for x in (3, 6, 9, 12):
+            shade(x, 13, 255)
+            shade(x + 1, 13, 246)
+            shade(x, 14, 131)
     return image
 
 
 def fitting_texture(tier: Tier) -> Raster:
-    image = Raster(16, 16, rgb(tier.palette[2]))
-    image.rect(0, 0, 16, 2, tier.palette[3])
-    image.rect(0, 0, 2, 16, tier.palette[1])
-    image.rect(0, 14, 16, 16, tier.palette[0])
-    image.rect(14, 2, 16, 14, tier.palette[1])
-    image.rect(2, 12, 14, 14, tier.palette[1])
-    image.line(3, 3, 10, 3, tier.palette[3])
-    image.line(3, 4, 6, 4, tier.palette[3])
+    shadow, edge, face, light = tier.palette
+    image = Raster(16, 16, rgb(face))
+    # A single glint across the bevel, with a darker lower edge and a polished center.
+    image.rect(0, 0, 16, 2, light)
+    image.rect(0, 13, 16, 16, edge)
+    image.rect(0, 15, 16, 16, shadow)
+    image.rect(0, 2, 1, 14, edge)
+    image.rect(14, 1, 16, 14, edge)
+    for x, y, length in ((2, 2, 6), (2, 3, 4), (2, 4, 2), (11, 8, 2), (10, 9, 2)):
+        image.rect(x, y, x + length, y + 1, light)
     return image
 
 
@@ -390,78 +418,98 @@ def cuboid(name, start, end, texture="body", tint=0, overrides=None, rotation=No
 
 
 def backpack_elements(tier: Tier, opened: bool):
+    """One cut pattern for the carried item, the placed shell and the wearable mesh."""
     parts = []
-    def add(name, start, end, texture="body", tint=0, **kwargs):
-        parts.append(cuboid(name, start, end, texture, tint, **kwargs))
-    # Hollow leather shell: interior faces and floor remain opaque and complete.
-    add("body_floor", (3, .5, 5), (13, 2, 12), overrides={"up": ("lining", 0)})
-    add("body_left", (3, 2, 5), (4, 11, 12), overrides={"east": ("lining", 0)})
-    add("body_right", (12, 2, 5), (13, 11, 12), overrides={"west": ("lining", 0)})
-    add("body_back", (4, 2, 11), (12, 11, 12), overrides={"north": ("lining", 0)})
-    add("body_front", (4, 2, 5), (12, 10.5, 6), overrides={"south": ("lining", 0)})
-    add("base_welt_front", (2.875, .5, 4.875), (13.125, 1.25, 5.375), "trim", 1)
-    add("base_welt_back", (2.875, .5, 11.625), (13.125, 1.25, 12.125), "trim", 1)
-    add("base_welt_left", (2.875, .5, 5.375), (3.375, 1.25, 11.625), "trim", 1)
-    add("base_welt_right", (12.625, .5, 5.375), (13.125, 1.25, 11.625), "trim", 1)
-    add("front_pocket", (4, 2.125, 2), (12, 6.625, 5.125), overrides={"north": ("pocket", 0)})
-    add("pocket_flap", (3.75, 6.625, 1.75), (12.25, 7.375, 5.125), "trim", 1)
-    add("pocket_latch", (7.375, 5.75, 1.625), (8.625, 7.375, 2), "fittings", None)
-    # Attached lower side pouches give the pack a readable rear/side silhouette.
-    # Their caps stay below the moving lid; mirroring preserves torso centering.
-    for side in ("left", "right"):
-        for name, start, end, texture, tint in (
-                ("body", (1, 2.125, 5.75), (3.25, 6.625, 10.75), "body", 0),
-                ("cap", (.875, 6.625, 5.5), (3.25, 7.25, 11), "trim", 1),
-                ("strap", (.875, 3.125, 7.625), (1.125, 7, 8.875), "trim", 1),
-                ("clasp", (.75, 4.875, 7.375), (1, 5.625, 9.125), "fittings", None),
-                ("welt", (.875, 2.125, 5.625), (3.25, 2.625, 10.875), "trim", 1)):
-            if side == "right":
-                start, end = (16 - end[0], *start[1:]), (16 - start[0], *end[1:])
-            add(f"side_pocket_{side}_{name}", start, end, texture, tint)
-    # Shoulder straps form a real gap against the rear shell.
-    for side, x in (("left", 4), ("right", 10.5)):
-        add(f"strap_{side}_upper", (x, 9.5, 11.875), (x + 1.5, 11, 13), "trim", 1)
-        add(f"strap_{side}_long", (x, 3.5, 12.375), (x + 1.5, 9.5, 13), "trim", 1)
-        add(f"strap_{side}_lower", (x, 2, 11.875), (x + 1.5, 3.5, 13), "trim", 1)
-        add(f"strap_{side}_adjuster", (x - .125, 3.5, 12.875), (x + 1.625, 4.375, 13.125), "fittings", None)
-    add("handle_left", (6, 11, 10.5), (6.75, 13.5, 11.25), "trim", 1)
-    add("handle_right", (9.25, 11, 10.5), (10, 13.5, 11.25), "trim", 1)
-    add("handle_top", (6.75, 12.75, 10.5), (9.25, 13.5, 11.25), "trim", 1)
     hinge = {"origin": [8, 11.25, 11.75], "axis": "x", "angle": 45, "rescale": False} if opened else None
-    add("flap_top", (2.75, 10.75, 4.5), (13.25, 12.125, 12.25), rotation=hinge)
-    add("flap_lip", (3, 9.125, 4.25), (13, 10.75, 5.25), "trim", 1, rotation=hinge)
-    for side, x in (("left", 5), ("right", 9.5)):
-        add(f"flap_tab_{side}", (x, 8.25, 4), (x + 1.5, 11.375, 4.5), "trim", 1, rotation=hinge)
-        # A framed buckle, not an opaque square printed on the bag.
-        for label, a, b in (
-                ("top", (x - .125, 9.75, 3.75), (x + 1.625, 10.125, 4.125)),
-                ("bottom", (x - .125, 8.625, 3.75), (x + 1.625, 9, 4.125)),
-                ("left", (x - .125, 9, 3.75), (x + .25, 9.75, 4.125)),
-                ("right", (x + 1.25, 9, 3.75), (x + 1.625, 9.75, 4.125))):
-            add(f"buckle_{side}_{label}", a, b, "fittings", None, rotation=hinge)
-    # Progression alters real geometry in addition to the material palette.
+    tints = {"body": 0, "pocket": 0, "lining": 0, "trim": 1, "canvas": None, "fittings": None}
+
+    def add(name, start, end, material="body", *, move=False, inside=None, rotation=None):
+        overrides = {inside: ("lining", 0)} if inside else None
+        parts.append(cuboid(name, start, end, material, tints[material],
+                            overrides=overrides, rotation=hinge if move else rotation))
+
+    def pair(name, start, end, material, **options):
+        add(name.format("left"), start, end, material, **options)
+        add(name.format("right"), (16 - end[0], *start[1:]), (16 - start[0], *end[1:]), material, **options)
+
+    # Hollow main compartment. The recessed back and raised welt leave room for the shoulder straps.
+    add("body_floor", (3, .625, 5), (13, 2, 12), inside="up")
+    add("body_left", (3, 2, 5), (4, 10.875, 12), inside="east")
+    add("body_right", (12, 2, 5), (13, 10.875, 12), inside="west")
+    add("body_back", (4, 2, 11), (12, 10.875, 12), inside="north")
+    add("body_front", (4, 2, 5), (12, 10.5, 6), inside="south")
+    add("base_welt_front", (2.875, .25, 4.75), (13.125, 1.375, 12.125), "trim")
+    add("base_welt_back", (3.5, 0, 5.25), (12.5, .25, 11.5), "trim")
+    pair("body_{}_binding", (2.875, 1.375, 4.75), (3.625, 10.625, 5.625), "trim")
+    pair("strap_{}_upper", (4, 9, 12), (5.625, 10.75, 13), "trim")
+    pair("strap_{}_long", (4, 3, 12.5), (5.625, 9, 13.125), "trim")
+    pair("strap_{}_lower", (4, 1.625, 12), (5.625, 3, 13), "trim")
+    pair("strap_{}_adjuster", (3.875, 3.375, 13.125), (5.75, 4.25, 13.375), "fittings")
+    pair("strap_{}_keeper", (4.375, 3.875, 13.375), (5.25, 5.25, 13.5), "trim")
+    # Folded gussets and a contrasting bound rim. Leave the center free for the live item display.
+    add("front_pocket", (4, 1.625, 2.25), (12, 6.5, 5), "body")
+    add("pocket_panel", (4.375, 1.875, 1.875), (11.625, 6.25, 2.25), "pocket")
+    add("pocket_flap", (3.875, 6.5, 2), (12.125, 7.25, 5), "trim")
+    add("pocket_fold", (4.25, 5.875, 1.625), (11.75, 6.75, 2), "trim")
+    add("pocket_latch", (7.375, 5.75, 1.5), (8.625, 6.875, 1.875), "fittings")
+    add("pocket_welt", (4.25, 1.25, 1.875), (11.75, 1.875, 4.875), "trim")
+    pair("pocket_{}_stud", (4.625, 6.125, 1.5), (5.125, 6.5, 1.625), "fittings")
+    pair("side_pocket_{}_body", (1.25, 2, 5.5), (3, 6.5, 11), "pocket")
+    pair("side_pocket_{}_cap", (1, 6.5, 5.375), (3, 7.375, 11.125), "trim")
+    pair("side_pocket_{}_fold", (1.375, 7.375, 5.875), (3, 7.75, 10.625), "body")
+    pair("side_pocket_{}_strap", (1, 3.25, 7.625), (1.25, 6.5, 8.875), "trim")
+    pair("side_pocket_{}_clasp", (.75, 4.75, 7.5), (1, 5.625, 9), "fittings")
+    pair("side_pocket_{}_welt", (1.125, 1.5, 5.625), (3, 2, 10.875), "trim")
+    pair("side_pocket_{}_strap_tip", (.875, 3.375, 8), (1, 3.875, 8.5), "fittings")
+    pair("handle_{}", (6, 11.75, 10.125), (6.75, 13.5, 11), "trim", move=True)
+    add("handle_top", (6, 13.5, 10.125), (10, 14.25, 11), "trim", move=True)
+    # The saddler's flap narrows toward the tip. Both brass frames follow the small release hinge.
+    add("flap_top", (2.75, 10.625, 4.375), (13.25, 11.875, 12.125), move=True)
+    add("flap_lip", (2.875, 9, 3.875), (13.125, 11.375, 4.375), "pocket", move=True)
+    add("flap_hem", (3.375, 8.5, 3.75), (12.625, 9.25, 4.5), "trim", move=True)
+    add("flap_point", (6.625, 8, 3.625), (9.375, 9, 4.5), "trim", move=True)
+    add("flap_seal", (7.5, 8.5, 3.375), (8.5, 9.5, 3.75), "fittings", move=True)
+    pair("flap_tab_{}", (4.25, 7.75, 3.5), (5.75, 11.875, 3.875), "trim", move=True)
+    for label, a, b in (
+            ("tongue", (4.875, 9, 3), (5.125, 10, 3.25)),
+            ("top", (4, 9.75, 3.125), (6, 10.125, 3.625)),
+            ("bottom", (4, 8.375, 3.125), (6, 8.75, 3.625)),
+            ("left", (4, 8.75, 3.125), (4.375, 9.75, 3.625)),
+            ("right", (5.625, 8.75, 3.125), (6, 9.75, 3.625))):
+        pair("buckle_{}_" + label, a, b, "fittings", move=True)
+
+    # A rolled flax blanket with stepped ends, recessed cores and two continuous tie-downs.
+    # It sits forward of the carry handle and lifts with the lid, leaving the mouth unobstructed.
+    add("bedroll", (2, 12.375, 4), (14, 14.625, 7.5), "canvas", move=True)
+    add("bedroll_crown", (2, 14.625, 4.625), (14, 15.25, 6.875), "canvas", move=True)
+    add("bedroll_base", (2, 11.875, 4.625), (14, 12.375, 6.875), "canvas", move=True)
+    pair("roll_{}_fold", (1.75, 12.625, 4.75), (2, 14.375, 6.75), "trim", move=True)
+    pair("roll_{}_core", (1.625, 13, 5.125), (1.75, 14, 6.25), "canvas", move=True)
+    pair("tie_{}_front", (4.25, 11.875, 3.75), (5.75, 14.875, 4.625), "trim", move=True)
+    pair("tie_{}_top", (4.25, 14.875, 4.375), (5.75, 15.5, 7.125), "trim", move=True)
+    pair("tie_{}_rear", (4.25, 11.875, 6.875), (5.75, 14.875, 7.75), "trim", move=True)
+    pair("tie_{}_stud", (4.75, 13.125, 3.625), (5.25, 13.625, 3.75), "fittings", move=True)
+
+    # Tier hardware grows from small heel caps to full corner guards.
     if tier.material != "leather":
-        for side, x in (("left", 3), ("right", 12)):
-            add(f"corner_{side}_front", (x, 1.25, 4.75), (x + 1, 3, 5.25), "fittings", None)
-            add(f"corner_{side}_back", (x, 1.25, 11.75), (x + 1, 3, 12.25), "fittings", None)
+        pair("corner_{}_front", (2.75, .875, 4.5), (3.875, 2.75, 5.25), "fittings")
+        pair("corner_{}_back", (2.75, .875, 11.75), (3.875, 2.75, 12.25), "fittings")
     if tier.material in ("iron", "gold", "diamond", "netherite"):
-        add("side_clip_left", (2.75, 6.125, 7.125), (3.25, 8.125, 9.125), "fittings", None)
-        add("side_clip_right", (12.75, 6.125, 7.125), (13.25, 8.125, 9.125), "fittings", None)
-    if tier.material == "gold":
-        add("gold_pocket_edge", (4, 2.125, 1.75), (12, 2.625, 2.125), "fittings", None)
-    if tier.material == "diamond":
-        add("diamond_pocket_seal", (7.375, 3.75, 1.5), (8.625, 5, 2), "fittings", None,
-            rotation={"origin": [8, 4.375, 1.75], "axis": "z", "angle": 45, "rescale": False})
+        pair("side_clip_{}", (2.625, 8.125, 5.625), (3, 9.125, 7.25), "fittings")
+        pair("pocket_{}_guard", (4, 1.5, 1.625), (5.125, 2.5, 2.375), "fittings")
+    if tier.material in ("gold", "diamond", "netherite"):
+        add(tier.material + "_pocket_edge", (5.125, 1.5, 1.75), (10.875, 2, 1.875), "fittings")
+    if tier.material in ("diamond", "netherite"):
+        pair("flap_{}_guard", (2.625, 9.25, 3.625), (3.5, 11, 4.5), "fittings", move=True)
+        pair("side_{}_guard", (.875, 6.5, 5.25), (1.5, 7.25, 6), "fittings")
     if tier.material == "netherite":
-        add("netherite_pocket_guard", (4, 2.125, 1.625), (12, 2.875, 2.125), "fittings", None)
-        add("netherite_flap_guard", (3, 11.75, 4.375), (13, 12.25, 5.375), "fittings", None, rotation=hinge)
-        add("netherite_side_guard_left", (.75, 2, 7.875), (1.25, 4.375, 8.625), "fittings", None)
-        add("netherite_side_guard_right", (14.75, 2, 7.875), (15.25, 4.375, 8.625), "fittings", None)
+        pair("netherite_{}_band", (1, 1.625, 5.5), (1.5, 2.25, 11), "fittings")
+        add("netherite_flap_guard", (6, 10.75, 3.625), (10, 11.125, 3.875), "fittings", move=True)
     return parts
 
 
 DISPLAY = {
-    "gui": {"rotation": [24, 152, 0], "translation": [0, 1, 0], "scale": [.88, .88, .88]},
+    "gui": {"rotation": [24, 152, 0], "translation": [0, 0, 0], "scale": [.84, .84, .84]},
     "ground": {"rotation": [0, 0, 0], "translation": [0, 2.5, 0], "scale": [.55, .55, .55]},
     "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [.82, .82, .82]},
     "thirdperson_righthand": {"rotation": [75, 0, 0], "translation": [0, 2.25, 1.5], "scale": [.55, .55, .55]},
@@ -478,7 +526,8 @@ def backpack_model(tier: Tier, opened: bool):
         "textures": {
             "particle": f"{MOD}:block/leather_body", "body": f"{MOD}:block/leather_body",
             "trim": f"{MOD}:block/leather_trim", "lining": f"{MOD}:block/leather_lining",
-            "pocket": f"{MOD}:block/leather_pocket", "fittings": f"{MOD}:block/fittings/{tier.material}",
+            "pocket": f"{MOD}:block/leather_pocket", "canvas": f"{MOD}:block/leather_canvas",
+            "fittings": f"{MOD}:block/fittings/{tier.material}",
         },
         "elements": backpack_elements(tier, opened),
         "display": DISPLAY,
@@ -638,36 +687,6 @@ def translations(upgrades):
     return dict(sorted(lang.items()))
 
 
-def logo() -> Raster:
-    image = Raster(32, 32)
-    image.rect(7, 1, 25, 31, "203E43")
-    image.rect(3, 5, 29, 27, "203E43")
-    image.rect(1, 9, 31, 23, "203E43")
-    image.rect(4, 8, 28, 25, "31575A")
-    image.rect(7, 5, 25, 28, "31575A")
-    image.rect(13, 4, 19, 6, "EFBC76")
-    image.rect(11, 6, 13, 10, "C1874D")
-    image.rect(19, 6, 21, 10, "C1874D")
-    image.rect(8, 10, 24, 26, "513930")
-    image.rect(7, 10, 23, 25, "AD693F")
-    image.rect(9, 9, 22, 23, "CD8C51")
-    image.rect(7, 8, 24, 12, "EDB373")
-    image.rect(8, 11, 23, 14, "754D38")
-    image.rect(10, 17, 22, 24, "784C37")
-    image.rect(11, 17, 21, 22, "CD8C51")
-    image.rect(10, 16, 22, 18, "E7A35E")
-    for x in (10, 19):
-        image.rect(x, 10, x + 2, 16, "593C32")
-        image.rect(x - 1, 12, x + 3, 15, "F6D78C")
-        image.rect(x, 13, x + 2, 14, "754D38")
-    image.rect(15, 16, 17, 19, "F6D78C")
-    for x in (12, 15, 18):
-        image.put(x, 21, "F4D29A")
-    big = Raster(128, 128)
-    big.paste(image, 0, 0, 4)
-    return big
-
-
 def entity_atlas(texture: Raster) -> Raster:
     image = Raster(64, 64)
     for y in range(64):
@@ -687,11 +706,15 @@ def generate():
         rasters[path] = value
     upgrades = read_upgrade_ids()
     misc_items = ["upgrade_base", *upgrades, *(value[2] for value in CONVERSIONS)]
-    for kind in ("leather_body", "leather_trim", "leather_lining", "leather_pocket"):
-        put_png(f"{ASSET}/textures/block/{kind}.png", leather_texture(kind))
+    materials = ("body", "trim", "lining", "pocket", "canvas")
+    for kind in materials:
+        texture = leather_texture(f"leather_{kind}")
+        put_png(f"{ASSET}/textures/block/leather_{kind}.png", texture)
+        put_png(f"{ASSET}/textures/entity/backpack/{kind}.png", entity_atlas(texture))
     for tier in TIERS:
-        put_png(f"{ASSET}/textures/block/fittings/{tier.material}.png", fitting_texture(tier))
-        put_png(f"{ASSET}/textures/entity/backpack/{tier.material}_fittings.png", entity_atlas(fitting_texture(tier)))
+        image = fitting_texture(tier)
+        put_png(f"{ASSET}/textures/block/fittings/{tier.material}.png", image)
+        put_png(f"{ASSET}/textures/entity/backpack/{tier.material}_fittings.png", entity_atlas(image))
         for state in ("closed", "open"):
             value = backpack_model(tier, state == "open")
             name = f"{ASSET}/models/block/{tier.item}_{state}.json"
@@ -708,8 +731,6 @@ def generate():
         # Block code owns the persisted ItemStack drop. A second loot drop would
         # duplicate the backpack; an empty table is deliberate and audited.
         put_json(f"{DATA}/loot_table/blocks/{tier.item}.json", {"type": "minecraft:block", "pools": []})
-    for kind, texture in (("body", "leather_body"), ("trim", "leather_trim"), ("lining", "leather_lining"), ("pocket", "leather_pocket")):
-        put_png(f"{ASSET}/textures/entity/backpack/{kind}.png", entity_atlas(leather_texture(texture)))
     for item in misc_items:
         put_png(f"{ASSET}/textures/item/{item}.png", item_icon(item))
         put_json(f"{ASSET}/models/item/{item}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/{item}"}})
@@ -731,7 +752,7 @@ def generate():
     put_json("src/main/resources/data/minecraft/tags/item/piglin_safe_armor.json",
              {"replace": False, "values": [f"{MOD}:gold_backpack"]})
     put_json(f"{ASSET}/lang/en_us.json", translations(upgrades))
-    put_png(f"{ASSET}/icon.png", logo())
+    put_png(f"{ASSET}/icon.png", project_icon(rasters, models, scale=1))
     for name, item in (("upgrades", "upgrade_base"), ("recipes", "crafting_upgrade"), ("sort", "compacting_upgrade"),
                        ("filter", "filter_upgrade"), ("settings", "advanced_tool_swapper_upgrade"), ("music", "jukebox_upgrade")):
         put_png(f"{ASSET}/textures/gui/sprites/{name}.png", item_icon(item))
@@ -747,8 +768,8 @@ def generate():
         "schema": 1, "coordinate_system": "block units; +Y up; backpack front -Z; straps +Z",
         "body_color": BODY_COLOR, "trim_color": TRIM_COLOR,
         "atlas_size": [64, 64], "worn_uv_origin": [0, 0],
-        "material_textures": {name: f"{MOD}:entity/backpack/{name}" for name in ("body", "trim", "lining", "pocket")},
-        "material_tints": {"body": 0, "trim": 1, "lining": 0, "pocket": 0, "fittings": -1},
+        "material_textures": {name: f"{MOD}:entity/backpack/{name}" for name in materials},
+        "material_tints": {"body": 0, "trim": 1, "lining": 0, "pocket": 0, "canvas": -1, "fittings": -1},
         "source_to_player_body": {
             "note": "Suggested unscaled player-body local cuboids: native_from=offset-source_to; native_to=offset-source_from. Native +Y is down and +Z is behind the wearer. Verify armor clearance and pose in game.",
             "axis_sign": [-1, -1, -1], "offset": [8, 13.75, 15.375],
@@ -883,7 +904,7 @@ def render_model(model, rasters, azimuth=-30, elevation=20, size=160, body=BODY_
     return image
 
 
-def project_icon(rasters, models):
+def project_icon(rasters, models, scale=4):
     """An original square publishing icon rendered from the actual closed gold model.
 
     Work at 128px and enlarge exact pixel clusters: the silhouette stays crisp in
@@ -891,21 +912,23 @@ def project_icon(rasters, models):
     This is branding artwork, not evidence of a Minecraft client run.
     """
     image = Raster(128, 128)
-    shadow, light = rgb("10292F"), rgb("244D50")
+    shadow, light = rgb("09212E"), rgb("218E88")
     for y in range(128):
         for x in range(128):
             # A few deliberate color bands keep the background quiet at small sizes.
-            distance = math.sqrt(((x - 61.5) / 75) ** 2 + ((y - 52.5) / 78) ** 2)
+            distance = math.sqrt(((x - 60) / 81) ** 2 + ((y - 49) / 74) ** 2)
             strength = math.floor(max(0, 1 - distance) * 6) / 6
             image.put(x, y, tuple(round(shadow[c] + (light[c] - shadow[c]) * strength) for c in range(3)) + (255,))
-    rim = ((8, 20), (20, 8), (108, 8), (120, 20), (120, 108), (108, 120), (20, 120), (8, 108))
-    for start, end in zip(rim, rim[1:] + rim[:1]):
-        image.line(*start, *end, "345D60")
-    for x, y in ((18, 15), (109, 15), (18, 112), (109, 112)):
-        image.rect(x, y, x + 2, y + 2, "6B8580")
+    # Gold glints sit well outside the strap and clasp silhouette at launcher size.
+    for x, y, radius in ((19, 21, 5), (29, 14, 2), (111, 100, 4), (116, 89, 2)):
+        image.line(x - radius, y, x + radius, y, "E0AD59")
+        image.line(x, y - radius, x, y + radius, "E0AD59")
+        if radius >= 4:
+            image.rect(x - 1, y - 1, x + 2, y + 2, "FFE79C")
+        image.put(x, y, "FFFBDD")
     model = models[f"{ASSET}/models/block/gold_backpack_closed.json"]
-    pack = render_model(model, rasters, -28, 20, 112, BODY_COLOR, TRIM_COLOR,
-                        background=(0, 0, 0, 0), span=17.5, center=(8, 6.5, 8))
+    pack = render_model(model, rasters, -28, 20, 112, 0xE58D45, 0x583532,
+                        background=(0, 0, 0, 0), span=18.5, center=(8, 7.5, 8))
     occupied = [(x + 8, y + 6) for y in range(pack.height) for x in range(pack.width) if pack.at(x, y)[3]]
     if not occupied or min(x for x, _ in occupied) < 10 or max(x for x, _ in occupied) > 118 \
             or min(y for _, y in occupied) < 10 or max(y for _, y in occupied) > 118:
@@ -916,8 +939,10 @@ def project_icon(rasters, models):
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
             image.put(x + dx, y + dy, "0A2227")
     image.paste(pack, 8, 6)
-    result = Raster(512, 512)
-    result.paste(image, 0, 0, 4)
+    if scale == 1:
+        return image
+    result = Raster(128 * scale, 128 * scale)
+    result.paste(image, 0, 0, scale)
     return result
 
 
@@ -968,7 +993,7 @@ def review_images(rasters, models):
         if len(words) > 33:
             lettering(icons, words[33:], x, y + 79, "C8D7D4")
     (output / "upgrade-icons.png").write_bytes(icons.png())
-    (output / "logo.png").write_bytes(logo().png())
+    (output / "logo.png").write_bytes(rasters[f"{ASSET}/icon.png"].png())
     (output / "project-icon.png").write_bytes(rasters[PROJECT_ICON].png())
     report = {"kind": "offline_production_asset_render", "minecraft_client_capture": False,
               "model_views": 35, "upgrade_icons": len(items), "animation_frames": animation_frames,

@@ -2,19 +2,22 @@
 
 <img src="docs/media/project-icon.png" alt="Original gold backpack model" width="144" height="144">
 
-Modular backpacks for **Minecraft Java Edition 1.21.1 on Fabric**.
+**1.1.0 · Minecraft Java Edition 1.21.1 · Java 21**
 
-**1.0.0+mc1.21.1 is the planned release version of the Cobblemon 1.7.3 port; it is not yet release-verified.**
-This separate branch is `main-1.21`; the current Minecraft line is kept separately.
-Use a new or backed-up **1.21.1** world. Never open a 26.2 world in this older game.
-The feature list describes the current implementation, not a claim that every
-interaction or multiplayer scenario has passed acceptance testing. Release
-evidence belongs in [1.21.1 compatibility](docs/COMPATIBILITY_1_21_1.md).
+Wear a backpack over your armor or set it beside a steam engine. Each of the six tiers has stitched leather, a rolled flax sleeping mat and hardware that matches the tier. The mat moves with the lid as you open a placed bag. Mobs that carry backpacks now show them on their backs.
 
-The port includes the interface, worn-model and conduit/filter changes from the
-26.2 working branch. Its older 26.2 verification records do not certify this port.
-The existing published alpha download is unchanged. Cobblemon is optional and
-is not bundled in this mod.
+## Installation
+
+Choose **one** file for your loader and install the same build on both client and server. Back up existing worlds before updating. Keep worlds from newer versions of Minecraft separate.
+
+| Loader | Backpack JAR | Also install |
+| --- | --- | --- |
+| Fabric 0.19.3 | `fabricated-backpacks-1.1.0+mc1.21.1.jar` | Fabric API 0.116.15+1.21.1 |
+| Quilt 0.30.2 | `fabricated-backpacks-quilt-1.1.0+mc1.21.1.jar` | Fabric API 0.116.15+1.21.1 |
+| Forge 52.1.22 | `fabricated-backpacks-forge-1.1.0+mc1.21.1.jar` | No additional library |
+| NeoForge 21.1.269 | `fabricated-backpacks-neoforge-1.1.0+mc1.21.1.jar` | No additional library |
+
+The Fabric and Quilt builds include Team Reborn Energy 4.1.0. **Cobblemon 1.7.3** is an optional compatibility target on Fabric. JEI is optional. The backpack equipment slot and recipe browser are built in.
 
 ## What is included
 
@@ -25,12 +28,12 @@ is not bundled in this mod.
 - A native backpack equipment slot that leaves the chest armor slot available.
 - Modular collection, filtering, processing, transfer, resource, music,
   protection and mob-capture upgrades.
-- Fabric item and fluid transfer interfaces, with Team Reborn Energy battery
-  access and placed-backpack output for compatible machines and cables.
+- Loader-specific item, fluid and energy transfer interfaces with
+  placed-backpack output for compatible machines and cables.
 - Native item, fluid and energy conduits that share one block space, plus a
-  fuel-and-water steam engine with a moving flywheel and piston (working branch).
+  fuel-and-water steam engine with a moving flywheel and piston.
 - Per-interface item/fluid allow/block filters, searchable ghost pickers and
-  optional JEI drag-and-drop integration (working branch).
+  optional JEI drag-and-drop integration.
 - An item and recipe browser with recipes, uses, search, bookmarks, history,
   ingredient displays and server-checked workstation transfer.
 - Shift contents previews, per-backpack preferences and private settings
@@ -39,47 +42,28 @@ is not bundled in this mod.
 See [Features and current limits](docs/FEATURES.md) for the full catalog,
 workstation behavior and remaining work.
 
-## Requirements
-
-| Component | Target |
-| --- | --- |
-| Minecraft Java Edition | 1.21.1 |
-| Java | 21 |
-| Fabric Loader | 0.19.3 or newer |
-| Fabric API | 0.116.15+1.21.1 or newer compatible 1.21.1 build |
-| Team Reborn Energy API | 4.1.0, included in the built mod JAR |
-| Cobblemon (optional) | 1.7.3 for Fabric 1.21.1 |
-
-Install the same mod build and compatible Fabric API on the client and server.
-The native equipment slot and recipe browser do not require separate equipment
-or recipe-viewer mods. Only the target listed above is supported by this build;
-other Minecraft versions and loaders need separate ports.
-
-The working branch optionally integrates with JEI 19.44.0.413 for Fabric 1.21.1. Its built-in
-filter search remains available without JEI; the mod does not bundle JEI.
-
-When a verified release is available, place its main JAR in the instance's
-`mods` directory. Do not install the sources JAR or the separate development
-test mod. Build instructions are in [Building and testing](docs/BUILDING.md).
-
 ## First backpack
 
 The leather backpack uses four leather, four string and a chest. The recipe
 browser shows the arrangement and subsequent tier recipes. Tier upgrades retain
-the source backpack's components rather than crafting an empty replacement.
+the contents and settings of your original bag.
 
 Use a held backpack to open it. Sneak-use it on a block to place it, unless an
 installed deposit/restock upgrade handles that container interaction. Use a
-placed backpack to open it; sneak-use it with an empty main hand to pick it up
+placed backpack to open it. Sneak-use it with an empty main hand to pick it up
 when nobody is viewing it.
 
 Press **G** for the equipment panel and move a backpack into its dedicated slot.
 Press **B** to open the equipped backpack. If none is equipped, B looks for one
-in the player's inventory; if none exists, it opens the equipment panel.
+in the player's inventory. If none exists, it opens the equipment panel.
 
 Hover a backpack and hold **Shift** to preview its stored items. **Prefs** opens
 settings, exterior-item controls and personal templates. Display slot numbers
-start at 1; enter 0 to hide the exterior item.
+start at 1. Enter 0 to hide the exterior item.
+
+## Backpacks on mobs
+
+Eligible mobs have a 1% chance to spawn with a backpack by default. Set `carriers.enabled` to `false` to stop new carriers or adjust `carriers.spawnChance` in the [server configuration](docs/CONFIGURATION.md). Existing server settings take precedence.
 
 ## Controls
 
@@ -95,18 +79,18 @@ These defaults can be changed in Minecraft's Controls screen.
 | Force deposit / force restock | Unbound |
 
 V avoids Cobblemon's O party-display binding. Existing saved key choices are
-preserved; change an old O assignment in Controls if needed.
+preserved. Change an old O assignment in Controls if needed.
 
 Point at a container and press C to use the first enabled deposit/restock
 upgrade on the first carried backpack. Equipment takes priority. The action
-does not cascade through unrelated carried bags; separate optional bindings
+does not cascade through unrelated carried bags. Separate optional bindings
 can force a particular transfer direction.
 
 The backpack's **Items** button opens the browser. Native workstation screens
 also provide a **Recipe browser** button and accept its configured opening key
 when a text field is not focused. Put down the cursor item before opening it.
 
-Within the browser, click or R shows recipes; right click or U shows uses.
+Within the browser, click or R shows recipes. Right click or U shows uses.
 Shift-click, middle click or B toggles an item bookmark. Ctrl+F focuses search,
 Alt+Left/Right navigates history, and Ctrl+wheel scrolls long ingredient lists.
 These internal shortcuts are currently fixed. Search supports names,

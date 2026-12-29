@@ -1,24 +1,29 @@
-# Building and testing the 1.21.1 port
+# Building Fabricated Backpacks 1.1.0 for Minecraft 1.21.1
 
-Target: **Minecraft 1.21.1, Fabric, Java 21**. The separate branch is
-`codex/minecraft-1.21.1-cobblemon`. The Gradle wrapper and `gradle.properties`
-define the exact versions. This build is not the existing published 26.2 alpha.
+Use a JDK 21 installation, Python 3.11 or newer and the Gradle wrapper. Set `JAVA_HOME` to your JDK directory. Run commands from the repository root. On Linux and macOS use `./gradlew` in place of `.\gradlew.bat`.
 
-## Build
+## Build the loader you use
 
-Install a Java 21 JDK. From the repository root in PowerShell:
+| Loader | Command in PowerShell | Output directory |
+| --- | --- | --- |
+| Fabric | `.\gradlew.bat remapJar` | `build/libs/` |
+| Quilt | Run the Fabric command first, then `python ports/quilt/build.py` | `ports/quilt/build/libs/` |
+| Forge | `.\gradlew.bat -p ports/forge jar` | `ports/forge/build/libs/` |
+| NeoForge | `.\gradlew.bat -p ports/neoforge jar` | `ports/neoforge/build/libs/` |
+
+Install only the matching production JAR and the dependencies in the [installation table](../README.md#installation). Fabric and Quilt use intermediary mappings and include Energy 4.1.0. Forge and NeoForge share native adapters in `ports/shared` with loader-specific overrides under each port.
+
+## Package a visual release
+
+Build all four loaders and the Fabric sources JAR with `.\gradlew.bat remapSourcesJar`. To verify the Quilt JAR on an isolated server, run `python ports/quilt/smoke.py` after the Fabric build. This checks the tier and the open and closed lid states of each placed backpack. See [Quilt server checks](../ports/quilt/README.md).
+
+To collect all four builds with their model checks, release reports and checksums from this release worktree, run
 
 ```powershell
-java -version
-.\gradlew.bat --version
-.\gradlew.bat build
+python distribution/model_release.py --existing --output ../../release
 ```
 
-On other systems, use `./gradlew`. Loom remaps the older game's Mojang-named
-source to its production namespace. Install only
-`build/libs/fabricated-backpacks-1.0.0+mc1.21.1.jar`, not a development or
-sources JAR. Fabric API is required separately; Energy API 4.1.0 is embedded.
-Do not use a 26.2 world, a personal instance or the 26.2 JAR for these checks.
+For a standalone checkout, use `--output release`. The script checks existing archives and visual resources. A passing package check does not certify installed clients, multiplayer or Cobblemon compatibility.
 
 ## Source and assets
 
@@ -26,8 +31,7 @@ Common/server code is under `src/main`, client code under `src/client`, unit
 tests under `src/test`, and the separate server test mod under `src/gametest`.
 Neither that test mod nor local evidence belongs in the production artifact.
 
-Generated assets retain their original models and textures but use native
-1.21.1 resource formats. Edit the generators, not their generated outputs:
+Edit the model and texture generators to change the 1.21.1 assets. Check the generated outputs with
 
 ```powershell
 python tools/generate_assets.py --check
@@ -38,11 +42,11 @@ Loom's original downloaded client JAR is normally at
 `<Gradle user home>/caches/fabric-loom/1.21.1/minecraft-client.jar`.
 Review sheets are offline asset renders, not game screenshots.
 
-## Unit and server checks
+## Optional Fabric compatibility checks
 
 Run one Gradle invocation at a time. Start the verification epoch only after
 source, build, tool and README/changelog edits are complete. Fresh checks must
-run without cached task outputs:
+run without cached task outputs.
 
 ```powershell
 python tools/test_verify_evidence.py
@@ -52,7 +56,7 @@ python tools/verify_compatibility.py begin
 python tools/verify_compatibility.py check
 ```
 
-For the exact official Cobblemon 1.7.3 Fabric runtime:
+To include the official Cobblemon 1.7.3 Fabric runtime, run
 
 ```powershell
 python tools/verify_compatibility.py begin --with-cobblemon
@@ -108,13 +112,6 @@ B remains the open-backpack key. V opens the built-in browser to avoid
 Cobblemon's O key. All registered actions can be rebound in Controls; existing
 saved choices are not overwritten.
 
-## Publication boundary
+## Verification scope
 
-The compatibility checker deliberately rejects release mode. The older
-`verify_evidence.py --release` gate and historical 26.2 receipts cannot certify
-this target. `releaseBundle` is blocked until target-specific rendered-client,
-restart, multiplayer and installed-artifact acceptance are implemented and
-observed. Do not create a replacement pass JSON or reuse another build's images.
-
-A pushed development branch or CI artifact is not a published playable release.
-The original immutable 26.2 alpha must not be overwritten with this port.
+The checks above report the scope they actually exercised. The older `releaseBundle` workflow requires separate installed-client evidence. The 1.21.1 visual package uses `distribution/model_release.py` and leaves manual client acceptance unset.

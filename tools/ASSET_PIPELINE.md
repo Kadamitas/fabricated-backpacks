@@ -3,8 +3,9 @@
 `generate_assets.py` uses Python 3.10+ and the standard library. It generates the
 project's Minecraft cuboid models, blockstates, item definitions, pixel textures,
 names, descriptions, crafting recipes, tool-selection rules, tags and deliberately empty block loot.
-It also renders `docs/media/project-icon.png`, a 512×512 publishing icon showing
-the original gold backpack on dark teal. The small in-game mod emblem is retained.
+The closed gold backpack supplies both the embedded 128×128 mod icon and the
+512×512 publishing icon at `docs/media/project-icon.png`. The larger image uses
+the same render with each pixel enlarged to a 4×4 square.
 It does not fetch, read or depend on an external mod's artwork or code.
 
 ```powershell
@@ -25,10 +26,10 @@ its only declared output is the project icon, not arbitrary documentation files.
 
 ## Materials and geometry
 
-Body and trim have separate grayscale material textures and independent tint
-indices, 0 and 1. Untinted material fittings distinguish all six tiers. The item
-definitions read two `minecraft:custom_model_data` colors, with fallback colors
-`#B97843` and `#503B36`. Placed-block rendering must supply the same two colors.
+Body and trim use separate grayscale textures and tint indices 0 and 1.
+The rolled flax blanket and tier fittings keep their original colors.
+The 1.21.1 item, placed block and worn layer all read the same two dyes from
+`BackpackColors`, with fallback colors `#B97843` and `#503B36`.
 
 North is the front of a placed model. Eight facing/open variants per tier omit
 waterlogged from the selector so both water states use the same geometry. Every
@@ -39,9 +40,9 @@ and the floor expose an actual lined interior. Open bounds may exceed one block
 while remaining within Minecraft's `[-16, 32]` model coordinate range.
 
 Placed blockstates render a separate static body model. The profile lists the
-flap, tabs, buckles and applicable guard that the block-entity renderer bakes as
-native cuboids in block coordinates. The two groups exactly partition the full
-source model: no moving face remains in the chunk model. The client observes
+flap, handle, tabs, buckles, bedroll, ties and any lid guards that the block-entity
+renderer bakes as native cuboids in block coordinates. Each cuboid belongs to
+either the moving lid or the static shell. The client observes
 the server's `OPEN` state, interpolates over eight ticks, and applies smoothstep
 easing around the shared hinge. Body and trim colors apply to both groups.
 Items and worn backpacks keep their closed shape. Animation progress is local
@@ -58,10 +59,10 @@ explicit in the profile. The suggested coordinate map to player-body model
 units is `native_from = [8,13.75,15.375] - source_to`, and
 `native_to = [8,13.75,15.375] - source_from`; this maps the front outward and
 places the straps behind the torso. The profile's `wear_transform` then applies
-translation `[0,1,1]` in model pixels and scale `[0.72,0.72,0.55]`, plus one pixel
-of clearance when chest armor is present. The runtime reads this same transform.
-Bounds tests keep the mesh within the torso's width and height; armor, animation
-and apparent proportions still require checking in the actual client.
+translation `[0,0,0.70]` in model pixels and scale `[0.90,1.00,0.70]`, plus one pixel
+of clearance over player chest armor. Player and monster layers share the baked
+meshes for each resource reload. The bounds checks allow the blanket to rise
+at most two pixels above the shoulders.
 
 The native item resolver draws exterior items against the front pocket on both
 placed and worn packs. Model bounds determine icon size and contact depth;

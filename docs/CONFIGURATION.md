@@ -219,10 +219,17 @@ release/collision checks still apply.
 
 ### `carriers`
 
+Set `carriers.enabled` to `false` and restart the server to stop giving backpacks
+to newly spawned monsters. Existing carriers keep their equipment and drop rules.
+Older configurations that omit this key keep the feature enabled.
+Only monsters listed in `carriers.colors` or `carriers.lootTables` can receive
+a backpack. Remove an entity from both maps to exclude it.
+
 Tier arrays are ordered leather, copper, iron, gold, diamond, netherite.
 
 | Key | Default | Allowed values/meaning |
 | --- | --- | --- |
+| `enabled` | `true` | Give eligible new monsters a chance to carry a backpack |
 | `spawnChance` | `0.01` | Probability 0–1 for eligible monster spawns |
 | `tierWeights` | `[625,250,125,25,5,1]` | Six weights 0–1000000; at least one positive |
 | `midDifficulty`, `highDifficulty` | `2`, `4` | Thresholds 0–100, ordered low to high |

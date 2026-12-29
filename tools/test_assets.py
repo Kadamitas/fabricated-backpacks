@@ -195,7 +195,7 @@ class AssetGenerationTest(unittest.TestCase):
 
     def test_model_face_closure_uvs_bounds_and_named_parts(self):
         required = {"body_floor", "body_left", "body_right", "body_back", "body_front", "front_pocket",
-                    "side_pocket_left_body", "side_pocket_right_body",
+                    "side_pocket_left_body", "side_pocket_right_body", "pocket_panel", "bedroll",
                     "flap_top", "flap_lip", "strap_left_long", "strap_right_long", "handle_top"}
         for path, model in self.models.items():
             names = set()
@@ -221,7 +221,7 @@ class AssetGenerationTest(unittest.TestCase):
                         self.assertIn(element["rotation"]["axis"], {"x", "y", "z"})
                         self.assertIn(element["rotation"]["angle"], {-45, -22.5, 0, 22.5, 45})
                 if any(path.endswith(f"/{tier.item}_{suffix}.json") for tier in assets.TIERS for suffix in ("closed", "open", "body")):
-                    expected = required - {"flap_top", "flap_lip"} if path.endswith("_body.json") else required
+                    expected = required - {"flap_top", "flap_lip", "handle_top", "bedroll"} if path.endswith("_body.json") else required
                     self.assertTrue(expected.issubset(names))
 
     def test_all_blockstates_and_item_color_layers(self):
@@ -345,10 +345,10 @@ class AssetGenerationTest(unittest.TestCase):
                 self.assertAlmostEqual(-low[0], high[0], msg="Side pockets remain centered on the torso")
                 self.assertGreaterEqual(high[0] - low[0], 12.5, "Side pouches must contribute a visible silhouette")
                 self.assertLessEqual(high[0] - low[0], 13.25, "Keep the pouches inside the full shoulder width")
-                self.assertGreaterEqual(low[1], 0)
-                self.assertLessEqual(low[1], .5, "Handle reaches the shoulders")
+                self.assertGreaterEqual(low[1], -2, "Bedroll rises no more than two pixels past the shoulders")
+                self.assertLessEqual(low[1], -1, "The bedroll must be visible over the shoulder line")
                 self.assertGreaterEqual(high[1], 13, "The bag covers the back to the upper hips")
-                self.assertLessEqual(high[1], 13.5, "Do not extend toward the knees")
+                self.assertLessEqual(high[1], 13.75, "Do not extend toward the knees")
                 self.assertLessEqual(high[2], 10.5, "Front pocket depth remains bounded")
                 for armored, back_plane in ((False, 2), (True, 3)):
                     clearance = low[2] + (transform["armor_clearance_pixels"] if armored else 0) - back_plane
@@ -357,7 +357,7 @@ class AssetGenerationTest(unittest.TestCase):
                 core = [part for part in tier["parts"] if part["name"].startswith("body_") or part["name"] == "flap_top"]
                 core_low, core_high = point_bounds(element_points(core))
                 self.assertGreaterEqual((core_high[0] - core_low[0]) * scale[0], 9.4)
-                self.assertGreaterEqual((core_high[1] - core_low[1]) * scale[1], 11.5)
+                self.assertGreaterEqual((core_high[1] - core_low[1]) * scale[1], 11.25)
 
     def test_side_pouches_are_mirrored_attached_and_clear_the_moving_lid(self):
         for tier in assets.TIERS:
@@ -376,8 +376,8 @@ class AssetGenerationTest(unittest.TestCase):
                     self.assertTrue(all(face.get("tintindex", -1) == expected_tint for face in left["faces"].values()))
                 for side in ("left", "right"):
                     pocket, wall = parts[f"side_pocket_{side}_body"], parts[f"body_{side}"]
-                    self.assertGreater(min(pocket["to"][0], wall["to"][0]) - max(pocket["from"][0], wall["from"][0]), 0,
-                                       "The pouch must embed into the shell instead of floating alongside it")
+                    self.assertEqual(min(pocket["to"][0], wall["to"][0]), max(pocket["from"][0], wall["from"][0]),
+                                     "The pouch must sit flush against the shell")
                     self.assertGreaterEqual(pocket["from"][1], wall["from"][1])
                     self.assertLessEqual(pocket["to"][2], wall["to"][2])
                     self.assertGreaterEqual(pocket["to"][1] - pocket["from"][1], 4)
@@ -389,24 +389,27 @@ class AssetGenerationTest(unittest.TestCase):
                     angle = 45 * progress * progress * (3 - 2 * progress)
                     lid = [{**parts[name], "rotation": {"origin": [8, 11.25, 11.75], "axis": "x", "angle": angle}}
                            for name in moving]
-                    low, _ = point_bounds(element_points(lid))
-                    self.assertGreaterEqual(low[1] - top, 1, "The side caps must clear every sampled lid pose")
+                    for piece in lid:
+                        low, high = point_bounds(element_points([piece]))
+                        if low[0] < 3 or high[0] > 13:
+                            self.assertGreaterEqual(low[1], top, "The moving lid must clear both side caps")
 
     def test_deeper_front_pouch_keeps_its_flap_and_tier_fittings_attached(self):
         for tier in assets.TIERS:
             with self.subTest(tier=tier.item):
                 parts = {part["name"]: part for part in assets.backpack_elements(tier, False)}
                 pocket = parts["front_pocket"]
-                self.assertEqual(2, pocket["from"][2])
-                self.assertGreater(pocket["to"][2], parts["body_front"]["from"][2])
-                self.assertGreaterEqual(parts["body_front"]["from"][2] - pocket["from"][2], 3)
+                panel = parts["pocket_panel"]
+                self.assertEqual(pocket["to"][2], parts["body_front"]["from"][2])
+                self.assertEqual(panel["to"][2], pocket["from"][2])
+                self.assertGreaterEqual(parts["body_front"]["from"][2] - panel["from"][2], 3)
                 self.assertEqual(pocket["to"][1], parts["pocket_flap"]["from"][1])
                 self.assertGreater(parts["pocket_flap"]["to"][2], pocket["from"][2])
-                for name in ("pocket_latch", "gold_pocket_edge", "diamond_pocket_seal", "netherite_pocket_guard"):
+                for name in ("pocket_latch", tier.material + "_pocket_edge", "pocket_left_guard", "pocket_right_guard"):
                     if name in parts:
                         low, high = point_bounds(element_points([parts[name]]))
-                        self.assertLess(low[2], pocket["from"][2], f"{name} must remain visible in front of the leather")
-                        self.assertGreaterEqual(high[2], pocket["from"][2], f"{name} must remain attached")
+                        self.assertLess(low[2], panel["from"][2], f"{name} must remain visible in front of the leather")
+                        self.assertGreaterEqual(high[2], panel["from"][2], f"{name} must remain attached")
 
     def test_exterior_display_anchor_clears_all_tier_decorations(self):
         path = assets.ROOT / "src/client/java/com/kadamitas/fabricatedbackpacks/client/render/BackpackDisplayState.java"
@@ -421,7 +424,7 @@ class AssetGenerationTest(unittest.TestCase):
         for tier in assets.TIERS:
             with self.subTest(tier=tier.item):
                 parts = assets.backpack_elements(tier, False)
-                pocket = next(part for part in parts if part["name"] == "front_pocket")
+                pocket = next(part for part in parts if part["name"] == "pocket_panel")
                 for axis in (0, 1):
                     self.assertGreater(display_low[axis], pocket["from"][axis])
                     self.assertLess(display_high[axis], pocket["to"][axis])

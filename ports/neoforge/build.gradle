@@ -1,0 +1,36 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.147'
+}
+
+apply from: '../native.gradle'
+
+neoForge {
+    version = neoforge_version
+    runs {
+        configureEach {
+            gameDirectory = layout.projectDirectory.dir('run')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'fabricated_backpacks_tests'
+        }
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        gameTestServer { type = 'gameTestServer' }
+    }
+    mods {
+        fabricated_backpacks {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.serverGameTest
+        }
+    }
+}
+
+dependencies {
+    compileOnly "mezz.jei:jei-${minecraftVersion}-common-api:${jeiVersion}"
+    compileOnly "mezz.jei:jei-${minecraftVersion}-neoforge-api:${jeiVersion}"
+    if (providers.gradleProperty('withJei').map { it.toBoolean() }.getOrElse(false)) {
+        runtimeOnly "mezz.jei:jei-${minecraftVersion}-neoforge:${jeiVersion}"
+    }
+}
