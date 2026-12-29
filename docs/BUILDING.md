@@ -1,6 +1,6 @@
 # Building and testing
 
-For the matching dependency versions and source tags for all three Minecraft releases, see [1.0.1 downloads and builds](RELEASES.md).
+For the matching dependency versions and source tags for all four Minecraft releases, see [1.1.0 downloads and builds](RELEASES.md).
 
 Use **Minecraft Java Edition 26.4.1**, a **JDK 25** and **Python 3.11+**. Run the commands from the repository root. On Linux and macOS replace `.\gradlew.bat` with `./gradlew`. The first run downloads dependencies. Each client test needs a graphical session. Keep test worlds separate from personal saves.
 
@@ -16,6 +16,10 @@ For development, run the row for your loader. The `jar` tasks skip unit tests. Q
 | Forge | `.\gradlew.bat -p ports/forge jar` | Forge 68.0.1 |
 
 The Fabric output is in `build/libs/`. Other outputs are in `ports/<loader>/build/libs/`. Sources JARs and test companions are for development. The checker compares game resources across the four builds and rejects test code, wrong versions and Fabric API references in the native builds.
+
+## Package 1.1.0
+
+Run `python distribution/model_release.py` to build and inspect the 1.1.0 JARs, verify model textures and geometry, and write reports and checksums. See [verification](VERIFICATION.md) for the scope of the release checks.
 
 ## Source layout
 
@@ -128,7 +132,7 @@ Collect the release artifacts after the recorded checks pass:
 ```
 
 This task writes main/sources JARs and SHA-256 files under
-`release/1.0.1+mc26.4.1`. It runs `verifyReleaseEvidence`, which requires fresh,
+`release/1.1.0+mc26.4.1`. It runs `verifyReleaseEvidence`, which requires fresh,
 nonempty passing unit/server reports, unchanged source inputs, separate-JVM
 restart evidence, both multiplayer process results and the installed-JAR
 observations. It does not run those client checks for you. Failed, skipped,

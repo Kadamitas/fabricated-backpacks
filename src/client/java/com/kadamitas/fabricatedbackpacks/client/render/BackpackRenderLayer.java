@@ -8,8 +8,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.util.Unit;
 import com.mojang.math.Axis;
 
 import java.util.Map;
@@ -42,11 +40,8 @@ final class BackpackRenderLayer extends RenderLayer<AvatarRenderState, PlayerMod
                 poses.rotate(Axis.ZP.rotationDegrees(1.9F * stride * swing));
             }
             model.applyWearTransform(poses, !state.chestEquipment.isEmpty());
+            model.submitWorn(poses, collector, light, state, backpack);
             int overlay = LivingEntityRenderer.getOverlayCoords(state, 0);
-            for (NativeBackpackModel.MaterialGroup group : model.groups()) {
-                collector.submitModel(group.model(), Unit.INSTANCE, poses, RenderTypes.entityCutout(group.texture()),
-                        light, overlay, group.color(backpack), null, state.outlineColor);
-            }
             BackpackDisplayState display = BackpackRendering.display(state);
             if (display != null) display.submitWorn(poses, collector, light, overlay, state.outlineColor);
         } finally {

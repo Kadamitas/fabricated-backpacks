@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import automation
 from .artwork import (Raster, backpack_elements, backpack_model, body_model, entity_atlas,
-                      fitting_texture, flap_parts, item_icon, leather_texture, logo)
+                      fitting_texture, flap_parts, item_icon, leather_texture)
 from .catalog import (ASSET, BODY_COLOR, CONVERSIONS, CREATIVE_ONLY, DATA, DOMAIN, LANGUAGES, MOD,
                       PROJECT_ICON, ROOT, TIERS, TRIM_COLOR, generate_recipes, read_upgrade_ids, translations)
 from .render import project_icon
@@ -49,7 +49,7 @@ class Pack:
 
 
 def backpacks(pack):
-    for name in ("body", "trim", "lining", "pocket"):
+    for name in ("body", "trim", "lining", "pocket", "canvas"):
         image = leather_texture(f"leather_{name}")
         pack.png(f"{ASSET}/textures/block/leather_{name}.png", image)
         pack.png(f"{ASSET}/textures/entity/backpack/{name}.png", entity_atlas(image))
@@ -88,7 +88,6 @@ def rules(pack, upgrades):
 
 
 def gui(pack):
-    pack.png(f"{ASSET}/icon.png", logo())
     for name, item in (("upgrades", "upgrade_base"), ("recipes", "crafting_upgrade"), ("sort", "compacting_upgrade"),
                        ("filter", "filter_upgrade"), ("settings", "advanced_tool_swapper_upgrade"), ("music", "jukebox_upgrade")):
         pack.png(f"{ASSET}/textures/gui/sprites/{name}.png", pack.rasters[f"{ASSET}/textures/item/{item}.png"])
@@ -107,8 +106,8 @@ def profiles(pack):
         "schema": 1, "coordinate_system": "model pixels, +Y up, backpack front -Z, straps +Z",
         "body_color": BODY_COLOR, "trim_color": TRIM_COLOR,
         "atlas_size": [64, 64], "worn_uv_origin": [0, 0],
-        "material_textures": {name: f"{MOD}:entity/backpack/{name}" for name in ("body", "trim", "lining", "pocket")},
-        "material_tints": {"body": 0, "trim": 1, "lining": 0, "pocket": 0, "fittings": -1},
+        "material_textures": {name: f"{MOD}:entity/backpack/{name}" for name in ("body", "trim", "lining", "pocket", "canvas")},
+        "material_tints": {"body": 0, "trim": 1, "lining": 0, "pocket": 0, "canvas": -1, "fittings": -1},
         "source_to_player_body": {
             "note": "Suggested unscaled player-body local cuboids: native_from=offset-source_to; native_to=offset-source_from. Native +Y is down and +Z is behind the wearer. Verify armor clearance and pose in game.",
             "axis_sign": [-1, -1, -1], "offset": [8, 13.75, 15.375],
@@ -168,6 +167,7 @@ def generate():
     automation.emit(pack)
     for name in automation.ITEMS:
         pack.item(name)
+    pack.png(f"{ASSET}/icon.png", project_icon(pack.rasters, pack.models, scale=1))
     pack.png(PROJECT_ICON, project_icon(pack.rasters, pack.models))
     pack.json(MANIFEST, manifest(pack, upgrades))
     return pack

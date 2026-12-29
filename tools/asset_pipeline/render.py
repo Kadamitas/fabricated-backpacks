@@ -102,7 +102,7 @@ def render_model(model, rasters, azimuth=-30, elevation=20, size=160, body=BODY_
     return image
 
 
-def project_icon(rasters, models):
+def project_icon(rasters, models, scale=4):
     """An original square publishing icon rendered from the actual closed gold model.
 
     Work at 128px and enlarge exact pixel clusters: the silhouette stays crisp in
@@ -110,21 +110,23 @@ def project_icon(rasters, models):
     This is branding artwork, not evidence of a Minecraft client run.
     """
     image = Raster(128, 128)
-    shadow, light = rgb("10292F"), rgb("244D50")
+    shadow, light = rgb("09212E"), rgb("218E88")
     for y in range(128):
         for x in range(128):
             # A few deliberate color bands keep the background quiet at small sizes.
-            distance = math.sqrt(((x - 61.5) / 75) ** 2 + ((y - 52.5) / 78) ** 2)
+            distance = math.sqrt(((x - 60) / 81) ** 2 + ((y - 49) / 74) ** 2)
             strength = math.floor(max(0, 1 - distance) * 6) / 6
             image.put(x, y, tuple(round(shadow[c] + (light[c] - shadow[c]) * strength) for c in range(3)) + (255,))
-    rim = ((8, 20), (20, 8), (108, 8), (120, 20), (120, 108), (108, 120), (20, 120), (8, 108))
-    for start, end in zip(rim, rim[1:] + rim[:1]):
-        image.line(*start, *end, "345D60")
-    for x, y in ((18, 15), (109, 15), (18, 112), (109, 112)):
-        image.rect(x, y, x + 2, y + 2, "6B8580")
+    # Gold glints sit well outside the strap and clasp silhouette at launcher size.
+    for x, y, radius in ((19, 21, 5), (29, 14, 2), (111, 100, 4), (116, 89, 2)):
+        image.line(x - radius, y, x + radius, y, "E0AD59")
+        image.line(x, y - radius, x, y + radius, "E0AD59")
+        if radius >= 4:
+            image.rect(x - 1, y - 1, x + 2, y + 2, "FFE79C")
+        image.put(x, y, "FFFBDD")
     model = models[f"{ASSET}/models/block/gold_backpack_closed.json"]
-    pack = render_model(model, rasters, -28, 20, 112, BODY_COLOR, TRIM_COLOR,
-                        background=(0, 0, 0, 0), span=17.5, center=(8, 6.5, 8))
+    pack = render_model(model, rasters, -28, 20, 112, 0xE58D45, 0x583532,
+                        background=(0, 0, 0, 0), span=18.5, center=(8, 7.5, 8))
     occupied = [(x + 8, y + 6) for y in range(pack.height) for x in range(pack.width) if pack.at(x, y)[3]]
     if not occupied or min(x for x, _ in occupied) < 10 or max(x for x, _ in occupied) > 118 \
             or min(y for _, y in occupied) < 10 or max(y for _, y in occupied) > 118:
@@ -135,6 +137,8 @@ def project_icon(rasters, models):
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
             image.put(x + dx, y + dy, "0A2227")
     image.paste(pack, 8, 6)
-    result = Raster(512, 512)
-    result.paste(image, 0, 0, 4)
+    if scale == 1:
+        return image
+    result = Raster(128 * scale, 128 * scale)
+    result.paste(image, 0, 0, scale)
     return result

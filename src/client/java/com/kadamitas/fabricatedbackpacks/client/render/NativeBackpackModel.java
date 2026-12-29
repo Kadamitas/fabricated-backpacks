@@ -7,6 +7,10 @@ import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Unit;
@@ -25,11 +29,20 @@ import static com.kadamitas.fabricatedbackpacks.client.render.ProfileCuboids.vec
 record NativeBackpackModel(List<MaterialGroup> groups, List<MaterialGroup> buckles,
                            WearTransform wear, Hinge flapHinge, Hinge buckleHinge) {
     private static final Identifier PROFILES = BackpackRegistry.id("backpack_profiles.json");
-    private static final Set<String> MATERIALS = Set.of("body", "trim", "lining", "pocket", "fittings");
+    private static final Set<String> MATERIALS = Set.of("body", "trim", "lining", "pocket", "canvas", "fittings");
 
     void applyWearTransform(PoseStack poses, boolean armored) {
         poses.translate(wear.x / 16F, wear.y / 16F, (wear.z + (armored ? wear.armorClearance : 0)) / 16F);
         poses.scale(wear.scaleX, wear.scaleY, wear.scaleZ);
+    }
+
+    void submitWorn(PoseStack poses, SubmitNodeCollector collector, int light,
+                    LivingEntityRenderState state, BackpackVisualState visual) {
+        int overlay = LivingEntityRenderer.getOverlayCoords(state, 0);
+        for (MaterialGroup group : groups) {
+            collector.submitModel(group.model(), Unit.INSTANCE, poses, RenderTypes.entityCutout(group.texture()),
+                    light, overlay, group.color(visual), null, state.outlineColor);
+        }
     }
 
     void applyFlapTransform(PoseStack poses, float openness) {
@@ -65,7 +78,7 @@ record NativeBackpackModel(List<MaterialGroup> groups, List<MaterialGroup> buckl
             var tier = BackpackTier.byId(profile.get("id").getAsString())
                     .orElseThrow(() -> new IllegalArgumentException("Unknown backpack visual tier"));
             var moving = names(profile.getAsJsonArray("flap_parts"));
-            if (!moving.containsAll(Set.of("flap_top", "flap_lip")) || moving.size() > 20)
+            if (!moving.containsAll(Set.of("flap_top", "flap_lip")) || moving.size() > 40)
                 throw new IllegalArgumentException("Incomplete or excessive flap geometry");
             var tabs = buckleHinge == null ? Set.<String>of() : names(profile.getAsJsonArray("buckle_parts"));
             if (!moving.containsAll(tabs)) throw new IllegalArgumentException("Buckles must belong to the flap");

@@ -15,13 +15,15 @@
     "body": "fabricated_backpacks:entity/backpack/body",
     "trim": "fabricated_backpacks:entity/backpack/trim",
     "lining": "fabricated_backpacks:entity/backpack/lining",
-    "pocket": "fabricated_backpacks:entity/backpack/pocket"
+    "pocket": "fabricated_backpacks:entity/backpack/pocket",
+    "canvas": "fabricated_backpacks:entity/backpack/canvas"
   },
   "material_tints": {
     "body": 0,
     "trim": 1,
     "lining": 0,
     "pocket": 0,
+    "canvas": -1,
     "fittings": -1
   },
   "source_to_player_body": {
@@ -79,33 +81,54 @@
       "open_model": "fabricated_backpacks:block/backpack_open",
       "body_model": "fabricated_backpacks:block/backpack_body",
       "flap_parts": [
+        "handle_left",
+        "handle_right",
+        "handle_top",
         "flap_top",
         "flap_lip",
+        "flap_hem",
+        "flap_point",
+        "flap_seal",
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
-        "buckle_right_right"
+        "buckle_left_right",
+        "buckle_right_right",
+        "bedroll",
+        "bedroll_crown",
+        "bedroll_base",
+        "roll_left_fold",
+        "roll_right_fold",
+        "roll_left_core",
+        "roll_right_core",
+        "tie_left_front",
+        "tie_right_front",
+        "tie_left_top",
+        "tie_right_top",
+        "tie_left_rear",
+        "tie_right_rear",
+        "tie_left_stud",
+        "tie_right_stud"
       ],
       "buckle_parts": [
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
+        "buckle_left_right",
         "buckle_right_right"
       ],
       "fittings_texture": "fabricated_backpacks:entity/backpack/leather_fittings",
@@ -114,7 +137,7 @@
           "name": "body_floor",
           "from": [
             3,
-            0.5,
+            0.625,
             5
           ],
           "to": [
@@ -133,7 +156,7 @@
           ],
           "to": [
             4,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -147,7 +170,7 @@
           ],
           "to": [
             13,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -161,7 +184,7 @@
           ],
           "to": [
             12,
-            11,
+            10.875,
             12
           ],
           "texture": "lining"
@@ -184,237 +207,55 @@
           "name": "base_welt_front",
           "from": [
             2.875,
-            0.5,
-            4.875
+            0.25,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            5.375
+            1.375,
+            12.125
           ],
           "texture": "trim"
         },
         {
           "name": "base_welt_back",
           "from": [
+            3.5,
+            0,
+            5.25
+          ],
+          "to": [
+            12.5,
+            0.25,
+            11.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_left_binding",
+          "from": [
             2.875,
-            0.5,
-            11.625
+            1.375,
+            4.75
+          ],
+          "to": [
+            3.625,
+            10.625,
+            5.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_right_binding",
+          "from": [
+            12.375,
+            1.375,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            12.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_left",
-          "from": [
-            2.875,
-            0.5,
-            5.375
-          ],
-          "to": [
-            3.375,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_right",
-          "from": [
-            12.625,
-            0.5,
-            5.375
-          ],
-          "to": [
-            13.125,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "front_pocket",
-          "from": [
-            4,
-            2.125,
-            2
-          ],
-          "to": [
-            12,
-            6.625,
-            5.125
-          ],
-          "texture": "pocket"
-        },
-        {
-          "name": "pocket_flap",
-          "from": [
-            3.75,
-            6.625,
-            1.75
-          ],
-          "to": [
-            12.25,
-            7.375,
-            5.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "pocket_latch",
-          "from": [
-            7.375,
-            5.75,
-            1.625
-          ],
-          "to": [
-            8.625,
-            7.375,
-            2
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_body",
-          "from": [
-            1,
-            2.125,
-            5.75
-          ],
-          "to": [
-            3.25,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_left_cap",
-          "from": [
-            0.875,
-            6.625,
-            5.5
-          ],
-          "to": [
-            3.25,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_strap",
-          "from": [
-            0.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            1.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_clasp",
-          "from": [
-            0.75,
-            4.875,
-            7.375
-          ],
-          "to": [
-            1,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_welt",
-          "from": [
-            0.875,
-            2.125,
+            10.625,
             5.625
-          ],
-          "to": [
-            3.25,
-            2.625,
-            10.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_body",
-          "from": [
-            12.75,
-            2.125,
-            5.75
-          ],
-          "to": [
-            15,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_right_cap",
-          "from": [
-            12.75,
-            6.625,
-            5.5
-          ],
-          "to": [
-            15.125,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_strap",
-          "from": [
-            14.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            15.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_clasp",
-          "from": [
-            15,
-            4.875,
-            7.375
-          ],
-          "to": [
-            15.25,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_right_welt",
-          "from": [
-            12.75,
-            2.125,
-            5.625
-          ],
-          "to": [
-            15.125,
-            2.625,
-            10.875
           ],
           "texture": "trim"
         },
@@ -422,12 +263,26 @@
           "name": "strap_left_upper",
           "from": [
             4,
-            9.5,
-            11.875
+            9,
+            12
           ],
           "to": [
-            5.5,
-            11,
+            5.625,
+            10.75,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_upper",
+          "from": [
+            10.375,
+            9,
+            12
+          ],
+          "to": [
+            12,
+            10.75,
             13
           ],
           "texture": "trim"
@@ -436,13 +291,27 @@
           "name": "strap_left_long",
           "from": [
             4,
-            3.5,
-            12.375
+            3,
+            12.5
           ],
           "to": [
-            5.5,
-            9.5,
-            13
+            5.625,
+            9,
+            13.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_long",
+          "from": [
+            10.375,
+            3,
+            12.5
+          ],
+          "to": [
+            12,
+            9,
+            13.125
           ],
           "texture": "trim"
         },
@@ -450,12 +319,26 @@
           "name": "strap_left_lower",
           "from": [
             4,
-            2,
-            11.875
+            1.625,
+            12
           ],
           "to": [
-            5.5,
-            3.5,
+            5.625,
+            3,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_lower",
+          "from": [
+            10.375,
+            1.625,
+            12
+          ],
+          "to": [
+            12,
+            3,
             13
           ],
           "texture": "trim"
@@ -464,69 +347,363 @@
           "name": "strap_left_adjuster",
           "from": [
             3.875,
-            3.5,
-            12.875
+            3.375,
+            13.125
           ],
           "to": [
-            5.625,
-            4.375,
-            13.125
+            5.75,
+            4.25,
+            13.375
           ],
           "texture": "fittings"
         },
         {
-          "name": "strap_right_upper",
-          "from": [
-            10.5,
-            9.5,
-            11.875
-          ],
-          "to": [
-            12.0,
-            11,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_long",
-          "from": [
-            10.5,
-            3.5,
-            12.375
-          ],
-          "to": [
-            12.0,
-            9.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_lower",
-          "from": [
-            10.5,
-            2,
-            11.875
-          ],
-          "to": [
-            12.0,
-            3.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
           "name": "strap_right_adjuster",
           "from": [
-            10.375,
-            3.5,
-            12.875
+            10.25,
+            3.375,
+            13.125
           ],
           "to": [
             12.125,
+            4.25,
+            13.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "strap_left_keeper",
+          "from": [
             4.375,
-            13.125
+            3.875,
+            13.375
+          ],
+          "to": [
+            5.25,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_keeper",
+          "from": [
+            10.75,
+            3.875,
+            13.375
+          ],
+          "to": [
+            11.625,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "front_pocket",
+          "from": [
+            4,
+            1.625,
+            2.25
+          ],
+          "to": [
+            12,
+            6.5,
+            5
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "pocket_panel",
+          "from": [
+            4.375,
+            1.875,
+            1.875
+          ],
+          "to": [
+            11.625,
+            6.25,
+            2.25
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "pocket_flap",
+          "from": [
+            3.875,
+            6.5,
+            2
+          ],
+          "to": [
+            12.125,
+            7.25,
+            5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_fold",
+          "from": [
+            4.25,
+            5.875,
+            1.625
+          ],
+          "to": [
+            11.75,
+            6.75,
+            2
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_latch",
+          "from": [
+            7.375,
+            5.75,
+            1.5
+          ],
+          "to": [
+            8.625,
+            6.875,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_welt",
+          "from": [
+            4.25,
+            1.25,
+            1.875
+          ],
+          "to": [
+            11.75,
+            1.875,
+            4.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_left_stud",
+          "from": [
+            4.625,
+            6.125,
+            1.5
+          ],
+          "to": [
+            5.125,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_stud",
+          "from": [
+            10.875,
+            6.125,
+            1.5
+          ],
+          "to": [
+            11.375,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_body",
+          "from": [
+            1.25,
+            2,
+            5.5
+          ],
+          "to": [
+            3,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_right_body",
+          "from": [
+            13,
+            2,
+            5.5
+          ],
+          "to": [
+            14.75,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_left_cap",
+          "from": [
+            1,
+            6.5,
+            5.375
+          ],
+          "to": [
+            3,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_cap",
+          "from": [
+            13,
+            6.5,
+            5.375
+          ],
+          "to": [
+            15,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_fold",
+          "from": [
+            1.375,
+            7.375,
+            5.875
+          ],
+          "to": [
+            3,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_right_fold",
+          "from": [
+            13,
+            7.375,
+            5.875
+          ],
+          "to": [
+            14.625,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_left_strap",
+          "from": [
+            1,
+            3.25,
+            7.625
+          ],
+          "to": [
+            1.25,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_strap",
+          "from": [
+            14.75,
+            3.25,
+            7.625
+          ],
+          "to": [
+            15,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_clasp",
+          "from": [
+            0.75,
+            4.75,
+            7.5
+          ],
+          "to": [
+            1,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_clasp",
+          "from": [
+            15,
+            4.75,
+            7.5
+          ],
+          "to": [
+            15.25,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_welt",
+          "from": [
+            1.125,
+            1.5,
+            5.625
+          ],
+          "to": [
+            3,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_welt",
+          "from": [
+            13,
+            1.5,
+            5.625
+          ],
+          "to": [
+            14.875,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_strap_tip",
+          "from": [
+            0.875,
+            3.375,
+            8
+          ],
+          "to": [
+            1,
+            3.875,
+            8.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_strap_tip",
+          "from": [
+            15,
+            3.375,
+            8
+          ],
+          "to": [
+            15.125,
+            3.875,
+            8.5
           ],
           "texture": "fittings"
         },
@@ -534,13 +711,13 @@
           "name": "handle_left",
           "from": [
             6,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             6.75,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
@@ -548,27 +725,27 @@
           "name": "handle_right",
           "from": [
             9.25,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             10,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
         {
           "name": "handle_top",
           "from": [
-            6.75,
-            12.75,
-            10.5
+            6,
+            13.5,
+            10.125
           ],
           "to": [
-            9.25,
-            13.5,
-            11.25
+            10,
+            14.25,
+            11
           ],
           "texture": "trim"
         },
@@ -576,195 +753,447 @@
           "name": "flap_top",
           "from": [
             2.75,
-            10.75,
-            4.5
+            10.625,
+            4.375
           ],
           "to": [
             13.25,
-            12.125,
-            12.25
+            11.875,
+            12.125
           ],
           "texture": "body"
         },
         {
           "name": "flap_lip",
           "from": [
-            3,
-            9.125,
-            4.25
+            2.875,
+            9,
+            3.875
           ],
           "to": [
-            13,
-            10.75,
-            5.25
+            13.125,
+            11.375,
+            4.375
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "flap_hem",
+          "from": [
+            3.375,
+            8.5,
+            3.75
+          ],
+          "to": [
+            12.625,
+            9.25,
+            4.5
           ],
           "texture": "trim"
         },
         {
-          "name": "flap_tab_left",
+          "name": "flap_point",
           "from": [
-            5,
-            8.25,
-            4
+            6.625,
+            8,
+            3.625
           ],
           "to": [
-            6.5,
-            11.375,
+            9.375,
+            9,
             4.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_seal",
+          "from": [
+            7.5,
+            8.5,
+            3.375
+          ],
+          "to": [
+            8.5,
+            9.5,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_tab_left",
+          "from": [
+            4.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            5.75,
+            11.875,
+            3.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_tab_right",
+          "from": [
+            10.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            11.75,
+            11.875,
+            3.875
           ],
           "texture": "trim"
         },
         {
           "name": "buckle_left_tongue",
           "from": [
-            5.625,
-            9.27,
-            3.625
+            4.875,
+            9,
+            3
           ],
           "to": [
-            5.875,
+            5.125,
             10,
-            3.86
+            3.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.875,
+            9,
+            3
+          ],
+          "to": [
+            11.125,
+            10,
+            3.25
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_left_top",
           "from": [
-            4.875,
+            4,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            6.625,
+            6,
             10.125,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_bottom",
-          "from": [
-            4.875,
-            8.625,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_left",
-          "from": [
-            4.875,
-            9,
-            3.75
-          ],
-          "to": [
-            5.25,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_right",
-          "from": [
-            6.25,
-            9,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "flap_tab_right",
-          "from": [
-            9.5,
-            8.25,
-            4
-          ],
-          "to": [
-            11.0,
-            11.375,
-            4.5
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "buckle_right_tongue",
-          "from": [
-            10.125,
-            9.27,
             3.625
-          ],
-          "to": [
-            10.375,
-            10,
-            3.86
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
           "from": [
-            9.375,
+            10,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            11.125,
+            12,
             10.125,
-            4.125
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_bottom",
+          "from": [
+            4,
+            8.375,
+            3.125
+          ],
+          "to": [
+            6,
+            8.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_bottom",
           "from": [
-            9.375,
-            8.625,
-            3.75
+            10,
+            8.375,
+            3.125
           ],
           "to": [
-            11.125,
-            9,
-            4.125
+            12,
+            8.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_left",
+          "from": [
+            4,
+            8.75,
+            3.125
+          ],
+          "to": [
+            4.375,
+            9.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_left",
           "from": [
-            9.375,
-            9,
-            3.75
+            11.625,
+            8.75,
+            3.125
           ],
           "to": [
+            12,
             9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_right",
+          "from": [
+            5.625,
+            8.75,
+            3.125
+          ],
+          "to": [
+            6,
             9.75,
-            4.125
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_right",
           "from": [
-            10.75,
-            9,
+            10,
+            8.75,
+            3.125
+          ],
+          "to": [
+            10.375,
+            9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "bedroll",
+          "from": [
+            2,
+            12.375,
+            4
+          ],
+          "to": [
+            14,
+            14.625,
+            7.5
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_crown",
+          "from": [
+            2,
+            14.625,
+            4.625
+          ],
+          "to": [
+            14,
+            15.25,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_base",
+          "from": [
+            2,
+            11.875,
+            4.625
+          ],
+          "to": [
+            14,
+            12.375,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_left_fold",
+          "from": [
+            1.75,
+            12.625,
+            4.75
+          ],
+          "to": [
+            2,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_right_fold",
+          "from": [
+            14,
+            12.625,
+            4.75
+          ],
+          "to": [
+            14.25,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_left_core",
+          "from": [
+            1.625,
+            13,
+            5.125
+          ],
+          "to": [
+            1.75,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_right_core",
+          "from": [
+            14.25,
+            13,
+            5.125
+          ],
+          "to": [
+            14.375,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "tie_left_front",
+          "from": [
+            4.25,
+            11.875,
             3.75
           ],
           "to": [
-            11.125,
-            9.75,
-            4.125
+            5.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_front",
+          "from": [
+            10.25,
+            11.875,
+            3.75
+          ],
+          "to": [
+            11.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_top",
+          "from": [
+            4.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            5.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_top",
+          "from": [
+            10.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            11.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_rear",
+          "from": [
+            4.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            5.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_rear",
+          "from": [
+            10.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            11.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_stud",
+          "from": [
+            4.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            5.25,
+            13.625,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "tie_right_stud",
+          "from": [
+            10.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            11.25,
+            13.625,
+            3.75
           ],
           "texture": "fittings"
         }
@@ -777,33 +1206,54 @@
       "open_model": "fabricated_backpacks:block/copper_backpack_open",
       "body_model": "fabricated_backpacks:block/copper_backpack_body",
       "flap_parts": [
+        "handle_left",
+        "handle_right",
+        "handle_top",
         "flap_top",
         "flap_lip",
+        "flap_hem",
+        "flap_point",
+        "flap_seal",
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
-        "buckle_right_right"
+        "buckle_left_right",
+        "buckle_right_right",
+        "bedroll",
+        "bedroll_crown",
+        "bedroll_base",
+        "roll_left_fold",
+        "roll_right_fold",
+        "roll_left_core",
+        "roll_right_core",
+        "tie_left_front",
+        "tie_right_front",
+        "tie_left_top",
+        "tie_right_top",
+        "tie_left_rear",
+        "tie_right_rear",
+        "tie_left_stud",
+        "tie_right_stud"
       ],
       "buckle_parts": [
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
+        "buckle_left_right",
         "buckle_right_right"
       ],
       "fittings_texture": "fabricated_backpacks:entity/backpack/copper_fittings",
@@ -812,7 +1262,7 @@
           "name": "body_floor",
           "from": [
             3,
-            0.5,
+            0.625,
             5
           ],
           "to": [
@@ -831,7 +1281,7 @@
           ],
           "to": [
             4,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -845,7 +1295,7 @@
           ],
           "to": [
             13,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -859,7 +1309,7 @@
           ],
           "to": [
             12,
-            11,
+            10.875,
             12
           ],
           "texture": "lining"
@@ -882,237 +1332,55 @@
           "name": "base_welt_front",
           "from": [
             2.875,
-            0.5,
-            4.875
+            0.25,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            5.375
+            1.375,
+            12.125
           ],
           "texture": "trim"
         },
         {
           "name": "base_welt_back",
           "from": [
+            3.5,
+            0,
+            5.25
+          ],
+          "to": [
+            12.5,
+            0.25,
+            11.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_left_binding",
+          "from": [
             2.875,
-            0.5,
-            11.625
+            1.375,
+            4.75
+          ],
+          "to": [
+            3.625,
+            10.625,
+            5.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_right_binding",
+          "from": [
+            12.375,
+            1.375,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            12.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_left",
-          "from": [
-            2.875,
-            0.5,
-            5.375
-          ],
-          "to": [
-            3.375,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_right",
-          "from": [
-            12.625,
-            0.5,
-            5.375
-          ],
-          "to": [
-            13.125,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "front_pocket",
-          "from": [
-            4,
-            2.125,
-            2
-          ],
-          "to": [
-            12,
-            6.625,
-            5.125
-          ],
-          "texture": "pocket"
-        },
-        {
-          "name": "pocket_flap",
-          "from": [
-            3.75,
-            6.625,
-            1.75
-          ],
-          "to": [
-            12.25,
-            7.375,
-            5.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "pocket_latch",
-          "from": [
-            7.375,
-            5.75,
-            1.625
-          ],
-          "to": [
-            8.625,
-            7.375,
-            2
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_body",
-          "from": [
-            1,
-            2.125,
-            5.75
-          ],
-          "to": [
-            3.25,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_left_cap",
-          "from": [
-            0.875,
-            6.625,
-            5.5
-          ],
-          "to": [
-            3.25,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_strap",
-          "from": [
-            0.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            1.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_clasp",
-          "from": [
-            0.75,
-            4.875,
-            7.375
-          ],
-          "to": [
-            1,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_welt",
-          "from": [
-            0.875,
-            2.125,
+            10.625,
             5.625
-          ],
-          "to": [
-            3.25,
-            2.625,
-            10.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_body",
-          "from": [
-            12.75,
-            2.125,
-            5.75
-          ],
-          "to": [
-            15,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_right_cap",
-          "from": [
-            12.75,
-            6.625,
-            5.5
-          ],
-          "to": [
-            15.125,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_strap",
-          "from": [
-            14.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            15.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_clasp",
-          "from": [
-            15,
-            4.875,
-            7.375
-          ],
-          "to": [
-            15.25,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_right_welt",
-          "from": [
-            12.75,
-            2.125,
-            5.625
-          ],
-          "to": [
-            15.125,
-            2.625,
-            10.875
           ],
           "texture": "trim"
         },
@@ -1120,12 +1388,26 @@
           "name": "strap_left_upper",
           "from": [
             4,
-            9.5,
-            11.875
+            9,
+            12
           ],
           "to": [
-            5.5,
-            11,
+            5.625,
+            10.75,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_upper",
+          "from": [
+            10.375,
+            9,
+            12
+          ],
+          "to": [
+            12,
+            10.75,
             13
           ],
           "texture": "trim"
@@ -1134,13 +1416,27 @@
           "name": "strap_left_long",
           "from": [
             4,
-            3.5,
-            12.375
+            3,
+            12.5
           ],
           "to": [
-            5.5,
-            9.5,
-            13
+            5.625,
+            9,
+            13.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_long",
+          "from": [
+            10.375,
+            3,
+            12.5
+          ],
+          "to": [
+            12,
+            9,
+            13.125
           ],
           "texture": "trim"
         },
@@ -1148,12 +1444,26 @@
           "name": "strap_left_lower",
           "from": [
             4,
-            2,
-            11.875
+            1.625,
+            12
           ],
           "to": [
-            5.5,
-            3.5,
+            5.625,
+            3,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_lower",
+          "from": [
+            10.375,
+            1.625,
+            12
+          ],
+          "to": [
+            12,
+            3,
             13
           ],
           "texture": "trim"
@@ -1162,69 +1472,363 @@
           "name": "strap_left_adjuster",
           "from": [
             3.875,
-            3.5,
-            12.875
+            3.375,
+            13.125
           ],
           "to": [
-            5.625,
-            4.375,
-            13.125
+            5.75,
+            4.25,
+            13.375
           ],
           "texture": "fittings"
         },
         {
-          "name": "strap_right_upper",
-          "from": [
-            10.5,
-            9.5,
-            11.875
-          ],
-          "to": [
-            12.0,
-            11,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_long",
-          "from": [
-            10.5,
-            3.5,
-            12.375
-          ],
-          "to": [
-            12.0,
-            9.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_lower",
-          "from": [
-            10.5,
-            2,
-            11.875
-          ],
-          "to": [
-            12.0,
-            3.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
           "name": "strap_right_adjuster",
           "from": [
-            10.375,
-            3.5,
-            12.875
+            10.25,
+            3.375,
+            13.125
           ],
           "to": [
             12.125,
+            4.25,
+            13.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "strap_left_keeper",
+          "from": [
             4.375,
-            13.125
+            3.875,
+            13.375
+          ],
+          "to": [
+            5.25,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_keeper",
+          "from": [
+            10.75,
+            3.875,
+            13.375
+          ],
+          "to": [
+            11.625,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "front_pocket",
+          "from": [
+            4,
+            1.625,
+            2.25
+          ],
+          "to": [
+            12,
+            6.5,
+            5
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "pocket_panel",
+          "from": [
+            4.375,
+            1.875,
+            1.875
+          ],
+          "to": [
+            11.625,
+            6.25,
+            2.25
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "pocket_flap",
+          "from": [
+            3.875,
+            6.5,
+            2
+          ],
+          "to": [
+            12.125,
+            7.25,
+            5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_fold",
+          "from": [
+            4.25,
+            5.875,
+            1.625
+          ],
+          "to": [
+            11.75,
+            6.75,
+            2
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_latch",
+          "from": [
+            7.375,
+            5.75,
+            1.5
+          ],
+          "to": [
+            8.625,
+            6.875,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_welt",
+          "from": [
+            4.25,
+            1.25,
+            1.875
+          ],
+          "to": [
+            11.75,
+            1.875,
+            4.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_left_stud",
+          "from": [
+            4.625,
+            6.125,
+            1.5
+          ],
+          "to": [
+            5.125,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_stud",
+          "from": [
+            10.875,
+            6.125,
+            1.5
+          ],
+          "to": [
+            11.375,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_body",
+          "from": [
+            1.25,
+            2,
+            5.5
+          ],
+          "to": [
+            3,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_right_body",
+          "from": [
+            13,
+            2,
+            5.5
+          ],
+          "to": [
+            14.75,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_left_cap",
+          "from": [
+            1,
+            6.5,
+            5.375
+          ],
+          "to": [
+            3,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_cap",
+          "from": [
+            13,
+            6.5,
+            5.375
+          ],
+          "to": [
+            15,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_fold",
+          "from": [
+            1.375,
+            7.375,
+            5.875
+          ],
+          "to": [
+            3,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_right_fold",
+          "from": [
+            13,
+            7.375,
+            5.875
+          ],
+          "to": [
+            14.625,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_left_strap",
+          "from": [
+            1,
+            3.25,
+            7.625
+          ],
+          "to": [
+            1.25,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_strap",
+          "from": [
+            14.75,
+            3.25,
+            7.625
+          ],
+          "to": [
+            15,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_clasp",
+          "from": [
+            0.75,
+            4.75,
+            7.5
+          ],
+          "to": [
+            1,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_clasp",
+          "from": [
+            15,
+            4.75,
+            7.5
+          ],
+          "to": [
+            15.25,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_welt",
+          "from": [
+            1.125,
+            1.5,
+            5.625
+          ],
+          "to": [
+            3,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_welt",
+          "from": [
+            13,
+            1.5,
+            5.625
+          ],
+          "to": [
+            14.875,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_strap_tip",
+          "from": [
+            0.875,
+            3.375,
+            8
+          ],
+          "to": [
+            1,
+            3.875,
+            8.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_strap_tip",
+          "from": [
+            15,
+            3.375,
+            8
+          ],
+          "to": [
+            15.125,
+            3.875,
+            8.5
           ],
           "texture": "fittings"
         },
@@ -1232,13 +1836,13 @@
           "name": "handle_left",
           "from": [
             6,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             6.75,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
@@ -1246,27 +1850,27 @@
           "name": "handle_right",
           "from": [
             9.25,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             10,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
         {
           "name": "handle_top",
           "from": [
-            6.75,
-            12.75,
-            10.5
+            6,
+            13.5,
+            10.125
           ],
           "to": [
-            9.25,
-            13.5,
-            11.25
+            10,
+            14.25,
+            11
           ],
           "texture": "trim"
         },
@@ -1274,208 +1878,474 @@
           "name": "flap_top",
           "from": [
             2.75,
-            10.75,
-            4.5
+            10.625,
+            4.375
           ],
           "to": [
             13.25,
-            12.125,
-            12.25
+            11.875,
+            12.125
           ],
           "texture": "body"
         },
         {
           "name": "flap_lip",
           "from": [
-            3,
-            9.125,
-            4.25
+            2.875,
+            9,
+            3.875
           ],
           "to": [
-            13,
-            10.75,
-            5.25
+            13.125,
+            11.375,
+            4.375
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "flap_hem",
+          "from": [
+            3.375,
+            8.5,
+            3.75
+          ],
+          "to": [
+            12.625,
+            9.25,
+            4.5
           ],
           "texture": "trim"
         },
         {
-          "name": "flap_tab_left",
+          "name": "flap_point",
           "from": [
-            5,
-            8.25,
-            4
+            6.625,
+            8,
+            3.625
           ],
           "to": [
-            6.5,
-            11.375,
+            9.375,
+            9,
             4.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_seal",
+          "from": [
+            7.5,
+            8.5,
+            3.375
+          ],
+          "to": [
+            8.5,
+            9.5,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_tab_left",
+          "from": [
+            4.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            5.75,
+            11.875,
+            3.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_tab_right",
+          "from": [
+            10.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            11.75,
+            11.875,
+            3.875
           ],
           "texture": "trim"
         },
         {
           "name": "buckle_left_tongue",
           "from": [
-            5.625,
-            9.27,
-            3.625
+            4.875,
+            9,
+            3
           ],
           "to": [
-            5.875,
+            5.125,
             10,
-            3.86
+            3.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.875,
+            9,
+            3
+          ],
+          "to": [
+            11.125,
+            10,
+            3.25
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_left_top",
           "from": [
-            4.875,
+            4,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            6.625,
+            6,
             10.125,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_bottom",
-          "from": [
-            4.875,
-            8.625,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_left",
-          "from": [
-            4.875,
-            9,
-            3.75
-          ],
-          "to": [
-            5.25,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_right",
-          "from": [
-            6.25,
-            9,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "flap_tab_right",
-          "from": [
-            9.5,
-            8.25,
-            4
-          ],
-          "to": [
-            11.0,
-            11.375,
-            4.5
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "buckle_right_tongue",
-          "from": [
-            10.125,
-            9.27,
             3.625
-          ],
-          "to": [
-            10.375,
-            10,
-            3.86
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
           "from": [
-            9.375,
+            10,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            11.125,
+            12,
             10.125,
-            4.125
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_bottom",
+          "from": [
+            4,
+            8.375,
+            3.125
+          ],
+          "to": [
+            6,
+            8.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_bottom",
           "from": [
-            9.375,
-            8.625,
-            3.75
+            10,
+            8.375,
+            3.125
           ],
           "to": [
-            11.125,
-            9,
-            4.125
+            12,
+            8.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_left",
+          "from": [
+            4,
+            8.75,
+            3.125
+          ],
+          "to": [
+            4.375,
+            9.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_left",
           "from": [
-            9.375,
-            9,
-            3.75
+            11.625,
+            8.75,
+            3.125
           ],
           "to": [
+            12,
             9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_right",
+          "from": [
+            5.625,
+            8.75,
+            3.125
+          ],
+          "to": [
+            6,
             9.75,
-            4.125
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_right",
           "from": [
-            10.75,
-            9,
+            10,
+            8.75,
+            3.125
+          ],
+          "to": [
+            10.375,
+            9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "bedroll",
+          "from": [
+            2,
+            12.375,
+            4
+          ],
+          "to": [
+            14,
+            14.625,
+            7.5
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_crown",
+          "from": [
+            2,
+            14.625,
+            4.625
+          ],
+          "to": [
+            14,
+            15.25,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_base",
+          "from": [
+            2,
+            11.875,
+            4.625
+          ],
+          "to": [
+            14,
+            12.375,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_left_fold",
+          "from": [
+            1.75,
+            12.625,
+            4.75
+          ],
+          "to": [
+            2,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_right_fold",
+          "from": [
+            14,
+            12.625,
+            4.75
+          ],
+          "to": [
+            14.25,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_left_core",
+          "from": [
+            1.625,
+            13,
+            5.125
+          ],
+          "to": [
+            1.75,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_right_core",
+          "from": [
+            14.25,
+            13,
+            5.125
+          ],
+          "to": [
+            14.375,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "tie_left_front",
+          "from": [
+            4.25,
+            11.875,
             3.75
           ],
           "to": [
-            11.125,
-            9.75,
-            4.125
+            5.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_front",
+          "from": [
+            10.25,
+            11.875,
+            3.75
+          ],
+          "to": [
+            11.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_top",
+          "from": [
+            4.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            5.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_top",
+          "from": [
+            10.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            11.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_rear",
+          "from": [
+            4.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            5.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_rear",
+          "from": [
+            10.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            11.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_stud",
+          "from": [
+            4.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            5.25,
+            13.625,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "tie_right_stud",
+          "from": [
+            10.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            11.25,
+            13.625,
+            3.75
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_left_front",
           "from": [
-            3,
-            1.25,
-            4.75
+            2.75,
+            0.875,
+            4.5
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
+            5.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "corner_right_front",
+          "from": [
+            12.125,
+            0.875,
+            4.5
+          ],
+          "to": [
+            13.25,
+            2.75,
             5.25
           ],
           "texture": "fittings"
@@ -1483,41 +2353,27 @@
         {
           "name": "corner_left_back",
           "from": [
-            3,
-            1.25,
+            2.75,
+            0.875,
             11.75
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
             12.25
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "corner_right_front",
-          "from": [
-            12,
-            1.25,
-            4.75
-          ],
-          "to": [
-            13,
-            3,
-            5.25
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_right_back",
           "from": [
-            12,
-            1.25,
+            12.125,
+            0.875,
             11.75
           ],
           "to": [
-            13,
-            3,
+            13.25,
+            2.75,
             12.25
           ],
           "texture": "fittings"
@@ -1531,33 +2387,54 @@
       "open_model": "fabricated_backpacks:block/iron_backpack_open",
       "body_model": "fabricated_backpacks:block/iron_backpack_body",
       "flap_parts": [
+        "handle_left",
+        "handle_right",
+        "handle_top",
         "flap_top",
         "flap_lip",
+        "flap_hem",
+        "flap_point",
+        "flap_seal",
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
-        "buckle_right_right"
+        "buckle_left_right",
+        "buckle_right_right",
+        "bedroll",
+        "bedroll_crown",
+        "bedroll_base",
+        "roll_left_fold",
+        "roll_right_fold",
+        "roll_left_core",
+        "roll_right_core",
+        "tie_left_front",
+        "tie_right_front",
+        "tie_left_top",
+        "tie_right_top",
+        "tie_left_rear",
+        "tie_right_rear",
+        "tie_left_stud",
+        "tie_right_stud"
       ],
       "buckle_parts": [
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
+        "buckle_left_right",
         "buckle_right_right"
       ],
       "fittings_texture": "fabricated_backpacks:entity/backpack/iron_fittings",
@@ -1566,7 +2443,7 @@
           "name": "body_floor",
           "from": [
             3,
-            0.5,
+            0.625,
             5
           ],
           "to": [
@@ -1585,7 +2462,7 @@
           ],
           "to": [
             4,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -1599,7 +2476,7 @@
           ],
           "to": [
             13,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -1613,7 +2490,7 @@
           ],
           "to": [
             12,
-            11,
+            10.875,
             12
           ],
           "texture": "lining"
@@ -1636,237 +2513,55 @@
           "name": "base_welt_front",
           "from": [
             2.875,
-            0.5,
-            4.875
+            0.25,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            5.375
+            1.375,
+            12.125
           ],
           "texture": "trim"
         },
         {
           "name": "base_welt_back",
           "from": [
+            3.5,
+            0,
+            5.25
+          ],
+          "to": [
+            12.5,
+            0.25,
+            11.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_left_binding",
+          "from": [
             2.875,
-            0.5,
-            11.625
+            1.375,
+            4.75
+          ],
+          "to": [
+            3.625,
+            10.625,
+            5.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_right_binding",
+          "from": [
+            12.375,
+            1.375,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            12.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_left",
-          "from": [
-            2.875,
-            0.5,
-            5.375
-          ],
-          "to": [
-            3.375,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_right",
-          "from": [
-            12.625,
-            0.5,
-            5.375
-          ],
-          "to": [
-            13.125,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "front_pocket",
-          "from": [
-            4,
-            2.125,
-            2
-          ],
-          "to": [
-            12,
-            6.625,
-            5.125
-          ],
-          "texture": "pocket"
-        },
-        {
-          "name": "pocket_flap",
-          "from": [
-            3.75,
-            6.625,
-            1.75
-          ],
-          "to": [
-            12.25,
-            7.375,
-            5.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "pocket_latch",
-          "from": [
-            7.375,
-            5.75,
-            1.625
-          ],
-          "to": [
-            8.625,
-            7.375,
-            2
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_body",
-          "from": [
-            1,
-            2.125,
-            5.75
-          ],
-          "to": [
-            3.25,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_left_cap",
-          "from": [
-            0.875,
-            6.625,
-            5.5
-          ],
-          "to": [
-            3.25,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_strap",
-          "from": [
-            0.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            1.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_clasp",
-          "from": [
-            0.75,
-            4.875,
-            7.375
-          ],
-          "to": [
-            1,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_welt",
-          "from": [
-            0.875,
-            2.125,
+            10.625,
             5.625
-          ],
-          "to": [
-            3.25,
-            2.625,
-            10.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_body",
-          "from": [
-            12.75,
-            2.125,
-            5.75
-          ],
-          "to": [
-            15,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_right_cap",
-          "from": [
-            12.75,
-            6.625,
-            5.5
-          ],
-          "to": [
-            15.125,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_strap",
-          "from": [
-            14.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            15.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_clasp",
-          "from": [
-            15,
-            4.875,
-            7.375
-          ],
-          "to": [
-            15.25,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_right_welt",
-          "from": [
-            12.75,
-            2.125,
-            5.625
-          ],
-          "to": [
-            15.125,
-            2.625,
-            10.875
           ],
           "texture": "trim"
         },
@@ -1874,12 +2569,26 @@
           "name": "strap_left_upper",
           "from": [
             4,
-            9.5,
-            11.875
+            9,
+            12
           ],
           "to": [
-            5.5,
-            11,
+            5.625,
+            10.75,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_upper",
+          "from": [
+            10.375,
+            9,
+            12
+          ],
+          "to": [
+            12,
+            10.75,
             13
           ],
           "texture": "trim"
@@ -1888,13 +2597,27 @@
           "name": "strap_left_long",
           "from": [
             4,
-            3.5,
-            12.375
+            3,
+            12.5
           ],
           "to": [
-            5.5,
-            9.5,
-            13
+            5.625,
+            9,
+            13.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_long",
+          "from": [
+            10.375,
+            3,
+            12.5
+          ],
+          "to": [
+            12,
+            9,
+            13.125
           ],
           "texture": "trim"
         },
@@ -1902,12 +2625,26 @@
           "name": "strap_left_lower",
           "from": [
             4,
-            2,
-            11.875
+            1.625,
+            12
           ],
           "to": [
-            5.5,
-            3.5,
+            5.625,
+            3,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_lower",
+          "from": [
+            10.375,
+            1.625,
+            12
+          ],
+          "to": [
+            12,
+            3,
             13
           ],
           "texture": "trim"
@@ -1916,69 +2653,363 @@
           "name": "strap_left_adjuster",
           "from": [
             3.875,
-            3.5,
-            12.875
+            3.375,
+            13.125
           ],
           "to": [
-            5.625,
-            4.375,
-            13.125
+            5.75,
+            4.25,
+            13.375
           ],
           "texture": "fittings"
         },
         {
-          "name": "strap_right_upper",
-          "from": [
-            10.5,
-            9.5,
-            11.875
-          ],
-          "to": [
-            12.0,
-            11,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_long",
-          "from": [
-            10.5,
-            3.5,
-            12.375
-          ],
-          "to": [
-            12.0,
-            9.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_lower",
-          "from": [
-            10.5,
-            2,
-            11.875
-          ],
-          "to": [
-            12.0,
-            3.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
           "name": "strap_right_adjuster",
           "from": [
-            10.375,
-            3.5,
-            12.875
+            10.25,
+            3.375,
+            13.125
           ],
           "to": [
             12.125,
+            4.25,
+            13.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "strap_left_keeper",
+          "from": [
             4.375,
-            13.125
+            3.875,
+            13.375
+          ],
+          "to": [
+            5.25,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_keeper",
+          "from": [
+            10.75,
+            3.875,
+            13.375
+          ],
+          "to": [
+            11.625,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "front_pocket",
+          "from": [
+            4,
+            1.625,
+            2.25
+          ],
+          "to": [
+            12,
+            6.5,
+            5
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "pocket_panel",
+          "from": [
+            4.375,
+            1.875,
+            1.875
+          ],
+          "to": [
+            11.625,
+            6.25,
+            2.25
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "pocket_flap",
+          "from": [
+            3.875,
+            6.5,
+            2
+          ],
+          "to": [
+            12.125,
+            7.25,
+            5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_fold",
+          "from": [
+            4.25,
+            5.875,
+            1.625
+          ],
+          "to": [
+            11.75,
+            6.75,
+            2
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_latch",
+          "from": [
+            7.375,
+            5.75,
+            1.5
+          ],
+          "to": [
+            8.625,
+            6.875,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_welt",
+          "from": [
+            4.25,
+            1.25,
+            1.875
+          ],
+          "to": [
+            11.75,
+            1.875,
+            4.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_left_stud",
+          "from": [
+            4.625,
+            6.125,
+            1.5
+          ],
+          "to": [
+            5.125,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_stud",
+          "from": [
+            10.875,
+            6.125,
+            1.5
+          ],
+          "to": [
+            11.375,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_body",
+          "from": [
+            1.25,
+            2,
+            5.5
+          ],
+          "to": [
+            3,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_right_body",
+          "from": [
+            13,
+            2,
+            5.5
+          ],
+          "to": [
+            14.75,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_left_cap",
+          "from": [
+            1,
+            6.5,
+            5.375
+          ],
+          "to": [
+            3,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_cap",
+          "from": [
+            13,
+            6.5,
+            5.375
+          ],
+          "to": [
+            15,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_fold",
+          "from": [
+            1.375,
+            7.375,
+            5.875
+          ],
+          "to": [
+            3,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_right_fold",
+          "from": [
+            13,
+            7.375,
+            5.875
+          ],
+          "to": [
+            14.625,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_left_strap",
+          "from": [
+            1,
+            3.25,
+            7.625
+          ],
+          "to": [
+            1.25,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_strap",
+          "from": [
+            14.75,
+            3.25,
+            7.625
+          ],
+          "to": [
+            15,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_clasp",
+          "from": [
+            0.75,
+            4.75,
+            7.5
+          ],
+          "to": [
+            1,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_clasp",
+          "from": [
+            15,
+            4.75,
+            7.5
+          ],
+          "to": [
+            15.25,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_welt",
+          "from": [
+            1.125,
+            1.5,
+            5.625
+          ],
+          "to": [
+            3,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_welt",
+          "from": [
+            13,
+            1.5,
+            5.625
+          ],
+          "to": [
+            14.875,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_strap_tip",
+          "from": [
+            0.875,
+            3.375,
+            8
+          ],
+          "to": [
+            1,
+            3.875,
+            8.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_strap_tip",
+          "from": [
+            15,
+            3.375,
+            8
+          ],
+          "to": [
+            15.125,
+            3.875,
+            8.5
           ],
           "texture": "fittings"
         },
@@ -1986,13 +3017,13 @@
           "name": "handle_left",
           "from": [
             6,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             6.75,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
@@ -2000,27 +3031,27 @@
           "name": "handle_right",
           "from": [
             9.25,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             10,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
         {
           "name": "handle_top",
           "from": [
-            6.75,
-            12.75,
-            10.5
+            6,
+            13.5,
+            10.125
           ],
           "to": [
-            9.25,
-            13.5,
-            11.25
+            10,
+            14.25,
+            11
           ],
           "texture": "trim"
         },
@@ -2028,208 +3059,474 @@
           "name": "flap_top",
           "from": [
             2.75,
-            10.75,
-            4.5
+            10.625,
+            4.375
           ],
           "to": [
             13.25,
-            12.125,
-            12.25
+            11.875,
+            12.125
           ],
           "texture": "body"
         },
         {
           "name": "flap_lip",
           "from": [
-            3,
-            9.125,
-            4.25
+            2.875,
+            9,
+            3.875
           ],
           "to": [
-            13,
-            10.75,
-            5.25
+            13.125,
+            11.375,
+            4.375
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "flap_hem",
+          "from": [
+            3.375,
+            8.5,
+            3.75
+          ],
+          "to": [
+            12.625,
+            9.25,
+            4.5
           ],
           "texture": "trim"
         },
         {
-          "name": "flap_tab_left",
+          "name": "flap_point",
           "from": [
-            5,
-            8.25,
-            4
+            6.625,
+            8,
+            3.625
           ],
           "to": [
-            6.5,
-            11.375,
+            9.375,
+            9,
             4.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_seal",
+          "from": [
+            7.5,
+            8.5,
+            3.375
+          ],
+          "to": [
+            8.5,
+            9.5,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_tab_left",
+          "from": [
+            4.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            5.75,
+            11.875,
+            3.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_tab_right",
+          "from": [
+            10.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            11.75,
+            11.875,
+            3.875
           ],
           "texture": "trim"
         },
         {
           "name": "buckle_left_tongue",
           "from": [
-            5.625,
-            9.27,
-            3.625
+            4.875,
+            9,
+            3
           ],
           "to": [
-            5.875,
+            5.125,
             10,
-            3.86
+            3.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.875,
+            9,
+            3
+          ],
+          "to": [
+            11.125,
+            10,
+            3.25
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_left_top",
           "from": [
-            4.875,
+            4,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            6.625,
+            6,
             10.125,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_bottom",
-          "from": [
-            4.875,
-            8.625,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_left",
-          "from": [
-            4.875,
-            9,
-            3.75
-          ],
-          "to": [
-            5.25,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_right",
-          "from": [
-            6.25,
-            9,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "flap_tab_right",
-          "from": [
-            9.5,
-            8.25,
-            4
-          ],
-          "to": [
-            11.0,
-            11.375,
-            4.5
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "buckle_right_tongue",
-          "from": [
-            10.125,
-            9.27,
             3.625
-          ],
-          "to": [
-            10.375,
-            10,
-            3.86
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
           "from": [
-            9.375,
+            10,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            11.125,
+            12,
             10.125,
-            4.125
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_bottom",
+          "from": [
+            4,
+            8.375,
+            3.125
+          ],
+          "to": [
+            6,
+            8.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_bottom",
           "from": [
-            9.375,
-            8.625,
-            3.75
+            10,
+            8.375,
+            3.125
           ],
           "to": [
-            11.125,
-            9,
-            4.125
+            12,
+            8.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_left",
+          "from": [
+            4,
+            8.75,
+            3.125
+          ],
+          "to": [
+            4.375,
+            9.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_left",
           "from": [
-            9.375,
-            9,
-            3.75
+            11.625,
+            8.75,
+            3.125
           ],
           "to": [
+            12,
             9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_right",
+          "from": [
+            5.625,
+            8.75,
+            3.125
+          ],
+          "to": [
+            6,
             9.75,
-            4.125
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_right",
           "from": [
-            10.75,
-            9,
+            10,
+            8.75,
+            3.125
+          ],
+          "to": [
+            10.375,
+            9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "bedroll",
+          "from": [
+            2,
+            12.375,
+            4
+          ],
+          "to": [
+            14,
+            14.625,
+            7.5
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_crown",
+          "from": [
+            2,
+            14.625,
+            4.625
+          ],
+          "to": [
+            14,
+            15.25,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_base",
+          "from": [
+            2,
+            11.875,
+            4.625
+          ],
+          "to": [
+            14,
+            12.375,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_left_fold",
+          "from": [
+            1.75,
+            12.625,
+            4.75
+          ],
+          "to": [
+            2,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_right_fold",
+          "from": [
+            14,
+            12.625,
+            4.75
+          ],
+          "to": [
+            14.25,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_left_core",
+          "from": [
+            1.625,
+            13,
+            5.125
+          ],
+          "to": [
+            1.75,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_right_core",
+          "from": [
+            14.25,
+            13,
+            5.125
+          ],
+          "to": [
+            14.375,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "tie_left_front",
+          "from": [
+            4.25,
+            11.875,
             3.75
           ],
           "to": [
-            11.125,
-            9.75,
-            4.125
+            5.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_front",
+          "from": [
+            10.25,
+            11.875,
+            3.75
+          ],
+          "to": [
+            11.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_top",
+          "from": [
+            4.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            5.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_top",
+          "from": [
+            10.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            11.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_rear",
+          "from": [
+            4.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            5.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_rear",
+          "from": [
+            10.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            11.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_stud",
+          "from": [
+            4.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            5.25,
+            13.625,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "tie_right_stud",
+          "from": [
+            10.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            11.25,
+            13.625,
+            3.75
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_left_front",
           "from": [
-            3,
-            1.25,
-            4.75
+            2.75,
+            0.875,
+            4.5
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
+            5.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "corner_right_front",
+          "from": [
+            12.125,
+            0.875,
+            4.5
+          ],
+          "to": [
+            13.25,
+            2.75,
             5.25
           ],
           "texture": "fittings"
@@ -2237,41 +3534,27 @@
         {
           "name": "corner_left_back",
           "from": [
-            3,
-            1.25,
+            2.75,
+            0.875,
             11.75
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
             12.25
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "corner_right_front",
-          "from": [
-            12,
-            1.25,
-            4.75
-          ],
-          "to": [
-            13,
-            3,
-            5.25
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_right_back",
           "from": [
-            12,
-            1.25,
+            12.125,
+            0.875,
             11.75
           ],
           "to": [
-            13,
-            3,
+            13.25,
+            2.75,
             12.25
           ],
           "texture": "fittings"
@@ -2279,28 +3562,56 @@
         {
           "name": "side_clip_left",
           "from": [
-            2.75,
-            6.125,
-            7.125
+            2.625,
+            8.125,
+            5.625
           ],
           "to": [
-            3.25,
-            8.125,
-            9.125
+            3,
+            9.125,
+            7.25
           ],
           "texture": "fittings"
         },
         {
           "name": "side_clip_right",
           "from": [
-            12.75,
-            6.125,
-            7.125
+            13,
+            8.125,
+            5.625
           ],
           "to": [
-            13.25,
-            8.125,
-            9.125
+            13.375,
+            9.125,
+            7.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_left_guard",
+          "from": [
+            4,
+            1.5,
+            1.625
+          ],
+          "to": [
+            5.125,
+            2.5,
+            2.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_guard",
+          "from": [
+            10.875,
+            1.5,
+            1.625
+          ],
+          "to": [
+            12,
+            2.5,
+            2.375
           ],
           "texture": "fittings"
         }
@@ -2313,33 +3624,54 @@
       "open_model": "fabricated_backpacks:block/gold_backpack_open",
       "body_model": "fabricated_backpacks:block/gold_backpack_body",
       "flap_parts": [
+        "handle_left",
+        "handle_right",
+        "handle_top",
         "flap_top",
         "flap_lip",
+        "flap_hem",
+        "flap_point",
+        "flap_seal",
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
-        "buckle_right_right"
+        "buckle_left_right",
+        "buckle_right_right",
+        "bedroll",
+        "bedroll_crown",
+        "bedroll_base",
+        "roll_left_fold",
+        "roll_right_fold",
+        "roll_left_core",
+        "roll_right_core",
+        "tie_left_front",
+        "tie_right_front",
+        "tie_left_top",
+        "tie_right_top",
+        "tie_left_rear",
+        "tie_right_rear",
+        "tie_left_stud",
+        "tie_right_stud"
       ],
       "buckle_parts": [
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
+        "buckle_left_right",
         "buckle_right_right"
       ],
       "fittings_texture": "fabricated_backpacks:entity/backpack/gold_fittings",
@@ -2348,7 +3680,7 @@
           "name": "body_floor",
           "from": [
             3,
-            0.5,
+            0.625,
             5
           ],
           "to": [
@@ -2367,7 +3699,7 @@
           ],
           "to": [
             4,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -2381,7 +3713,7 @@
           ],
           "to": [
             13,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -2395,7 +3727,7 @@
           ],
           "to": [
             12,
-            11,
+            10.875,
             12
           ],
           "texture": "lining"
@@ -2418,237 +3750,55 @@
           "name": "base_welt_front",
           "from": [
             2.875,
-            0.5,
-            4.875
+            0.25,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            5.375
+            1.375,
+            12.125
           ],
           "texture": "trim"
         },
         {
           "name": "base_welt_back",
           "from": [
+            3.5,
+            0,
+            5.25
+          ],
+          "to": [
+            12.5,
+            0.25,
+            11.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_left_binding",
+          "from": [
             2.875,
-            0.5,
-            11.625
+            1.375,
+            4.75
+          ],
+          "to": [
+            3.625,
+            10.625,
+            5.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_right_binding",
+          "from": [
+            12.375,
+            1.375,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            12.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_left",
-          "from": [
-            2.875,
-            0.5,
-            5.375
-          ],
-          "to": [
-            3.375,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_right",
-          "from": [
-            12.625,
-            0.5,
-            5.375
-          ],
-          "to": [
-            13.125,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "front_pocket",
-          "from": [
-            4,
-            2.125,
-            2
-          ],
-          "to": [
-            12,
-            6.625,
-            5.125
-          ],
-          "texture": "pocket"
-        },
-        {
-          "name": "pocket_flap",
-          "from": [
-            3.75,
-            6.625,
-            1.75
-          ],
-          "to": [
-            12.25,
-            7.375,
-            5.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "pocket_latch",
-          "from": [
-            7.375,
-            5.75,
-            1.625
-          ],
-          "to": [
-            8.625,
-            7.375,
-            2
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_body",
-          "from": [
-            1,
-            2.125,
-            5.75
-          ],
-          "to": [
-            3.25,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_left_cap",
-          "from": [
-            0.875,
-            6.625,
-            5.5
-          ],
-          "to": [
-            3.25,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_strap",
-          "from": [
-            0.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            1.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_clasp",
-          "from": [
-            0.75,
-            4.875,
-            7.375
-          ],
-          "to": [
-            1,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_welt",
-          "from": [
-            0.875,
-            2.125,
+            10.625,
             5.625
-          ],
-          "to": [
-            3.25,
-            2.625,
-            10.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_body",
-          "from": [
-            12.75,
-            2.125,
-            5.75
-          ],
-          "to": [
-            15,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_right_cap",
-          "from": [
-            12.75,
-            6.625,
-            5.5
-          ],
-          "to": [
-            15.125,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_strap",
-          "from": [
-            14.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            15.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_clasp",
-          "from": [
-            15,
-            4.875,
-            7.375
-          ],
-          "to": [
-            15.25,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_right_welt",
-          "from": [
-            12.75,
-            2.125,
-            5.625
-          ],
-          "to": [
-            15.125,
-            2.625,
-            10.875
           ],
           "texture": "trim"
         },
@@ -2656,12 +3806,26 @@
           "name": "strap_left_upper",
           "from": [
             4,
-            9.5,
-            11.875
+            9,
+            12
           ],
           "to": [
-            5.5,
-            11,
+            5.625,
+            10.75,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_upper",
+          "from": [
+            10.375,
+            9,
+            12
+          ],
+          "to": [
+            12,
+            10.75,
             13
           ],
           "texture": "trim"
@@ -2670,13 +3834,27 @@
           "name": "strap_left_long",
           "from": [
             4,
-            3.5,
-            12.375
+            3,
+            12.5
           ],
           "to": [
-            5.5,
-            9.5,
-            13
+            5.625,
+            9,
+            13.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_long",
+          "from": [
+            10.375,
+            3,
+            12.5
+          ],
+          "to": [
+            12,
+            9,
+            13.125
           ],
           "texture": "trim"
         },
@@ -2684,12 +3862,26 @@
           "name": "strap_left_lower",
           "from": [
             4,
-            2,
-            11.875
+            1.625,
+            12
           ],
           "to": [
-            5.5,
-            3.5,
+            5.625,
+            3,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_lower",
+          "from": [
+            10.375,
+            1.625,
+            12
+          ],
+          "to": [
+            12,
+            3,
             13
           ],
           "texture": "trim"
@@ -2698,69 +3890,363 @@
           "name": "strap_left_adjuster",
           "from": [
             3.875,
-            3.5,
-            12.875
+            3.375,
+            13.125
           ],
           "to": [
-            5.625,
-            4.375,
-            13.125
+            5.75,
+            4.25,
+            13.375
           ],
           "texture": "fittings"
         },
         {
-          "name": "strap_right_upper",
-          "from": [
-            10.5,
-            9.5,
-            11.875
-          ],
-          "to": [
-            12.0,
-            11,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_long",
-          "from": [
-            10.5,
-            3.5,
-            12.375
-          ],
-          "to": [
-            12.0,
-            9.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_lower",
-          "from": [
-            10.5,
-            2,
-            11.875
-          ],
-          "to": [
-            12.0,
-            3.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
           "name": "strap_right_adjuster",
           "from": [
-            10.375,
-            3.5,
-            12.875
+            10.25,
+            3.375,
+            13.125
           ],
           "to": [
             12.125,
+            4.25,
+            13.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "strap_left_keeper",
+          "from": [
             4.375,
-            13.125
+            3.875,
+            13.375
+          ],
+          "to": [
+            5.25,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_keeper",
+          "from": [
+            10.75,
+            3.875,
+            13.375
+          ],
+          "to": [
+            11.625,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "front_pocket",
+          "from": [
+            4,
+            1.625,
+            2.25
+          ],
+          "to": [
+            12,
+            6.5,
+            5
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "pocket_panel",
+          "from": [
+            4.375,
+            1.875,
+            1.875
+          ],
+          "to": [
+            11.625,
+            6.25,
+            2.25
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "pocket_flap",
+          "from": [
+            3.875,
+            6.5,
+            2
+          ],
+          "to": [
+            12.125,
+            7.25,
+            5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_fold",
+          "from": [
+            4.25,
+            5.875,
+            1.625
+          ],
+          "to": [
+            11.75,
+            6.75,
+            2
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_latch",
+          "from": [
+            7.375,
+            5.75,
+            1.5
+          ],
+          "to": [
+            8.625,
+            6.875,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_welt",
+          "from": [
+            4.25,
+            1.25,
+            1.875
+          ],
+          "to": [
+            11.75,
+            1.875,
+            4.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_left_stud",
+          "from": [
+            4.625,
+            6.125,
+            1.5
+          ],
+          "to": [
+            5.125,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_stud",
+          "from": [
+            10.875,
+            6.125,
+            1.5
+          ],
+          "to": [
+            11.375,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_body",
+          "from": [
+            1.25,
+            2,
+            5.5
+          ],
+          "to": [
+            3,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_right_body",
+          "from": [
+            13,
+            2,
+            5.5
+          ],
+          "to": [
+            14.75,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_left_cap",
+          "from": [
+            1,
+            6.5,
+            5.375
+          ],
+          "to": [
+            3,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_cap",
+          "from": [
+            13,
+            6.5,
+            5.375
+          ],
+          "to": [
+            15,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_fold",
+          "from": [
+            1.375,
+            7.375,
+            5.875
+          ],
+          "to": [
+            3,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_right_fold",
+          "from": [
+            13,
+            7.375,
+            5.875
+          ],
+          "to": [
+            14.625,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_left_strap",
+          "from": [
+            1,
+            3.25,
+            7.625
+          ],
+          "to": [
+            1.25,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_strap",
+          "from": [
+            14.75,
+            3.25,
+            7.625
+          ],
+          "to": [
+            15,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_clasp",
+          "from": [
+            0.75,
+            4.75,
+            7.5
+          ],
+          "to": [
+            1,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_clasp",
+          "from": [
+            15,
+            4.75,
+            7.5
+          ],
+          "to": [
+            15.25,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_welt",
+          "from": [
+            1.125,
+            1.5,
+            5.625
+          ],
+          "to": [
+            3,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_welt",
+          "from": [
+            13,
+            1.5,
+            5.625
+          ],
+          "to": [
+            14.875,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_strap_tip",
+          "from": [
+            0.875,
+            3.375,
+            8
+          ],
+          "to": [
+            1,
+            3.875,
+            8.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_strap_tip",
+          "from": [
+            15,
+            3.375,
+            8
+          ],
+          "to": [
+            15.125,
+            3.875,
+            8.5
           ],
           "texture": "fittings"
         },
@@ -2768,13 +4254,13 @@
           "name": "handle_left",
           "from": [
             6,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             6.75,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
@@ -2782,27 +4268,27 @@
           "name": "handle_right",
           "from": [
             9.25,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             10,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
         {
           "name": "handle_top",
           "from": [
-            6.75,
-            12.75,
-            10.5
+            6,
+            13.5,
+            10.125
           ],
           "to": [
-            9.25,
-            13.5,
-            11.25
+            10,
+            14.25,
+            11
           ],
           "texture": "trim"
         },
@@ -2810,208 +4296,474 @@
           "name": "flap_top",
           "from": [
             2.75,
-            10.75,
-            4.5
+            10.625,
+            4.375
           ],
           "to": [
             13.25,
-            12.125,
-            12.25
+            11.875,
+            12.125
           ],
           "texture": "body"
         },
         {
           "name": "flap_lip",
           "from": [
-            3,
-            9.125,
-            4.25
+            2.875,
+            9,
+            3.875
           ],
           "to": [
-            13,
-            10.75,
-            5.25
+            13.125,
+            11.375,
+            4.375
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "flap_hem",
+          "from": [
+            3.375,
+            8.5,
+            3.75
+          ],
+          "to": [
+            12.625,
+            9.25,
+            4.5
           ],
           "texture": "trim"
         },
         {
-          "name": "flap_tab_left",
+          "name": "flap_point",
           "from": [
-            5,
-            8.25,
-            4
+            6.625,
+            8,
+            3.625
           ],
           "to": [
-            6.5,
-            11.375,
+            9.375,
+            9,
             4.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_seal",
+          "from": [
+            7.5,
+            8.5,
+            3.375
+          ],
+          "to": [
+            8.5,
+            9.5,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_tab_left",
+          "from": [
+            4.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            5.75,
+            11.875,
+            3.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_tab_right",
+          "from": [
+            10.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            11.75,
+            11.875,
+            3.875
           ],
           "texture": "trim"
         },
         {
           "name": "buckle_left_tongue",
           "from": [
-            5.625,
-            9.27,
-            3.625
+            4.875,
+            9,
+            3
           ],
           "to": [
-            5.875,
+            5.125,
             10,
-            3.86
+            3.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.875,
+            9,
+            3
+          ],
+          "to": [
+            11.125,
+            10,
+            3.25
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_left_top",
           "from": [
-            4.875,
+            4,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            6.625,
+            6,
             10.125,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_bottom",
-          "from": [
-            4.875,
-            8.625,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_left",
-          "from": [
-            4.875,
-            9,
-            3.75
-          ],
-          "to": [
-            5.25,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_right",
-          "from": [
-            6.25,
-            9,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "flap_tab_right",
-          "from": [
-            9.5,
-            8.25,
-            4
-          ],
-          "to": [
-            11.0,
-            11.375,
-            4.5
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "buckle_right_tongue",
-          "from": [
-            10.125,
-            9.27,
             3.625
-          ],
-          "to": [
-            10.375,
-            10,
-            3.86
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
           "from": [
-            9.375,
+            10,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            11.125,
+            12,
             10.125,
-            4.125
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_bottom",
+          "from": [
+            4,
+            8.375,
+            3.125
+          ],
+          "to": [
+            6,
+            8.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_bottom",
           "from": [
-            9.375,
-            8.625,
-            3.75
+            10,
+            8.375,
+            3.125
           ],
           "to": [
-            11.125,
-            9,
-            4.125
+            12,
+            8.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_left",
+          "from": [
+            4,
+            8.75,
+            3.125
+          ],
+          "to": [
+            4.375,
+            9.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_left",
           "from": [
-            9.375,
-            9,
-            3.75
+            11.625,
+            8.75,
+            3.125
           ],
           "to": [
+            12,
             9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_right",
+          "from": [
+            5.625,
+            8.75,
+            3.125
+          ],
+          "to": [
+            6,
             9.75,
-            4.125
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_right",
           "from": [
-            10.75,
-            9,
+            10,
+            8.75,
+            3.125
+          ],
+          "to": [
+            10.375,
+            9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "bedroll",
+          "from": [
+            2,
+            12.375,
+            4
+          ],
+          "to": [
+            14,
+            14.625,
+            7.5
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_crown",
+          "from": [
+            2,
+            14.625,
+            4.625
+          ],
+          "to": [
+            14,
+            15.25,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_base",
+          "from": [
+            2,
+            11.875,
+            4.625
+          ],
+          "to": [
+            14,
+            12.375,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_left_fold",
+          "from": [
+            1.75,
+            12.625,
+            4.75
+          ],
+          "to": [
+            2,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_right_fold",
+          "from": [
+            14,
+            12.625,
+            4.75
+          ],
+          "to": [
+            14.25,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_left_core",
+          "from": [
+            1.625,
+            13,
+            5.125
+          ],
+          "to": [
+            1.75,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_right_core",
+          "from": [
+            14.25,
+            13,
+            5.125
+          ],
+          "to": [
+            14.375,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "tie_left_front",
+          "from": [
+            4.25,
+            11.875,
             3.75
           ],
           "to": [
-            11.125,
-            9.75,
-            4.125
+            5.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_front",
+          "from": [
+            10.25,
+            11.875,
+            3.75
+          ],
+          "to": [
+            11.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_top",
+          "from": [
+            4.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            5.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_top",
+          "from": [
+            10.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            11.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_rear",
+          "from": [
+            4.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            5.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_rear",
+          "from": [
+            10.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            11.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_stud",
+          "from": [
+            4.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            5.25,
+            13.625,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "tie_right_stud",
+          "from": [
+            10.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            11.25,
+            13.625,
+            3.75
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_left_front",
           "from": [
-            3,
-            1.25,
-            4.75
+            2.75,
+            0.875,
+            4.5
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
+            5.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "corner_right_front",
+          "from": [
+            12.125,
+            0.875,
+            4.5
+          ],
+          "to": [
+            13.25,
+            2.75,
             5.25
           ],
           "texture": "fittings"
@@ -3019,41 +4771,27 @@
         {
           "name": "corner_left_back",
           "from": [
-            3,
-            1.25,
+            2.75,
+            0.875,
             11.75
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
             12.25
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "corner_right_front",
-          "from": [
-            12,
-            1.25,
-            4.75
-          ],
-          "to": [
-            13,
-            3,
-            5.25
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_right_back",
           "from": [
-            12,
-            1.25,
+            12.125,
+            0.875,
             11.75
           ],
           "to": [
-            13,
-            3,
+            13.25,
+            2.75,
             12.25
           ],
           "texture": "fittings"
@@ -3061,42 +4799,70 @@
         {
           "name": "side_clip_left",
           "from": [
-            2.75,
-            6.125,
-            7.125
+            2.625,
+            8.125,
+            5.625
           ],
           "to": [
-            3.25,
-            8.125,
-            9.125
+            3,
+            9.125,
+            7.25
           ],
           "texture": "fittings"
         },
         {
           "name": "side_clip_right",
           "from": [
-            12.75,
-            6.125,
-            7.125
+            13,
+            8.125,
+            5.625
           ],
           "to": [
-            13.25,
-            8.125,
-            9.125
+            13.375,
+            9.125,
+            7.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_left_guard",
+          "from": [
+            4,
+            1.5,
+            1.625
+          ],
+          "to": [
+            5.125,
+            2.5,
+            2.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_guard",
+          "from": [
+            10.875,
+            1.5,
+            1.625
+          ],
+          "to": [
+            12,
+            2.5,
+            2.375
           ],
           "texture": "fittings"
         },
         {
           "name": "gold_pocket_edge",
           "from": [
-            4,
-            2.125,
+            5.125,
+            1.5,
             1.75
           ],
           "to": [
-            12,
-            2.625,
-            2.125
+            10.875,
+            2,
+            1.875
           ],
           "texture": "fittings"
         }
@@ -3109,33 +4875,56 @@
       "open_model": "fabricated_backpacks:block/diamond_backpack_open",
       "body_model": "fabricated_backpacks:block/diamond_backpack_body",
       "flap_parts": [
+        "handle_left",
+        "handle_right",
+        "handle_top",
         "flap_top",
         "flap_lip",
+        "flap_hem",
+        "flap_point",
+        "flap_seal",
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
-        "buckle_right_right"
+        "buckle_left_right",
+        "buckle_right_right",
+        "bedroll",
+        "bedroll_crown",
+        "bedroll_base",
+        "roll_left_fold",
+        "roll_right_fold",
+        "roll_left_core",
+        "roll_right_core",
+        "tie_left_front",
+        "tie_right_front",
+        "tie_left_top",
+        "tie_right_top",
+        "tie_left_rear",
+        "tie_right_rear",
+        "tie_left_stud",
+        "tie_right_stud",
+        "flap_left_guard",
+        "flap_right_guard"
       ],
       "buckle_parts": [
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
+        "buckle_left_right",
         "buckle_right_right"
       ],
       "fittings_texture": "fabricated_backpacks:entity/backpack/diamond_fittings",
@@ -3144,7 +4933,7 @@
           "name": "body_floor",
           "from": [
             3,
-            0.5,
+            0.625,
             5
           ],
           "to": [
@@ -3163,7 +4952,7 @@
           ],
           "to": [
             4,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -3177,7 +4966,7 @@
           ],
           "to": [
             13,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -3191,7 +4980,7 @@
           ],
           "to": [
             12,
-            11,
+            10.875,
             12
           ],
           "texture": "lining"
@@ -3214,237 +5003,55 @@
           "name": "base_welt_front",
           "from": [
             2.875,
-            0.5,
-            4.875
+            0.25,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            5.375
+            1.375,
+            12.125
           ],
           "texture": "trim"
         },
         {
           "name": "base_welt_back",
           "from": [
+            3.5,
+            0,
+            5.25
+          ],
+          "to": [
+            12.5,
+            0.25,
+            11.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_left_binding",
+          "from": [
             2.875,
-            0.5,
-            11.625
+            1.375,
+            4.75
+          ],
+          "to": [
+            3.625,
+            10.625,
+            5.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_right_binding",
+          "from": [
+            12.375,
+            1.375,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            12.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_left",
-          "from": [
-            2.875,
-            0.5,
-            5.375
-          ],
-          "to": [
-            3.375,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_right",
-          "from": [
-            12.625,
-            0.5,
-            5.375
-          ],
-          "to": [
-            13.125,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "front_pocket",
-          "from": [
-            4,
-            2.125,
-            2
-          ],
-          "to": [
-            12,
-            6.625,
-            5.125
-          ],
-          "texture": "pocket"
-        },
-        {
-          "name": "pocket_flap",
-          "from": [
-            3.75,
-            6.625,
-            1.75
-          ],
-          "to": [
-            12.25,
-            7.375,
-            5.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "pocket_latch",
-          "from": [
-            7.375,
-            5.75,
-            1.625
-          ],
-          "to": [
-            8.625,
-            7.375,
-            2
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_body",
-          "from": [
-            1,
-            2.125,
-            5.75
-          ],
-          "to": [
-            3.25,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_left_cap",
-          "from": [
-            0.875,
-            6.625,
-            5.5
-          ],
-          "to": [
-            3.25,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_strap",
-          "from": [
-            0.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            1.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_clasp",
-          "from": [
-            0.75,
-            4.875,
-            7.375
-          ],
-          "to": [
-            1,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_welt",
-          "from": [
-            0.875,
-            2.125,
+            10.625,
             5.625
-          ],
-          "to": [
-            3.25,
-            2.625,
-            10.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_body",
-          "from": [
-            12.75,
-            2.125,
-            5.75
-          ],
-          "to": [
-            15,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_right_cap",
-          "from": [
-            12.75,
-            6.625,
-            5.5
-          ],
-          "to": [
-            15.125,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_strap",
-          "from": [
-            14.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            15.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_clasp",
-          "from": [
-            15,
-            4.875,
-            7.375
-          ],
-          "to": [
-            15.25,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_right_welt",
-          "from": [
-            12.75,
-            2.125,
-            5.625
-          ],
-          "to": [
-            15.125,
-            2.625,
-            10.875
           ],
           "texture": "trim"
         },
@@ -3452,12 +5059,26 @@
           "name": "strap_left_upper",
           "from": [
             4,
-            9.5,
-            11.875
+            9,
+            12
           ],
           "to": [
-            5.5,
-            11,
+            5.625,
+            10.75,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_upper",
+          "from": [
+            10.375,
+            9,
+            12
+          ],
+          "to": [
+            12,
+            10.75,
             13
           ],
           "texture": "trim"
@@ -3466,13 +5087,27 @@
           "name": "strap_left_long",
           "from": [
             4,
-            3.5,
-            12.375
+            3,
+            12.5
           ],
           "to": [
-            5.5,
-            9.5,
-            13
+            5.625,
+            9,
+            13.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_long",
+          "from": [
+            10.375,
+            3,
+            12.5
+          ],
+          "to": [
+            12,
+            9,
+            13.125
           ],
           "texture": "trim"
         },
@@ -3480,12 +5115,26 @@
           "name": "strap_left_lower",
           "from": [
             4,
-            2,
-            11.875
+            1.625,
+            12
           ],
           "to": [
-            5.5,
-            3.5,
+            5.625,
+            3,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_lower",
+          "from": [
+            10.375,
+            1.625,
+            12
+          ],
+          "to": [
+            12,
+            3,
             13
           ],
           "texture": "trim"
@@ -3494,69 +5143,363 @@
           "name": "strap_left_adjuster",
           "from": [
             3.875,
-            3.5,
-            12.875
+            3.375,
+            13.125
           ],
           "to": [
-            5.625,
-            4.375,
-            13.125
+            5.75,
+            4.25,
+            13.375
           ],
           "texture": "fittings"
         },
         {
-          "name": "strap_right_upper",
-          "from": [
-            10.5,
-            9.5,
-            11.875
-          ],
-          "to": [
-            12.0,
-            11,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_long",
-          "from": [
-            10.5,
-            3.5,
-            12.375
-          ],
-          "to": [
-            12.0,
-            9.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_lower",
-          "from": [
-            10.5,
-            2,
-            11.875
-          ],
-          "to": [
-            12.0,
-            3.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
           "name": "strap_right_adjuster",
           "from": [
-            10.375,
-            3.5,
-            12.875
+            10.25,
+            3.375,
+            13.125
           ],
           "to": [
             12.125,
+            4.25,
+            13.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "strap_left_keeper",
+          "from": [
             4.375,
-            13.125
+            3.875,
+            13.375
+          ],
+          "to": [
+            5.25,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_keeper",
+          "from": [
+            10.75,
+            3.875,
+            13.375
+          ],
+          "to": [
+            11.625,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "front_pocket",
+          "from": [
+            4,
+            1.625,
+            2.25
+          ],
+          "to": [
+            12,
+            6.5,
+            5
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "pocket_panel",
+          "from": [
+            4.375,
+            1.875,
+            1.875
+          ],
+          "to": [
+            11.625,
+            6.25,
+            2.25
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "pocket_flap",
+          "from": [
+            3.875,
+            6.5,
+            2
+          ],
+          "to": [
+            12.125,
+            7.25,
+            5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_fold",
+          "from": [
+            4.25,
+            5.875,
+            1.625
+          ],
+          "to": [
+            11.75,
+            6.75,
+            2
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_latch",
+          "from": [
+            7.375,
+            5.75,
+            1.5
+          ],
+          "to": [
+            8.625,
+            6.875,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_welt",
+          "from": [
+            4.25,
+            1.25,
+            1.875
+          ],
+          "to": [
+            11.75,
+            1.875,
+            4.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_left_stud",
+          "from": [
+            4.625,
+            6.125,
+            1.5
+          ],
+          "to": [
+            5.125,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_stud",
+          "from": [
+            10.875,
+            6.125,
+            1.5
+          ],
+          "to": [
+            11.375,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_body",
+          "from": [
+            1.25,
+            2,
+            5.5
+          ],
+          "to": [
+            3,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_right_body",
+          "from": [
+            13,
+            2,
+            5.5
+          ],
+          "to": [
+            14.75,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_left_cap",
+          "from": [
+            1,
+            6.5,
+            5.375
+          ],
+          "to": [
+            3,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_cap",
+          "from": [
+            13,
+            6.5,
+            5.375
+          ],
+          "to": [
+            15,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_fold",
+          "from": [
+            1.375,
+            7.375,
+            5.875
+          ],
+          "to": [
+            3,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_right_fold",
+          "from": [
+            13,
+            7.375,
+            5.875
+          ],
+          "to": [
+            14.625,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_left_strap",
+          "from": [
+            1,
+            3.25,
+            7.625
+          ],
+          "to": [
+            1.25,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_strap",
+          "from": [
+            14.75,
+            3.25,
+            7.625
+          ],
+          "to": [
+            15,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_clasp",
+          "from": [
+            0.75,
+            4.75,
+            7.5
+          ],
+          "to": [
+            1,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_clasp",
+          "from": [
+            15,
+            4.75,
+            7.5
+          ],
+          "to": [
+            15.25,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_welt",
+          "from": [
+            1.125,
+            1.5,
+            5.625
+          ],
+          "to": [
+            3,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_welt",
+          "from": [
+            13,
+            1.5,
+            5.625
+          ],
+          "to": [
+            14.875,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_strap_tip",
+          "from": [
+            0.875,
+            3.375,
+            8
+          ],
+          "to": [
+            1,
+            3.875,
+            8.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_strap_tip",
+          "from": [
+            15,
+            3.375,
+            8
+          ],
+          "to": [
+            15.125,
+            3.875,
+            8.5
           ],
           "texture": "fittings"
         },
@@ -3564,13 +5507,13 @@
           "name": "handle_left",
           "from": [
             6,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             6.75,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
@@ -3578,27 +5521,27 @@
           "name": "handle_right",
           "from": [
             9.25,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             10,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
         {
           "name": "handle_top",
           "from": [
-            6.75,
-            12.75,
-            10.5
+            6,
+            13.5,
+            10.125
           ],
           "to": [
-            9.25,
-            13.5,
-            11.25
+            10,
+            14.25,
+            11
           ],
           "texture": "trim"
         },
@@ -3606,208 +5549,474 @@
           "name": "flap_top",
           "from": [
             2.75,
-            10.75,
-            4.5
+            10.625,
+            4.375
           ],
           "to": [
             13.25,
-            12.125,
-            12.25
+            11.875,
+            12.125
           ],
           "texture": "body"
         },
         {
           "name": "flap_lip",
           "from": [
-            3,
-            9.125,
-            4.25
+            2.875,
+            9,
+            3.875
           ],
           "to": [
-            13,
-            10.75,
-            5.25
+            13.125,
+            11.375,
+            4.375
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "flap_hem",
+          "from": [
+            3.375,
+            8.5,
+            3.75
+          ],
+          "to": [
+            12.625,
+            9.25,
+            4.5
           ],
           "texture": "trim"
         },
         {
-          "name": "flap_tab_left",
+          "name": "flap_point",
           "from": [
-            5,
-            8.25,
-            4
+            6.625,
+            8,
+            3.625
           ],
           "to": [
-            6.5,
-            11.375,
+            9.375,
+            9,
             4.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_seal",
+          "from": [
+            7.5,
+            8.5,
+            3.375
+          ],
+          "to": [
+            8.5,
+            9.5,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_tab_left",
+          "from": [
+            4.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            5.75,
+            11.875,
+            3.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_tab_right",
+          "from": [
+            10.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            11.75,
+            11.875,
+            3.875
           ],
           "texture": "trim"
         },
         {
           "name": "buckle_left_tongue",
           "from": [
-            5.625,
-            9.27,
-            3.625
+            4.875,
+            9,
+            3
           ],
           "to": [
-            5.875,
+            5.125,
             10,
-            3.86
+            3.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.875,
+            9,
+            3
+          ],
+          "to": [
+            11.125,
+            10,
+            3.25
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_left_top",
           "from": [
-            4.875,
+            4,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            6.625,
+            6,
             10.125,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_bottom",
-          "from": [
-            4.875,
-            8.625,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_left",
-          "from": [
-            4.875,
-            9,
-            3.75
-          ],
-          "to": [
-            5.25,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_right",
-          "from": [
-            6.25,
-            9,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "flap_tab_right",
-          "from": [
-            9.5,
-            8.25,
-            4
-          ],
-          "to": [
-            11.0,
-            11.375,
-            4.5
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "buckle_right_tongue",
-          "from": [
-            10.125,
-            9.27,
             3.625
-          ],
-          "to": [
-            10.375,
-            10,
-            3.86
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
           "from": [
-            9.375,
+            10,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            11.125,
+            12,
             10.125,
-            4.125
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_bottom",
+          "from": [
+            4,
+            8.375,
+            3.125
+          ],
+          "to": [
+            6,
+            8.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_bottom",
           "from": [
-            9.375,
-            8.625,
-            3.75
+            10,
+            8.375,
+            3.125
           ],
           "to": [
-            11.125,
-            9,
-            4.125
+            12,
+            8.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_left",
+          "from": [
+            4,
+            8.75,
+            3.125
+          ],
+          "to": [
+            4.375,
+            9.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_left",
           "from": [
-            9.375,
-            9,
-            3.75
+            11.625,
+            8.75,
+            3.125
           ],
           "to": [
+            12,
             9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_right",
+          "from": [
+            5.625,
+            8.75,
+            3.125
+          ],
+          "to": [
+            6,
             9.75,
-            4.125
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_right",
           "from": [
-            10.75,
-            9,
+            10,
+            8.75,
+            3.125
+          ],
+          "to": [
+            10.375,
+            9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "bedroll",
+          "from": [
+            2,
+            12.375,
+            4
+          ],
+          "to": [
+            14,
+            14.625,
+            7.5
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_crown",
+          "from": [
+            2,
+            14.625,
+            4.625
+          ],
+          "to": [
+            14,
+            15.25,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_base",
+          "from": [
+            2,
+            11.875,
+            4.625
+          ],
+          "to": [
+            14,
+            12.375,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_left_fold",
+          "from": [
+            1.75,
+            12.625,
+            4.75
+          ],
+          "to": [
+            2,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_right_fold",
+          "from": [
+            14,
+            12.625,
+            4.75
+          ],
+          "to": [
+            14.25,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_left_core",
+          "from": [
+            1.625,
+            13,
+            5.125
+          ],
+          "to": [
+            1.75,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_right_core",
+          "from": [
+            14.25,
+            13,
+            5.125
+          ],
+          "to": [
+            14.375,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "tie_left_front",
+          "from": [
+            4.25,
+            11.875,
             3.75
           ],
           "to": [
-            11.125,
-            9.75,
-            4.125
+            5.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_front",
+          "from": [
+            10.25,
+            11.875,
+            3.75
+          ],
+          "to": [
+            11.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_top",
+          "from": [
+            4.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            5.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_top",
+          "from": [
+            10.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            11.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_rear",
+          "from": [
+            4.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            5.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_rear",
+          "from": [
+            10.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            11.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_stud",
+          "from": [
+            4.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            5.25,
+            13.625,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "tie_right_stud",
+          "from": [
+            10.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            11.25,
+            13.625,
+            3.75
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_left_front",
           "from": [
-            3,
-            1.25,
-            4.75
+            2.75,
+            0.875,
+            4.5
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
+            5.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "corner_right_front",
+          "from": [
+            12.125,
+            0.875,
+            4.5
+          ],
+          "to": [
+            13.25,
+            2.75,
             5.25
           ],
           "texture": "fittings"
@@ -3815,41 +6024,27 @@
         {
           "name": "corner_left_back",
           "from": [
-            3,
-            1.25,
+            2.75,
+            0.875,
             11.75
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
             12.25
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "corner_right_front",
-          "from": [
-            12,
-            1.25,
-            4.75
-          ],
-          "to": [
-            13,
-            3,
-            5.25
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_right_back",
           "from": [
-            12,
-            1.25,
+            12.125,
+            0.875,
             11.75
           ],
           "to": [
-            13,
-            3,
+            13.25,
+            2.75,
             12.25
           ],
           "texture": "fittings"
@@ -3857,54 +6052,128 @@
         {
           "name": "side_clip_left",
           "from": [
-            2.75,
-            6.125,
-            7.125
+            2.625,
+            8.125,
+            5.625
           ],
           "to": [
-            3.25,
-            8.125,
-            9.125
+            3,
+            9.125,
+            7.25
           ],
           "texture": "fittings"
         },
         {
           "name": "side_clip_right",
           "from": [
-            12.75,
-            6.125,
-            7.125
+            13,
+            8.125,
+            5.625
           ],
           "to": [
-            13.25,
-            8.125,
-            9.125
+            13.375,
+            9.125,
+            7.25
           ],
           "texture": "fittings"
         },
         {
-          "name": "diamond_pocket_seal",
+          "name": "pocket_left_guard",
           "from": [
-            7.375,
-            3.75,
-            1.5
+            4,
+            1.5,
+            1.625
           ],
           "to": [
-            8.625,
-            5,
-            2
+            5.125,
+            2.5,
+            2.375
           ],
-          "texture": "fittings",
-          "rotation": {
-            "origin": [
-              8,
-              4.375,
-              1.75
-            ],
-            "axis": "z",
-            "angle": 45,
-            "rescale": false
-          }
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_guard",
+          "from": [
+            10.875,
+            1.5,
+            1.625
+          ],
+          "to": [
+            12,
+            2.5,
+            2.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "diamond_pocket_edge",
+          "from": [
+            5.125,
+            1.5,
+            1.75
+          ],
+          "to": [
+            10.875,
+            2,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_left_guard",
+          "from": [
+            2.625,
+            9.25,
+            3.625
+          ],
+          "to": [
+            3.5,
+            11,
+            4.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_right_guard",
+          "from": [
+            12.5,
+            9.25,
+            3.625
+          ],
+          "to": [
+            13.375,
+            11,
+            4.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_left_guard",
+          "from": [
+            0.875,
+            6.5,
+            5.25
+          ],
+          "to": [
+            1.5,
+            7.25,
+            6
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_right_guard",
+          "from": [
+            14.5,
+            6.5,
+            5.25
+          ],
+          "to": [
+            15.125,
+            7.25,
+            6
+          ],
+          "texture": "fittings"
         }
       ]
     },
@@ -3915,34 +6184,57 @@
       "open_model": "fabricated_backpacks:block/netherite_backpack_open",
       "body_model": "fabricated_backpacks:block/netherite_backpack_body",
       "flap_parts": [
+        "handle_left",
+        "handle_right",
+        "handle_top",
         "flap_top",
         "flap_lip",
+        "flap_hem",
+        "flap_point",
+        "flap_seal",
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
+        "buckle_left_right",
         "buckle_right_right",
+        "bedroll",
+        "bedroll_crown",
+        "bedroll_base",
+        "roll_left_fold",
+        "roll_right_fold",
+        "roll_left_core",
+        "roll_right_core",
+        "tie_left_front",
+        "tie_right_front",
+        "tie_left_top",
+        "tie_right_top",
+        "tie_left_rear",
+        "tie_right_rear",
+        "tie_left_stud",
+        "tie_right_stud",
+        "flap_left_guard",
+        "flap_right_guard",
         "netherite_flap_guard"
       ],
       "buckle_parts": [
         "flap_tab_left",
-        "buckle_left_tongue",
-        "buckle_left_top",
-        "buckle_left_bottom",
-        "buckle_left_left",
-        "buckle_left_right",
         "flap_tab_right",
+        "buckle_left_tongue",
         "buckle_right_tongue",
+        "buckle_left_top",
         "buckle_right_top",
+        "buckle_left_bottom",
         "buckle_right_bottom",
+        "buckle_left_left",
         "buckle_right_left",
+        "buckle_left_right",
         "buckle_right_right"
       ],
       "fittings_texture": "fabricated_backpacks:entity/backpack/netherite_fittings",
@@ -3951,7 +6243,7 @@
           "name": "body_floor",
           "from": [
             3,
-            0.5,
+            0.625,
             5
           ],
           "to": [
@@ -3970,7 +6262,7 @@
           ],
           "to": [
             4,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -3984,7 +6276,7 @@
           ],
           "to": [
             13,
-            11,
+            10.875,
             12
           ],
           "texture": "body"
@@ -3998,7 +6290,7 @@
           ],
           "to": [
             12,
-            11,
+            10.875,
             12
           ],
           "texture": "lining"
@@ -4021,237 +6313,55 @@
           "name": "base_welt_front",
           "from": [
             2.875,
-            0.5,
-            4.875
+            0.25,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            5.375
+            1.375,
+            12.125
           ],
           "texture": "trim"
         },
         {
           "name": "base_welt_back",
           "from": [
+            3.5,
+            0,
+            5.25
+          ],
+          "to": [
+            12.5,
+            0.25,
+            11.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_left_binding",
+          "from": [
             2.875,
-            0.5,
-            11.625
+            1.375,
+            4.75
+          ],
+          "to": [
+            3.625,
+            10.625,
+            5.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "body_right_binding",
+          "from": [
+            12.375,
+            1.375,
+            4.75
           ],
           "to": [
             13.125,
-            1.25,
-            12.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_left",
-          "from": [
-            2.875,
-            0.5,
-            5.375
-          ],
-          "to": [
-            3.375,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "base_welt_right",
-          "from": [
-            12.625,
-            0.5,
-            5.375
-          ],
-          "to": [
-            13.125,
-            1.25,
-            11.625
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "front_pocket",
-          "from": [
-            4,
-            2.125,
-            2
-          ],
-          "to": [
-            12,
-            6.625,
-            5.125
-          ],
-          "texture": "pocket"
-        },
-        {
-          "name": "pocket_flap",
-          "from": [
-            3.75,
-            6.625,
-            1.75
-          ],
-          "to": [
-            12.25,
-            7.375,
-            5.125
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "pocket_latch",
-          "from": [
-            7.375,
-            5.75,
-            1.625
-          ],
-          "to": [
-            8.625,
-            7.375,
-            2
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_body",
-          "from": [
-            1,
-            2.125,
-            5.75
-          ],
-          "to": [
-            3.25,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_left_cap",
-          "from": [
-            0.875,
-            6.625,
-            5.5
-          ],
-          "to": [
-            3.25,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_strap",
-          "from": [
-            0.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            1.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_left_clasp",
-          "from": [
-            0.75,
-            4.875,
-            7.375
-          ],
-          "to": [
-            1,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_left_welt",
-          "from": [
-            0.875,
-            2.125,
+            10.625,
             5.625
-          ],
-          "to": [
-            3.25,
-            2.625,
-            10.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_body",
-          "from": [
-            12.75,
-            2.125,
-            5.75
-          ],
-          "to": [
-            15,
-            6.625,
-            10.75
-          ],
-          "texture": "body"
-        },
-        {
-          "name": "side_pocket_right_cap",
-          "from": [
-            12.75,
-            6.625,
-            5.5
-          ],
-          "to": [
-            15.125,
-            7.25,
-            11
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_strap",
-          "from": [
-            14.875,
-            3.125,
-            7.625
-          ],
-          "to": [
-            15.125,
-            7,
-            8.875
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "side_pocket_right_clasp",
-          "from": [
-            15,
-            4.875,
-            7.375
-          ],
-          "to": [
-            15.25,
-            5.625,
-            9.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "side_pocket_right_welt",
-          "from": [
-            12.75,
-            2.125,
-            5.625
-          ],
-          "to": [
-            15.125,
-            2.625,
-            10.875
           ],
           "texture": "trim"
         },
@@ -4259,12 +6369,26 @@
           "name": "strap_left_upper",
           "from": [
             4,
-            9.5,
-            11.875
+            9,
+            12
           ],
           "to": [
-            5.5,
-            11,
+            5.625,
+            10.75,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_upper",
+          "from": [
+            10.375,
+            9,
+            12
+          ],
+          "to": [
+            12,
+            10.75,
             13
           ],
           "texture": "trim"
@@ -4273,13 +6397,27 @@
           "name": "strap_left_long",
           "from": [
             4,
-            3.5,
-            12.375
+            3,
+            12.5
           ],
           "to": [
-            5.5,
-            9.5,
-            13
+            5.625,
+            9,
+            13.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_long",
+          "from": [
+            10.375,
+            3,
+            12.5
+          ],
+          "to": [
+            12,
+            9,
+            13.125
           ],
           "texture": "trim"
         },
@@ -4287,12 +6425,26 @@
           "name": "strap_left_lower",
           "from": [
             4,
-            2,
-            11.875
+            1.625,
+            12
           ],
           "to": [
-            5.5,
-            3.5,
+            5.625,
+            3,
+            13
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_lower",
+          "from": [
+            10.375,
+            1.625,
+            12
+          ],
+          "to": [
+            12,
+            3,
             13
           ],
           "texture": "trim"
@@ -4301,69 +6453,363 @@
           "name": "strap_left_adjuster",
           "from": [
             3.875,
-            3.5,
-            12.875
+            3.375,
+            13.125
           ],
           "to": [
-            5.625,
-            4.375,
-            13.125
+            5.75,
+            4.25,
+            13.375
           ],
           "texture": "fittings"
         },
         {
-          "name": "strap_right_upper",
-          "from": [
-            10.5,
-            9.5,
-            11.875
-          ],
-          "to": [
-            12.0,
-            11,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_long",
-          "from": [
-            10.5,
-            3.5,
-            12.375
-          ],
-          "to": [
-            12.0,
-            9.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "strap_right_lower",
-          "from": [
-            10.5,
-            2,
-            11.875
-          ],
-          "to": [
-            12.0,
-            3.5,
-            13
-          ],
-          "texture": "trim"
-        },
-        {
           "name": "strap_right_adjuster",
           "from": [
-            10.375,
-            3.5,
-            12.875
+            10.25,
+            3.375,
+            13.125
           ],
           "to": [
             12.125,
+            4.25,
+            13.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "strap_left_keeper",
+          "from": [
             4.375,
-            13.125
+            3.875,
+            13.375
+          ],
+          "to": [
+            5.25,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "strap_right_keeper",
+          "from": [
+            10.75,
+            3.875,
+            13.375
+          ],
+          "to": [
+            11.625,
+            5.25,
+            13.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "front_pocket",
+          "from": [
+            4,
+            1.625,
+            2.25
+          ],
+          "to": [
+            12,
+            6.5,
+            5
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "pocket_panel",
+          "from": [
+            4.375,
+            1.875,
+            1.875
+          ],
+          "to": [
+            11.625,
+            6.25,
+            2.25
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "pocket_flap",
+          "from": [
+            3.875,
+            6.5,
+            2
+          ],
+          "to": [
+            12.125,
+            7.25,
+            5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_fold",
+          "from": [
+            4.25,
+            5.875,
+            1.625
+          ],
+          "to": [
+            11.75,
+            6.75,
+            2
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_latch",
+          "from": [
+            7.375,
+            5.75,
+            1.5
+          ],
+          "to": [
+            8.625,
+            6.875,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_welt",
+          "from": [
+            4.25,
+            1.25,
+            1.875
+          ],
+          "to": [
+            11.75,
+            1.875,
+            4.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "pocket_left_stud",
+          "from": [
+            4.625,
+            6.125,
+            1.5
+          ],
+          "to": [
+            5.125,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_stud",
+          "from": [
+            10.875,
+            6.125,
+            1.5
+          ],
+          "to": [
+            11.375,
+            6.5,
+            1.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_body",
+          "from": [
+            1.25,
+            2,
+            5.5
+          ],
+          "to": [
+            3,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_right_body",
+          "from": [
+            13,
+            2,
+            5.5
+          ],
+          "to": [
+            14.75,
+            6.5,
+            11
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "side_pocket_left_cap",
+          "from": [
+            1,
+            6.5,
+            5.375
+          ],
+          "to": [
+            3,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_cap",
+          "from": [
+            13,
+            6.5,
+            5.375
+          ],
+          "to": [
+            15,
+            7.375,
+            11.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_fold",
+          "from": [
+            1.375,
+            7.375,
+            5.875
+          ],
+          "to": [
+            3,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_right_fold",
+          "from": [
+            13,
+            7.375,
+            5.875
+          ],
+          "to": [
+            14.625,
+            7.75,
+            10.625
+          ],
+          "texture": "body"
+        },
+        {
+          "name": "side_pocket_left_strap",
+          "from": [
+            1,
+            3.25,
+            7.625
+          ],
+          "to": [
+            1.25,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_strap",
+          "from": [
+            14.75,
+            3.25,
+            7.625
+          ],
+          "to": [
+            15,
+            6.5,
+            8.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_clasp",
+          "from": [
+            0.75,
+            4.75,
+            7.5
+          ],
+          "to": [
+            1,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_clasp",
+          "from": [
+            15,
+            4.75,
+            7.5
+          ],
+          "to": [
+            15.25,
+            5.625,
+            9
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_left_welt",
+          "from": [
+            1.125,
+            1.5,
+            5.625
+          ],
+          "to": [
+            3,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_right_welt",
+          "from": [
+            13,
+            1.5,
+            5.625
+          ],
+          "to": [
+            14.875,
+            2,
+            10.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "side_pocket_left_strap_tip",
+          "from": [
+            0.875,
+            3.375,
+            8
+          ],
+          "to": [
+            1,
+            3.875,
+            8.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_pocket_right_strap_tip",
+          "from": [
+            15,
+            3.375,
+            8
+          ],
+          "to": [
+            15.125,
+            3.875,
+            8.5
           ],
           "texture": "fittings"
         },
@@ -4371,13 +6817,13 @@
           "name": "handle_left",
           "from": [
             6,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             6.75,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
@@ -4385,27 +6831,27 @@
           "name": "handle_right",
           "from": [
             9.25,
-            11,
-            10.5
+            11.75,
+            10.125
           ],
           "to": [
             10,
             13.5,
-            11.25
+            11
           ],
           "texture": "trim"
         },
         {
           "name": "handle_top",
           "from": [
-            6.75,
-            12.75,
-            10.5
+            6,
+            13.5,
+            10.125
           ],
           "to": [
-            9.25,
-            13.5,
-            11.25
+            10,
+            14.25,
+            11
           ],
           "texture": "trim"
         },
@@ -4413,208 +6859,474 @@
           "name": "flap_top",
           "from": [
             2.75,
-            10.75,
-            4.5
+            10.625,
+            4.375
           ],
           "to": [
             13.25,
-            12.125,
-            12.25
+            11.875,
+            12.125
           ],
           "texture": "body"
         },
         {
           "name": "flap_lip",
           "from": [
-            3,
-            9.125,
-            4.25
+            2.875,
+            9,
+            3.875
           ],
           "to": [
-            13,
-            10.75,
-            5.25
+            13.125,
+            11.375,
+            4.375
+          ],
+          "texture": "pocket"
+        },
+        {
+          "name": "flap_hem",
+          "from": [
+            3.375,
+            8.5,
+            3.75
+          ],
+          "to": [
+            12.625,
+            9.25,
+            4.5
           ],
           "texture": "trim"
         },
         {
-          "name": "flap_tab_left",
+          "name": "flap_point",
           "from": [
-            5,
-            8.25,
-            4
+            6.625,
+            8,
+            3.625
           ],
           "to": [
-            6.5,
-            11.375,
+            9.375,
+            9,
             4.5
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_seal",
+          "from": [
+            7.5,
+            8.5,
+            3.375
+          ],
+          "to": [
+            8.5,
+            9.5,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_tab_left",
+          "from": [
+            4.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            5.75,
+            11.875,
+            3.875
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "flap_tab_right",
+          "from": [
+            10.25,
+            7.75,
+            3.5
+          ],
+          "to": [
+            11.75,
+            11.875,
+            3.875
           ],
           "texture": "trim"
         },
         {
           "name": "buckle_left_tongue",
           "from": [
-            5.625,
-            9.27,
-            3.625
+            4.875,
+            9,
+            3
           ],
           "to": [
-            5.875,
+            5.125,
             10,
-            3.86
+            3.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.875,
+            9,
+            3
+          ],
+          "to": [
+            11.125,
+            10,
+            3.25
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_left_top",
           "from": [
-            4.875,
+            4,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            6.625,
+            6,
             10.125,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_bottom",
-          "from": [
-            4.875,
-            8.625,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_left",
-          "from": [
-            4.875,
-            9,
-            3.75
-          ],
-          "to": [
-            5.25,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "buckle_left_right",
-          "from": [
-            6.25,
-            9,
-            3.75
-          ],
-          "to": [
-            6.625,
-            9.75,
-            4.125
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "flap_tab_right",
-          "from": [
-            9.5,
-            8.25,
-            4
-          ],
-          "to": [
-            11.0,
-            11.375,
-            4.5
-          ],
-          "texture": "trim"
-        },
-        {
-          "name": "buckle_right_tongue",
-          "from": [
-            10.125,
-            9.27,
             3.625
-          ],
-          "to": [
-            10.375,
-            10,
-            3.86
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
           "from": [
-            9.375,
+            10,
             9.75,
-            3.75
+            3.125
           ],
           "to": [
-            11.125,
+            12,
             10.125,
-            4.125
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_bottom",
+          "from": [
+            4,
+            8.375,
+            3.125
+          ],
+          "to": [
+            6,
+            8.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_bottom",
           "from": [
-            9.375,
-            8.625,
-            3.75
+            10,
+            8.375,
+            3.125
           ],
           "to": [
-            11.125,
-            9,
-            4.125
+            12,
+            8.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_left",
+          "from": [
+            4,
+            8.75,
+            3.125
+          ],
+          "to": [
+            4.375,
+            9.75,
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_left",
           "from": [
-            9.375,
-            9,
-            3.75
+            11.625,
+            8.75,
+            3.125
           ],
           "to": [
+            12,
             9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "buckle_left_right",
+          "from": [
+            5.625,
+            8.75,
+            3.125
+          ],
+          "to": [
+            6,
             9.75,
-            4.125
+            3.625
           ],
           "texture": "fittings"
         },
         {
           "name": "buckle_right_right",
           "from": [
-            10.75,
-            9,
+            10,
+            8.75,
+            3.125
+          ],
+          "to": [
+            10.375,
+            9.75,
+            3.625
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "bedroll",
+          "from": [
+            2,
+            12.375,
+            4
+          ],
+          "to": [
+            14,
+            14.625,
+            7.5
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_crown",
+          "from": [
+            2,
+            14.625,
+            4.625
+          ],
+          "to": [
+            14,
+            15.25,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "bedroll_base",
+          "from": [
+            2,
+            11.875,
+            4.625
+          ],
+          "to": [
+            14,
+            12.375,
+            6.875
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_left_fold",
+          "from": [
+            1.75,
+            12.625,
+            4.75
+          ],
+          "to": [
+            2,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_right_fold",
+          "from": [
+            14,
+            12.625,
+            4.75
+          ],
+          "to": [
+            14.25,
+            14.375,
+            6.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "roll_left_core",
+          "from": [
+            1.625,
+            13,
+            5.125
+          ],
+          "to": [
+            1.75,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "roll_right_core",
+          "from": [
+            14.25,
+            13,
+            5.125
+          ],
+          "to": [
+            14.375,
+            14,
+            6.25
+          ],
+          "texture": "canvas"
+        },
+        {
+          "name": "tie_left_front",
+          "from": [
+            4.25,
+            11.875,
             3.75
           ],
           "to": [
-            11.125,
-            9.75,
-            4.125
+            5.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_front",
+          "from": [
+            10.25,
+            11.875,
+            3.75
+          ],
+          "to": [
+            11.75,
+            14.875,
+            4.625
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_top",
+          "from": [
+            4.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            5.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_top",
+          "from": [
+            10.25,
+            14.875,
+            4.375
+          ],
+          "to": [
+            11.75,
+            15.5,
+            7.125
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_rear",
+          "from": [
+            4.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            5.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_right_rear",
+          "from": [
+            10.25,
+            11.875,
+            6.875
+          ],
+          "to": [
+            11.75,
+            14.875,
+            7.75
+          ],
+          "texture": "trim"
+        },
+        {
+          "name": "tie_left_stud",
+          "from": [
+            4.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            5.25,
+            13.625,
+            3.75
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "tie_right_stud",
+          "from": [
+            10.75,
+            13.125,
+            3.625
+          ],
+          "to": [
+            11.25,
+            13.625,
+            3.75
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_left_front",
           "from": [
-            3,
-            1.25,
-            4.75
+            2.75,
+            0.875,
+            4.5
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
+            5.25
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "corner_right_front",
+          "from": [
+            12.125,
+            0.875,
+            4.5
+          ],
+          "to": [
+            13.25,
+            2.75,
             5.25
           ],
           "texture": "fittings"
@@ -4622,41 +7334,27 @@
         {
           "name": "corner_left_back",
           "from": [
-            3,
-            1.25,
+            2.75,
+            0.875,
             11.75
           ],
           "to": [
-            4,
-            3,
+            3.875,
+            2.75,
             12.25
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "corner_right_front",
-          "from": [
-            12,
-            1.25,
-            4.75
-          ],
-          "to": [
-            13,
-            3,
-            5.25
           ],
           "texture": "fittings"
         },
         {
           "name": "corner_right_back",
           "from": [
-            12,
-            1.25,
+            12.125,
+            0.875,
             11.75
           ],
           "to": [
-            13,
-            3,
+            13.25,
+            2.75,
             12.25
           ],
           "texture": "fittings"
@@ -4664,84 +7362,168 @@
         {
           "name": "side_clip_left",
           "from": [
-            2.75,
-            6.125,
-            7.125
+            2.625,
+            8.125,
+            5.625
           ],
           "to": [
-            3.25,
-            8.125,
-            9.125
+            3,
+            9.125,
+            7.25
           ],
           "texture": "fittings"
         },
         {
           "name": "side_clip_right",
           "from": [
-            12.75,
-            6.125,
-            7.125
+            13,
+            8.125,
+            5.625
           ],
           "to": [
-            13.25,
-            8.125,
-            9.125
+            13.375,
+            9.125,
+            7.25
           ],
           "texture": "fittings"
         },
         {
-          "name": "netherite_pocket_guard",
+          "name": "pocket_left_guard",
           "from": [
             4,
-            2.125,
+            1.5,
+            1.625
+          ],
+          "to": [
+            5.125,
+            2.5,
+            2.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "pocket_right_guard",
+          "from": [
+            10.875,
+            1.5,
             1.625
           ],
           "to": [
             12,
-            2.875,
-            2.125
+            2.5,
+            2.375
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "netherite_pocket_edge",
+          "from": [
+            5.125,
+            1.5,
+            1.75
+          ],
+          "to": [
+            10.875,
+            2,
+            1.875
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_left_guard",
+          "from": [
+            2.625,
+            9.25,
+            3.625
+          ],
+          "to": [
+            3.5,
+            11,
+            4.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "flap_right_guard",
+          "from": [
+            12.5,
+            9.25,
+            3.625
+          ],
+          "to": [
+            13.375,
+            11,
+            4.5
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_left_guard",
+          "from": [
+            0.875,
+            6.5,
+            5.25
+          ],
+          "to": [
+            1.5,
+            7.25,
+            6
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "side_right_guard",
+          "from": [
+            14.5,
+            6.5,
+            5.25
+          ],
+          "to": [
+            15.125,
+            7.25,
+            6
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "netherite_left_band",
+          "from": [
+            1,
+            1.625,
+            5.5
+          ],
+          "to": [
+            1.5,
+            2.25,
+            11
+          ],
+          "texture": "fittings"
+        },
+        {
+          "name": "netherite_right_band",
+          "from": [
+            14.5,
+            1.625,
+            5.5
+          ],
+          "to": [
+            15,
+            2.25,
+            11
           ],
           "texture": "fittings"
         },
         {
           "name": "netherite_flap_guard",
           "from": [
-            3,
-            11.75,
-            4.375
+            6,
+            10.75,
+            3.625
           ],
           "to": [
-            13,
-            12.25,
-            5.375
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "netherite_side_guard_left",
-          "from": [
-            0.75,
-            2,
-            7.875
-          ],
-          "to": [
-            1.25,
-            4.375,
-            8.625
-          ],
-          "texture": "fittings"
-        },
-        {
-          "name": "netherite_side_guard_right",
-          "from": [
-            14.75,
-            2,
-            7.875
-          ],
-          "to": [
-            15.25,
-            4.375,
-            8.625
+            10,
+            11.125,
+            3.875
           ],
           "texture": "fittings"
         }
