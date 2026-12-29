@@ -114,13 +114,13 @@ abstract class BagPage extends Screen {
     final void centered(GuiGraphicsExtractor g, String text, int y) {
         label(g, text, (WIDTH - font.width(text)) / 2, y);
     }
-    @Override public final void extractRenderState(GuiGraphicsExtractor g) {
+    @Override public final void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         BackpackStyle.frame(g, left, top, WIDTH, HEIGHT, BackpackStyle.Surface.BODY);
         BackpackStyle.frame(g, left + 4, top + 4, WIDTH - 8, HEIGHT - 8, BackpackStyle.Surface.PANEL);
         BackpackStyle.frame(g, left + 4, top + 4, WIDTH - 8, 21, BackpackStyle.Surface.TITLE);
         g.text(font, font.plainSubstrByWidth(title.getString(), FULL - 21), left + 31, top + 11, BackpackStyle.TITLE_TEXT, false);
         g.fakeItem(menu.bag().stack(), left + MARGIN, top + 6);
         drawPage(g);
-        super.extractRenderState(g);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 }

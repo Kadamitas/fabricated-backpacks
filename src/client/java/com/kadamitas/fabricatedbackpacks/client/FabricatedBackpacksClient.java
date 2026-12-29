@@ -14,16 +14,16 @@ import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.core.registries.BuiltInClientRegistries;
-import net.minecraft.core.Registry;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 public final class FabricatedBackpacksClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
-        ClientRegistrations.screens((id, factory) -> Registry.register(BuiltInClientRegistries.MENU_SCREEN, id, factory));
-        ClientRegistrations.renderers((id, provider) -> Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, id, provider));
+        ClientRegistrations.screens(MenuScreens::register);
+        ClientRegistrations.renderers(BlockEntityRenderers::register);
         BackpackRendering.initialize();
         AutomationRendering.initialize();
         BackpackTooltips.initialize();

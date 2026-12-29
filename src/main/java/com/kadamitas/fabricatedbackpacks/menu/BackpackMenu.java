@@ -78,7 +78,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         for (int index = 0; index < bag.getContainerSize(); index++) {
             final int slotIndex = index;
             addSlot(new Slot(bag, index, layout.storageX() + index % columns * 18,
-                    layout.storageY() + index / columns % visibleRows() * 18, Slot.Section.CONTAINER) {
+                    layout.storageY() + index / columns % visibleRows() * 18) {
                 @Override public boolean mayPlace(ItemStack stack) { return bag.canPlaceItem(slotIndex, stack, owner); }
                 @Override public boolean mayPickup(Player player) { return bag.canTakeItem(player.getInventory(), slotIndex, getItem()); }
                 @Override public int getMaxStackSize(ItemStack stack) { return bag.capacity(stack); }
@@ -90,7 +90,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         upgradeStart = slots.size();
         for (int index = 0; index < bag.upgrades().getContainerSize(); index++) {
             final int upgradeSlot = index;
-            addSlot(new Slot(bag.upgrades(), index, layout.upgradeSlotX(), layout.upgradeSlotY(index), Slot.Section.EQUIPMENT) {
+            addSlot(new Slot(bag.upgrades(), index, layout.upgradeSlotX(), layout.upgradeSlotY(index)) {
                 @Override public boolean isActive() { return !owner.level().isClientSide()
                         || upgradeSlot >= visibleUpgradeFirst && upgradeSlot - visibleUpgradeFirst < visibleUpgradeCount; }
                 @Override public boolean mayPlace(ItemStack stack) {
@@ -113,7 +113,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         for (int index = 0; index < auxiliaryCount; index++) {
             final int auxiliarySlot = index;
             addSlot(new Slot(auxiliary, index, layout.panelX() + 8 + index % layout.panelColumns() * 18,
-                    layout.storageY() + 32 + index / layout.panelColumns() * 18, Slot.Section.INPUT) {
+                    layout.storageY() + 32 + index / layout.panelColumns() * 18) {
                 @Override public boolean mayPlace(ItemStack stack) { return validAuxiliary(auxiliarySlot, stack); }
                 @Override public boolean isActive() {
                     return selected().filter(upgrade -> !isWorkstation(upgrade.kind()) && auxiliarySlot < bag.inventorySlots(upgrade)

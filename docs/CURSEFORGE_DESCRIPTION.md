@@ -1,6 +1,6 @@
 # Fabricated Backpacks
 
-Carry a bag over your armor, turn it into a portable workshop, or set it beside a steam engine to move items, liquids and power. Six tiers and 54 upgrades let you choose what to bring. Version **1.0.1** targets **Minecraft 26.4.1**. Back up your worlds before updating.
+Carry a bag over your armor, turn it into a portable workshop, or set it beside a steam engine to move items, liquids and power. Six tiers and 54 upgrades let you choose what to bring. Version **1.0.1** targets **Minecraft 26.3**. Back up your worlds before updating.
 
 [Watch the backpacks in action](https://www.curseforge.com/minecraft/mc-mods/fabricated-backpacks/gallery)
 
@@ -47,14 +47,14 @@ Press **O** in the world or choose **Recipes** in a bag. Search by name, check r
 
 ## Requirements
 
-Use **Minecraft Java Edition 26.4.1** and **Java 25**. Install the same backpack build and loader on the client and server.
+Use **Minecraft Java Edition 26.3** and **Java 25**. Install the same backpack build and loader on the client and server.
 
 | Build | What to install |
 | --- | --- |
-| Fabric | Fabric Loader 0.20.1 and Fabric API 0.170.1+26.4.1. Energy is included. |
+| Fabric | Fabric Loader 0.20.1 and Fabric API 0.161.0+26.3. Energy is included. |
 | Quilt | Quilt Loader 0.30.2. The Quilt JAR includes the API modules and Energy. Leave standalone Fabric API out of this setup. |
-| NeoForge | NeoForge 26.4.1.5-beta |
-| Forge | Forge 68.0.1 |
+| NeoForge | NeoForge 26.3.0.7-beta |
+| Forge | Forge 66.0.2 |
 
 All four builds include the equipment slot and recipe browser. JEI is optional on Fabric and NeoForge.
 

@@ -6,7 +6,7 @@ import com.kadamitas.fabricatedbackpacks.resource.PlacedEnergyTransfer;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderGetter;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -93,7 +93,7 @@ public final class BackpackBlockEntity extends BlockEntity implements WorldlyCon
         Integer color = value.getOrDefault(DataComponents.CUSTOM_MODEL_DATA, CustomModelData.EMPTY).getColor(index);
         return (color == null ? index == 0 ? 0xB97843 : 0x503B36 : color) & 0xffffff;
     }
-    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         // Public connection flags are enough for cable rendering; contents and quantities stay private.
         tag.putInt("energy_ports", energyTransfer.supportMask());

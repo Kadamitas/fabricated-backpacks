@@ -20,8 +20,8 @@ public final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu
                 null, BagButton.Tone.TEAL, this::onClose));
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor g) {
-        super.extractBackground(g);
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         BackpackStyle.frame(g, leftPos, topPos, imageWidth, imageHeight, Surface.BODY);
         BackpackStyle.frame(g, leftPos + 4, topPos + 4, 168, 16, Surface.TITLE);
         BackpackStyle.frame(g, leftPos + 4, topPos + 20, 168, 62, Surface.PANEL);
@@ -33,7 +33,7 @@ public final class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu
         }
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor g) {
+    @Override protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         centered(g, title, 8);
         centered(g, Component.translatable(menu.getSlot(0).hasItem()
                 ? "screen.fabricated_backpacks.wearing" : "screen.fabricated_backpacks.put_on"), 24);

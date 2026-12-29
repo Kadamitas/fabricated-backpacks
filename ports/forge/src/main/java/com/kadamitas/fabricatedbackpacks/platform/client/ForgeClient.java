@@ -12,7 +12,7 @@ import com.kadamitas.fabricatedbackpacks.platform.attachment.EquipmentClient;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -30,7 +30,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.registries.RegisterEvent;
 
 @Mod.EventBusSubscriber(modid = "fabricated_backpacks", value = Dist.CLIENT)
 public final class ForgeClient {
@@ -40,12 +39,12 @@ public final class ForgeClient {
         event.enqueueWork(() -> {
             EquipmentClient.initialize();
             ClientSession.setup();
+            ClientRegistrations.screens(MenuScreens::register);
         });
     }
 
-    @SubscribeEvent public static void register(RegisterEvent event) {
-        event.register(ClientRegistries.MENU_SCREEN, helper -> ClientRegistrations.screens(helper::register));
-        event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, helper -> ClientRegistrations.renderers(helper::register));
+    @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        ClientRegistrations.renderers(event::registerBlockEntityRenderer);
     }
 
     @SubscribeEvent public static void layers(EntityRenderersEvent.AddLayers event) {

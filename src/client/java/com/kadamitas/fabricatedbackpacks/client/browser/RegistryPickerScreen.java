@@ -142,8 +142,8 @@ public final class RegistryPickerScreen extends Screen {
             entries.add(addRenderableWidget(new EntryButton(gridX + cell % columns * cellWidth,
                     gridY + cell / columns * cellHeight, matches.get(index))));
         }
-        previousPage.setVisible(pages > 1);
-        nextPage.setVisible(pages > 1);
+        previousPage.visible = pages > 1;
+        nextPage.visible = pages > 1;
         previousPage.active = page > 0;
         nextPage.active = page + 1 < pages;
     }
@@ -165,7 +165,7 @@ public final class RegistryPickerScreen extends Screen {
         return super.keyPressed(event);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, 0xC011171D);
         BackpackStyle.frame(graphics, left, top, panelWidth, panelHeight, BackpackStyle.Surface.BODY);
         BackpackStyle.frame(graphics, left + 3, top + 3, panelWidth - 6, 20, BackpackStyle.Surface.TITLE);
@@ -182,7 +182,7 @@ public final class RegistryPickerScreen extends Screen {
                     : text(building ? "picker.loading" : "picker.empty");
             graphics.textWithWordWrap(font, message, left + 10, gridY + 5, panelWidth - 20, BackpackStyle.TEXT, false);
         }
-        super.extractRenderState(graphics);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     private final class EntryButton extends AbstractButton {
@@ -211,7 +211,7 @@ public final class RegistryPickerScreen extends Screen {
 
         @Override public void onPress(InputWithModifiers input) { choose(id); }
 
-        @Override protected void extractContents(GuiGraphicsExtractor graphics) {
+        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             int x = getX() + (showNames ? 5 : 1);
             int y = getY() + (getHeight() - 16) / 2;
             if (showNames) {

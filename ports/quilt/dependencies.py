@@ -10,15 +10,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BUILD = HERE / "build"
 GRADLE = Path(os.getenv("GRADLE_USER_HOME", Path.home() / ".gradle")).resolve()
-MINECRAFT = "26.4.1"
-API = "0.170.1+26.4.1"
+MINECRAFT = "26.3"
+API = "0.161.0+26.3"
 LOADER = "0.30.2"
 QUILT_MAVEN = "https://maven.quiltmc.org/repository/release/"
 FABRIC_MAVEN = "https://maven.fabricmc.net/"
 
 # Includes the libraries requested by quilt_installer.json for dedicated servers.
 DIGESTS = {
-    "fabric-api": "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b",
+    "fabric-api": "86f16178a3cecc887a85a4cfe9a79d92fa7341d8f39b5951a4d6ad800ab657a6",
     "quilt-loader": "273033b1e92793e87f4800b02c6f3d8a89e14cbb71a8087a1f008837f24ab945",
     "quilt-config": "891fe9eb45fa8bd83e27925264e75e9b2e592d3ead7e494af9638d3006c51e27",
     "quilt-json5": "c07d781820af7dc304de7c7fda9c4dd9c479851d451b1cb473851d6af226ac37",
@@ -28,7 +28,7 @@ DIGESTS = {
     "asm-commons": "6d0abefb7cbf972ea16edb37ec14835372505063a45f976ab7ea889ed9497895",
     "asm-tree": "3dfb0d5b6a106cd40b5b250e39935fbf2f927f4477546a5369a3ac609cf0506b",
     "asm-util": "1bb99d091fba2597dc6d51193e9bbcf0d8447e7ed96bd8f0198b18152f09655c",
-    "fabric-gametest-api-v1": "d548d039b5a8ba6f3398506425bb2b11d1a3e5dda32ec2e6a6279d15677c0bea",
+    "fabric-gametest-api-v1": "1bd8282a95da3822a15d7468d3542f493b9186d214ef10f938b0006319409647",
 }
 
 

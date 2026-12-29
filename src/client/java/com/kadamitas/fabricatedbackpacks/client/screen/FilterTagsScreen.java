@@ -41,7 +41,7 @@ public final class FilterTagsScreen extends UpgradePage {
         prefix = cookingInput ? "input_" : "";
         liquids = kind == UpgradeKind.ADVANCED_PUMP;
         if (liquids) BuiltInRegistries.FLUID.getTags().filter(group -> group.size() > 0).forEach(group ->
-                examples.put(group.key().location().toString(), BuiltInRegistries.ITEM.getValue(group.get(0).value().getBucket()).getDefaultInstance()));
+                examples.put(group.key().location().toString(), group.get(0).value().getBucket().getDefaultInstance()));
         else BuiltInRegistries.ITEM.getTags().filter(group -> group.size() > 0).forEach(group ->
                 examples.put(group.key().location().toString(), group.get(0).value().getDefaultInstance()));
     }
@@ -102,7 +102,7 @@ public final class FilterTagsScreen extends UpgradePage {
         prev.active = next.active = pages > 1;
         for (int i = 0; i < rows.length; i++) {
             int index = page * rows.length + i;
-            rows[i].setVisible(index < results.size());
+            rows[i].visible = index < results.size();
             if (index >= results.size()) continue;
             String id = results.get(index);
             boolean picked = selected.contains(id);

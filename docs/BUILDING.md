@@ -2,7 +2,7 @@
 
 For the matching dependency versions and source tags for all three Minecraft releases, see [1.0.1 downloads and builds](RELEASES.md).
 
-Use **Minecraft Java Edition 26.4.1**, a **JDK 25** and **Python 3.11+**. Run the commands from the repository root. On Linux and macOS replace `.\gradlew.bat` with `./gradlew`. The first run downloads dependencies. Each client test needs a graphical session. Keep test worlds separate from personal saves.
+Use **Minecraft Java Edition 26.3**, a **JDK 25** and **Python 3.11+**. Run the commands from the repository root. On Linux and macOS replace `.\gradlew.bat` with `./gradlew`. The first run downloads dependencies. Each client test needs a graphical session. Keep test worlds separate from personal saves.
 
 ## Build all four loaders
 
@@ -10,10 +10,10 @@ For development, run the row for your loader. The `jar` tasks skip unit tests. Q
 
 | Loader | Commands from the root | Runtime |
 | --- | --- | --- |
-| Fabric | `.\gradlew.bat jar` | Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1 |
+| Fabric | `.\gradlew.bat jar` | Fabric Loader 0.20.1, Fabric API 0.161.0+26.3 |
 | Quilt | `.\gradlew.bat jar` then `python ports/quilt/build.py` | Quilt Loader 0.30.2 with [the included API modules](../ports/quilt/README.md) |
-| NeoForge | `.\gradlew.bat -p ports/neoforge jar` | NeoForge 26.4.1.5-beta |
-| Forge | `.\gradlew.bat -p ports/forge jar` | Forge 68.0.1 |
+| NeoForge | `.\gradlew.bat -p ports/neoforge jar` | NeoForge 26.3.0.7-beta |
+| Forge | `.\gradlew.bat -p ports/forge jar` | Forge 66.0.2 |
 
 The Fabric output is in `build/libs/`. Other outputs are in `ports/<loader>/build/libs/`. Sources JARs and test companions are for development. The checker compares game resources across the four builds and rejects test code, wrong versions and Fabric API references in the native builds.
 
@@ -36,7 +36,7 @@ Edit the original sources. Gradle recreates its prepared port sources under each
 ```powershell
 python tools/generate_assets.py
 python tools/generate_assets.py --check --review
-python tools/test_assets.py --minecraft-jar '<path to the Minecraft 26.4.1 client JAR>'
+python tools/test_assets.py --minecraft-jar '<path to the Minecraft 26.3 client JAR>'
 ```
 
 Edit the [asset pipeline](../tools/ASSET_PIPELINE.md) inputs, including the language files in `tools/assets/`, then regenerate. The manifest tracks input and output hashes. The offline review sheets in `build/reports/asset-audit/` show production textures and geometry. Use the rendered game for final visual checks. The main verification commands find the matching client JAR in Loom's cache.
@@ -62,7 +62,7 @@ For Forge and NeoForge, run `.\gradlew.bat -p ports/forge runGameTestServer --re
 
 ### Optional JEI development and tests
 
-JEI **32.5.0.18** is optional on Fabric and NeoForge. The default build keeps it out of the runtime JAR. The built-in recipe browser and pickers work independently.
+JEI **31.3.0.17** is optional on Fabric and NeoForge. The default build keeps it out of the runtime JAR. The built-in recipe browser and pickers work independently.
 
 ```powershell
 .\gradlew.bat runClient -PwithJei=true
@@ -128,7 +128,7 @@ Collect the release artifacts after the recorded checks pass:
 ```
 
 This task writes main/sources JARs and SHA-256 files under
-`release/1.0.1+mc26.4.1`. It runs `verifyReleaseEvidence`, which requires fresh,
+`release/1.0.1+mc26.3`. It runs `verifyReleaseEvidence`, which requires fresh,
 nonempty passing unit/server reports, unchanged source inputs, separate-JVM
 restart evidence, both multiplayer process results and the installed-JAR
 observations. It does not run those client checks for you. Failed, skipped,

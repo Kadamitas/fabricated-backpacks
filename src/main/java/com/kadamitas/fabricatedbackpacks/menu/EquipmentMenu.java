@@ -46,7 +46,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
             }
         };
         if (player.level().isClientSide()) equipment.setItem(0, BackpackEquipment.get(player).copy());
-        addSlot(new Slot(equipment, 0, 80, 35, Slot.Section.EQUIPMENT) {
+        addSlot(new Slot(equipment, 0, 80, 35) {
             @Override public boolean mayPlace(ItemStack stack) { return BackpackRegistry.isBackpack(stack); }
             @Override public int getMaxStackSize() { return 1; }
         });

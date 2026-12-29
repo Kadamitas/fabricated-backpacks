@@ -126,7 +126,7 @@ final class FrontPocketScreen extends BagPage {
             source = stored;
             saved = stored.isEmpty();
             var item = BackpackDisplay.displayItem(menu.bag().stack(), index, stored);
-            button.setVisible(!item.isEmpty());
+            button.visible = !item.isEmpty();
             if (!item.isEmpty()) {
                 button.setItem(item);
                 button.setMessage(Component.literal(stored.isEmpty() ? "Show saved " : "Show ")
@@ -136,8 +136,8 @@ final class FrontPocketScreen extends BagPage {
 
         void draw(GuiGraphicsExtractor g, boolean selected) {
             int x = button.getX(), y = button.getY();
-            BackpackStyle.slot(g, x + 1, y + 1, button.isVisible() && saved);
-            if (button.isVisible() && (button.isHovered() || button.isFocused())) g.outline(x, y, 18, 18, 0xFFFFFFFF);
+            BackpackStyle.slot(g, x + 1, y + 1, button.visible && saved);
+            if (button.visible && (button.isHovered() || button.isFocused())) g.outline(x, y, 18, 18, 0xFFFFFFFF);
             else if (selected) g.outline(x, y, 18, 18, 0xFFFFCC4A);
         }
     }

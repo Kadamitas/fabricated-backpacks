@@ -11,9 +11,10 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluids;
 
-/** Fluids in 26.4.1 have a single registry identity for source and flowing states. */
+/** Match the source form when an endpoint supplies a flowing fluid. */
 public record FluidVariant(Fluid getFluid, DataComponentPatch getComponentsPatch) implements TransferVariant<Fluid> {
     private static final FluidVariant EMPTY = new FluidVariant(Fluids.EMPTY, DataComponentPatch.EMPTY);
 
@@ -28,6 +29,7 @@ public record FluidVariant(Fluid getFluid, DataComponentPatch getComponentsPatch
     public static FluidVariant blank() { return EMPTY; }
     public static FluidVariant of(Fluid fluid) { return of(fluid, DataComponentPatch.EMPTY); }
     public static FluidVariant of(Fluid fluid, DataComponentPatch components) {
+        if (fluid instanceof FlowingFluid flowing) fluid = flowing.getSource();
         return fluid == Fluids.EMPTY ? EMPTY : new FluidVariant(fluid, components);
     }
 

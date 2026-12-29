@@ -213,11 +213,11 @@ final class ConduitFilterClientAcceptance {
             int mouseX = origin.fabricatedBackpacks$left() + 20, mouseY = origin.fabricatedBackpacks$top() + 9;
             var state = new GuiRenderState();
             var graphics = new GuiGraphicsExtractor(client, state, mouseX, mouseY);
-            screen.extractBackground(graphics);
-            screen.extractRenderState(graphics);
+            screen.extractBackground(graphics, mouseX, mouseY, 0);
+            screen.extractRenderState(graphics, mouseX, mouseY, 0);
             var before = new ArrayList<GuiTextRenderState>();
             state.forEachText(before::add);
-            graphics.extractDeferredElements();
+            graphics.extractDeferredElements(mouseX, mouseY, 0);
             var after = new ArrayList<GuiTextRenderState>();
             state.forEachText(after::add);
             var tooltip = after.subList(before.size(), after.size());

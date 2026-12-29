@@ -54,16 +54,15 @@ abstract class AutomationScreen<M extends AbstractContainerMenu> extends Abstrac
 
     protected Component headerTooltip() { return title; }
 
-    @Override public void extractBackground(GuiGraphicsExtractor g) {
-        int mouseX = g.mouseX(), mouseY = g.mouseY();
-        super.extractBackground(g);
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         BackpackStyle.frame(g, leftPos, topPos, imageWidth, imageHeight, BackpackStyle.Surface.BODY);
         BackpackStyle.frame(g, leftPos + 3, topPos + 3, imageWidth - 6, 13, BackpackStyle.Surface.TITLE);
         if (isHovering(3, 3, imageWidth - 6, 13, mouseX, mouseY))
             setWrappedTooltip(g, headerTooltip(), mouseX, mouseY);
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor g) {
+    @Override protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int titleWidth = imageWidth - 16;
         var line = BackpackStyle.fit(title, font, titleWidth);
         FormattedCharSequence visible = sink -> line.accept((index, style, codePoint) ->

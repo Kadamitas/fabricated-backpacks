@@ -254,7 +254,7 @@ final class BrowserClientAcceptance {
 
             // Observe the actual widget's extracted text, using the loaded game font.
             var state = new GuiRenderState();
-            search.extractWidgetRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
+            search.extractWidgetRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
             var rendered = new ArrayList<GuiTextRenderState>();
             state.forEachText(rendered::add);
             check(rendered.size() == 1, "The empty search draws one visible hint instead of hiding it");
@@ -290,7 +290,7 @@ final class BrowserClientAcceptance {
         var labels = java.util.List.of("All categories", "Crafting", "Stonecutting", "Smithing", "Smelting", "Smoking", "Blasting", "Campfire cooking");
         for (int attempt = 0; attempt < labels.size(); attempt++) {
             String current = context.computeOnClient(client -> client.gui.screen().children().stream()
-                    .filter(widget -> widget instanceof AbstractWidget button && button.isVisible() && labels.contains(button.getMessage().getString()))
+                    .filter(widget -> widget instanceof AbstractWidget button && button.visible && labels.contains(button.getMessage().getString()))
                     .map(widget -> ((AbstractWidget) widget).getMessage().getString()).findFirst().orElseThrow());
             if (current.equals(desired)) return;
             clickButton(context, current);
@@ -300,7 +300,7 @@ final class BrowserClientAcceptance {
 
     private static void awaitButton(ClientGameTestContext context, String label) {
         context.waitFor(client -> client.gui.screen().children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
-                && button.isVisible() && button.active && button.getMessage().getString().equals(label)));
+                && button.visible && button.active && button.getMessage().getString().equals(label)));
     }
 
     static void openHovered(ClientGameTestContext context, int inventorySlot) {
@@ -308,12 +308,12 @@ final class BrowserClientAcceptance {
         context.waitForScreen(InventoryScreen.class);
         hoverPlayerSlot(context, inventorySlot);
         check(context.computeOnClient(client -> ((com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess) client.gui.screen())
-                .fabricatedBackpacks$hoveredWidget().slot().getItem() == client.player.getInventory().getItem(inventorySlot)),
+                .fabricatedBackpacks$hoveredSlot().getItem() == client.player.getInventory().getItem(inventorySlot)),
                 "The rendered inventory cursor targets the requested physical backpack slot");
         context.runOnClient(client -> {
             var screen = (InventoryScreen) client.gui.screen();
             var hovered = ((com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess) screen)
-                    .fabricatedBackpacks$hoveredWidget().slot();
+                    .fabricatedBackpacks$hoveredSlot();
             int menuSlot = client.player.containerMenu.slots.indexOf(hovered);
             check(menuSlot >= 0, "The hovered backpack resolves to an authorized menu slot");
             ClientPlayNetworking.send(new MenuAction(client.player.containerMenu.containerId, "open_slot", menuSlot, 0, ""));

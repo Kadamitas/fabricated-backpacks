@@ -65,7 +65,7 @@ def adapt_module(data: bytes, requirements: dict[str, str]) -> bytes:
     info = json.loads(files[META])
     if info["license"] != "Apache-2.0" or not any(path.startswith("LICENSE") for path in files):
         raise ValueError(f"Unrecognized module license for {info['id']}")
-    if info["depends"]["fabricloader"] != ">=0.20.0":
+    if info["depends"]["fabricloader"] != ">=0.19.3":
         raise ValueError(f"Unexpected loader constraint for {info['id']}")
     info["depends"].update(requirements)
     info["description"] = info.get("description", "") + " Loader metadata adapted for Quilt by Fabricated Backpacks."

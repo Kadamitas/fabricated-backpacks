@@ -462,8 +462,8 @@ final class AutomationClientAcceptance {
             var state = new GuiRenderState();
             var graphics = new GuiGraphicsExtractor(client, state, -1, -1);
             // Minecraft submits the gauges and captions in a separate pass from the title and buttons.
-            screen.extractBackground(graphics);
-            screen.extractRenderState(graphics);
+            screen.extractBackground(graphics, -1, -1, 0);
+            screen.extractRenderState(graphics, -1, -1, 0);
             var runs = new ArrayList<GuiTextRenderState>();
             state.forEachText(runs::add);
             var labels = runs.stream().map(ConfiguredClientAcceptance::nativeText)

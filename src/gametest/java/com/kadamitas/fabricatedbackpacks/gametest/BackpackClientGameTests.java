@@ -28,7 +28,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -247,7 +247,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         context.runOnClient(client -> {
             var screen = (BackpackScreen) client.gui.screen();
             var state = new GuiRenderState();
-            screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
+            screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
             var labels = new ArrayList<String>();
             state.forEachText(rendered -> labels.add(ConfiguredClientAcceptance.plain(
                     ConfiguredClientAcceptance.nativeText(rendered))));
@@ -269,7 +269,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         check(context.computeOnClient(client -> client.gui.screen() instanceof BackpackScreen screen
                         && screen.getMenu().containerId == containerId
                         && screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
-                        .anyMatch(box -> box.isVisible() && box.active && box.isFocused() && box.getValue().equals("seedb"))),
+                        .anyMatch(box -> box.visible && box.active && box.isFocused() && box.getValue().equals("seedb"))),
                 "Typing physical B into a backpack search field keeps the same menu focused and enters the letter");
         searchBrowser(context, "");
         world.getServer().waitFor(server -> player(world).containerMenu instanceof BackpackMenu menu && !menu.filtering());
@@ -307,7 +307,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             for (String name : List.of("Play", "Stop", "Prev", "Next", "Options")) {
                 var button = screen.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance)
                         .map(net.minecraft.client.gui.components.Button.class::cast)
-                        .filter(widget -> widget.isVisible() && widget.getMessage().getString().equals(name)).findFirst().orElseThrow();
+                        .filter(widget -> widget.visible && widget.getMessage().getString().equals(name)).findFirst().orElseThrow();
                 var tooltip = ((com.kadamitas.fabricatedbackpacks.gametest.mixin.TestWidgetTooltipAccess) (Object) button)
                         .fabricatedBackpacksTests$tooltip().get();
                 check(tooltip != null && tooltip.toCharSequence(client).stream().map(ConfiguredClientAcceptance::plain)
@@ -593,7 +593,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         return context.computeOnClient(client -> client.gui.screen().children().stream()
                 .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                 .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
-                .filter(widget -> widget.isVisible() && widget.active && widget.getMessage().getString().startsWith(prefix))
+                .filter(widget -> widget.visible && widget.active && widget.getMessage().getString().startsWith(prefix))
                 .map(widget -> widget.getMessage().getString()).findFirst().orElseThrow());
     }
 
@@ -820,7 +820,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
                 break;
             }
         }
-        private void completeFrame(LevelRenderPassRenderContext context) {
+        private void completeFrame(LevelRenderContext context) {
             completedFrames++;
             PendingFrame candidate = pending;
             pending = null;
@@ -922,13 +922,13 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
     static void searchBrowser(ClientGameTestContext context, String query) {
         if (context.computeOnClient(client -> client.gui.screen() instanceof BackpackScreen
                 && client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                .map(EditBox.class::cast).noneMatch(box -> box.isVisible() && box.active))) {
+                .map(EditBox.class::cast).noneMatch(box -> box.visible && box.active))) {
             clickButton(context, "Find");
         }
         context.waitFor(client -> client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                .map(EditBox.class::cast).anyMatch(box -> box.isVisible() && box.active));
+                .map(EditBox.class::cast).anyMatch(box -> box.visible && box.active));
         double[] position = context.computeOnClient(client -> client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                .map(EditBox.class::cast).filter(box -> box.isVisible() && box.active)
+                .map(EditBox.class::cast).filter(box -> box.visible && box.active)
                 .map(box -> new double[]{box.getX() + 8, box.getY() + 8}).findFirst().orElseThrow());
         clickAt(context, position[0], position[1], InputConstants.MOUSE_BUTTON_LEFT);
         context.getInput().holdKey(InputConstants.KEY_LCONTROL);
@@ -986,20 +986,20 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         try {
             context.waitFor(client -> client.gui.screen() != null && client.gui.screen().children().stream()
                     .anyMatch(widget -> widget instanceof net.minecraft.client.gui.components.AbstractWidget button
-                            && button.isVisible() && button.active && button.getMessage().getString().equals(label)));
+                            && button.visible && button.active && button.getMessage().getString().equals(label)));
         } catch (AssertionError failure) {
             context.takeScreenshot("missing-button-" + label.replaceAll("[^a-zA-Z0-9]", "_"));
             String widgets = context.computeOnClient(client -> client.gui.screen() == null ? "no screen"
                     : client.gui.screen().getClass().getSimpleName() + " " + client.gui.screen().children().stream()
                     .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                     .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
-                    .map(button -> button.getMessage().getString() + "=" + button.active + "/" + button.isVisible()).toList());
+                    .map(button -> button.getMessage().getString() + "=" + button.active + "/" + button.visible).toList());
             throw new AssertionError("Missing clickable '" + label + "': " + widgets, failure);
         }
         double[] position = context.computeOnClient(client -> client.gui.screen().children().stream()
                 .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                 .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
-                .filter(button -> button.isVisible() && button.active && button.getMessage().getString().equals(label))
+                .filter(button -> button.visible && button.active && button.getMessage().getString().equals(label))
                 .map(button -> new double[]{button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0})
                 .findFirst().orElseThrow());
         clickAt(context, position[0], position[1], InputConstants.MOUSE_BUTTON_LEFT);

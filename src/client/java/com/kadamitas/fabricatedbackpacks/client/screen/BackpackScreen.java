@@ -3,7 +3,6 @@ package com.kadamitas.fabricatedbackpacks.client.screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.menu.BackpackMenu;
 import com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess;
-import net.minecraft.client.gui.components.inventory.SlotWidget;
 import com.kadamitas.fabricatedbackpacks.network.MenuAction;
 import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
@@ -228,8 +227,8 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
     private void showSearch(boolean focus) {
         findButton.label(searchExpanded ? "Clear" : "Find").tone(searchExpanded ? Tone.TEAL : Tone.PAPER)
                 .hint(searchExpanded ? "Clear the search and show every item." : "Find an item in your bag. Ctrl+F also works.");
-        search.setVisible(searchExpanded);
-        backpackHeading.setVisible(!searchExpanded);
+        search.visible = searchExpanded;
+        backpackHeading.visible = !searchExpanded;
         if (focus || getFocused() == search) setFocused(focus ? search : null);
         search.setFocused(focus);
     }
@@ -273,20 +272,24 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
         }
     }
 
-    private final List<SlotWidget> slotWidgets = new ArrayList<>();
-
-    @Override protected void updateSlotWidgets() {
-        slotWidgets.clear();
-        for (Slot slot : menu.slots) slotWidgets.add(new BackpackSlotWidget(slot, minecraft, imageWidth, leftPos, topPos,
-                slot.container == menu.bag(), slot.container == menu.bag().upgrades()));
+    @Override protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
+        if (slot.container == menu.bag() && slot.getItem().getCount() > 999) {
+            graphics.item(slot.getItem(), slot.x, slot.y);
+            graphics.itemDecorations(font, slot.getItem().copyWithCount(1), slot.x, slot.y);
+            String count = Integer.toString(slot.getItem().getCount());
+            float scale = Math.min(0.65f, 15f / Math.max(1, font.width(count)));
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(slot.x + 17, slot.y + 17 - font.lineHeight * scale).scale(scale);
+            graphics.text(font, count, -font.width(count), 0, 0xffffffff, true);
+            graphics.pose().popMatrix();
+        } else super.extractSlot(graphics, slot, x, y);
     }
-
-    private void bindVisibleSlots() {
-        setSlotWidgets(slotWidgets.stream().filter(widget -> widget.slot().isActive()).toList());
+    @Override protected List<Component> getTooltipFromContainerItem(ItemStack item) {
+        List<Component> tooltip = new ArrayList<>(super.getTooltipFromContainerItem(item));
+        if (item.getCount() > item.getMaxStackSize()) tooltip.add(Component.literal("Stored: " + java.text.NumberFormat.getIntegerInstance(java.util.Locale.ROOT).format(item.getCount())));
+        return tooltip;
     }
-
     void move(Slot slot, int x, int y) {
-        slotWidgets.get(slot.index).setPosition(leftPos + x - 1, topPos + y - 1);
         var position = (com.kadamitas.fabricatedbackpacks.client.mixin.SlotPositionAccess) slot;
         position.fabricatedBackpacks$x(x);
         position.fabricatedBackpacks$y(y);
@@ -345,7 +348,7 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
 
     public Optional<ScreenRectangle> upgradeTabBounds(int upgradeSlot) {
         return Optional.ofNullable(upgradeTabs.get(upgradeSlot))
-                .filter(button -> button.isVisible())
+                .filter(button -> button.visible)
                 .map(button -> new ScreenRectangle(button.getX(), button.getY(), button.getWidth(), button.getHeight()));
     }
 
@@ -357,10 +360,11 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
         return x >= bounds.left() && x < bounds.right() && y >= bounds.top() && y < bounds.bottom();
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics) {
-        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        pointerX = mouseX;
+        pointerY = mouseY;
         refreshLayout();
-        super.extractBackground(graphics);
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
         var layout = menu.layout();
         BackpackStyle.frame(graphics, leftPos, topPos, contentWidth, BAR, BackpackStyle.Surface.BODY);
         int body = leftPos + layout.storagePanelX(), divider = topPos + layout.inventoryTitleY();
@@ -375,7 +379,7 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
             BackpackStyle.frame(graphics, leftPos, topPos + BAR + 2, 24, count * 16 + 8, BackpackStyle.Surface.RAIL);
         }
         if (panel == null) drawUpgradeList(graphics);
-        else panel.draw(graphics);
+        else panel.draw(graphics, mouseX, mouseY);
         for (Slot slot : menu.slots) if (slot.isActive()) {
             if (slot.container == menu.bag().upgrades() && !slot.hasItem()) {
                 BackpackStyle.emptyUpgradeSlot(graphics, leftPos + slot.x, topPos + slot.y);
@@ -471,16 +475,18 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
                             net.minecraft.world.entity.EntityProcessor.NOP);
                     if (loaded instanceof net.minecraft.world.entity.LivingEntity living) { preview = living; capturedPreviews.put(index, living); }
                 }
-                if (preview != null) net.minecraft.client.gui.screens.social.EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics,
+                if (preview != null) net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,
                         leftPos + x + 2, topPos + y + 2, leftPos + x + width - 2, topPos + y + height - 2,
-                        Math.max(8, Math.min(35, (int) (height / Math.max(1.0, preview.getBbHeight())))), 0.1f, preview);
+                        Math.max(8, Math.min(35, (int) (height / Math.max(1.0, preview.getBbHeight())))), 0.1f, mouseX, mouseY, preview);
             }
             if (isHovering(x, y, width, height, mouseX, mouseY)) showHint(graphics,
                     capture.getStringOr("name", "Captured mob") + "\nRight-click to let it out in front of you.");
         }
     }
+    private int pointerX, pointerY;
+
     void showHint(GuiGraphicsExtractor g, String text) {
-        g.setTooltipForNextFrame(font, font.split(Component.literal(text), Math.min(width - 24, 200)), g.mouseX(), g.mouseY());
+        g.setTooltipForNextFrame(font, font.split(Component.literal(text), Math.min(width - 24, 200)), pointerX, pointerY);
     }
 
     private void drawUpgradeList(GuiGraphicsExtractor g) {
@@ -514,7 +520,7 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
         }
         return y;
     }
-    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
+    @Override protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         String label = switch (menu.editMode()) {
             case 1 -> "Click to save a spot";
             case 2 -> "Click to pin or unpin";
@@ -549,10 +555,7 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
                         rank < 0 ? -20000 : y + rank / columns % rows * 18);
             }
         }
-        // SlotGroup snapshots bounds at construction. Exclude inactive rows and refresh
-        // the group if the server reserves or releases cells for a captured mob.
-        bindVisibleSlots();
-        noResults.setVisible(menu.filtering() && menu.filteredSize() == 0);
+        noResults.visible = menu.filtering() && menu.filteredSize() == 0;
         if (nextPage != null) {
             previousPage.active = nextPage.active = menu.pages() > 1;
             String count = "Page " + (menu.page() + 1) + " of " + menu.pages();
@@ -570,7 +573,7 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
             var bounds = captureBounds(captures.getCompoundOrEmpty(index));
             if (bounds != null && isHovering(bounds.left(), bounds.top(), bounds.width(), bounds.height(), event.x(), event.y())) {
                 beginCustomClick(event);
-                if (event.isRightMouse()) send("release_mob", index, 0, "");
+                if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) send("release_mob", index, 0, "");
                 return true;
             }
         }
@@ -585,18 +588,25 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
         if (upgrade != null) for (int index = 0, size = menu.bag().filterSlots(upgrade); index < size; index++) {
             if (ghostBounds(index).filter(bounds -> contains(bounds, event.x(), event.y())).isPresent()) {
                 beginCustomClick(event);
-                if (event.isLeftMouse() && menu.getCarried().isEmpty()) {
+                if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && menu.getCarried().isEmpty()) {
                     com.kadamitas.fabricatedbackpacks.client.browser.RecipeBrowserClient.chooseExample(this, index);
                     return true;
                 }
-                send("ghost", index, event.isRightMouse() ? 1 : 0, ""); return true;
+                send("ghost", index, event.button() == InputConstants.MOUSE_BUTTON_RIGHT ? 1 : 0, ""); return true;
             }
         }
         return super.mouseClicked(event, doubleClick);
     }
-    @Override protected boolean hasClickedOutside(double mouseX, double mouseY) {
+    @Override protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
         // The synchronized layout can grow after the initial screen opens.
         return mouseX < leftPos || mouseY < topPos || mouseX >= leftPos + contentWidth || mouseY >= topPos + contentHeight;
+    }
+    @Override protected boolean isHovering(int x, int y, int width, int height, double mouseX, double mouseY) {
+        // The compact rail has no two-pixel gutters; vanilla's expanded bounds would overlap its neighbors.
+        if (x == menu.layout().upgradeSlotX() && width == 16 && height == 16)
+            return mouseX >= leftPos + x && mouseX < leftPos + x + width
+                    && mouseY >= topPos + y && mouseY < topPos + y + height;
+        return super.isHovering(x, y, width, height, mouseX, mouseY);
     }
     private void beginCustomClick(MouseButtonEvent event) {
         // Reset vanilla's last-slot/double-click state for these non-slot controls.
@@ -681,9 +691,9 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
         controlSettings = preferences;
         shownEditMode = menu.editMode();
         boolean editing = shownEditMode != 0;
-        putIn.setVisible(!editing);
-        takeOut.setVisible(!editing);
-        done.setVisible(editing);
+        putIn.visible = !editing;
+        takeOut.visible = !editing;
+        done.visible = editing;
         var options = preferences.copyTag();
         String order = StorageToolsScreen.orderName(options.getStringOr("sort_order", "name"));
         sortButton.hint("Sort the whole bag by " + order + ". Change this in Settings.");

@@ -284,7 +284,7 @@ final class RecipeBrowserScreen extends Screen {
             refreshRecipes();
             return;
         }
-        boolean nextUses = input instanceof MouseButtonEvent mouse && mouse.isRightMouse();
+        boolean nextUses = input instanceof MouseButtonEvent mouse && mouse.button() == InputConstants.MOUSE_BUTTON_RIGHT;
         select(id, nextUses);
     }
 
@@ -389,8 +389,7 @@ final class RecipeBrowserScreen extends Screen {
         return super.keyPressed(event);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
-        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         hoveredItem = null;
         graphics.fill(0, 0, width, height, 0xF019252D);
         graphics.fill(5, 33, leftWidth + 11, height - 6, 0xFF24343C);
@@ -425,7 +424,7 @@ final class RecipeBrowserScreen extends Screen {
                 if (mouseX >= rightX + rightWidth - 15 && mouseY < 58) graphics.setTooltipForNextFrame(text("not_unlocked"), mouseX, mouseY);
             }
         }
-        super.extractRenderState(graphics);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (status != null) {
             graphics.fill(5, height - 80, width - 5, height - 54, 0xF0121D26);
             graphics.textWithWordWrap(font, status, 10, height - 76, width - 20, statusError ? 0xFFFFAA87 : 0xFF9CE1C6);
@@ -458,8 +457,7 @@ final class RecipeBrowserScreen extends Screen {
         }
         @Override public void onPress(InputWithModifiers input) { choose(source.get(), input); }
         @Override protected boolean isValidClickButton(MouseButtonInfo mouse) { return mouse.button() >= InputConstants.MOUSE_BUTTON_LEFT && mouse.button() <= InputConstants.MOUSE_BUTTON_RIGHT; }
-        @Override protected void extractContents(GuiGraphicsExtractor graphics) {
-            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             ItemStack stack = source.get();
             graphics.fill(getX(), getY(), getRight(), getBottom(), (isHovered() || isFocused()) ? 0xFF708B89 : 0xFF13242D);
             graphics.outline(getX(), getY(), 18, 18, (isHovered() || isFocused()) ? 0xFFE8C68E : 0xFF42595E);

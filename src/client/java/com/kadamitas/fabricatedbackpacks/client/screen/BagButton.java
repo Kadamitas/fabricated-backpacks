@@ -77,7 +77,7 @@ public final class BagButton extends Button {
         return detail.isEmpty() ? message : message.append(". " + detail);
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor graphics) {
+    @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         var colors = active ? tone : Tone.DISABLED;
         boolean hot = active && (isHovered() || isFocused());

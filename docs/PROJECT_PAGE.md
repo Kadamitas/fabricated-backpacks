@@ -1,6 +1,6 @@
 # Fabricated Backpacks
 
-Version **1.0.1** for **Minecraft 26.4.1 on Fabric, Quilt, NeoForge and Forge**.
+Version **1.0.1** for **Minecraft 26.3 on Fabric, Quilt, NeoForge and Forge**.
 
 [See the backpacks in action](GALLERY.md)
 
@@ -30,14 +30,14 @@ fittings, worn rendering and animated placed lids.
 
 ## Install and start
 
-Use **Minecraft Java Edition 26.4.1** and **Java 25**. Install the same backpack build and loader on the client and server.
+Use **Minecraft Java Edition 26.3** and **Java 25**. Install the same backpack build and loader on the client and server.
 
 | Build | What to install |
 | --- | --- |
-| Fabric | Fabric Loader 0.20.1 and Fabric API 0.170.1+26.4.1. Energy is included. |
+| Fabric | Fabric Loader 0.20.1 and Fabric API 0.161.0+26.3. Energy is included. |
 | Quilt | Quilt Loader 0.30.2. The Quilt JAR includes the API modules and Energy. Leave standalone Fabric API out of this setup. |
-| NeoForge | NeoForge 26.4.1.5-beta |
-| Forge | Forge 68.0.1 |
+| NeoForge | NeoForge 26.3.0.7-beta |
+| Forge | Forge 66.0.2 |
 
 All four builds include the equipment slot and recipe browser. JEI is optional on Fabric and NeoForge.
 

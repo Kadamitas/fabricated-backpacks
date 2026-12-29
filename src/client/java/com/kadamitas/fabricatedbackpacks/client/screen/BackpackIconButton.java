@@ -109,7 +109,7 @@ public final class BackpackIconButton extends Button {
         super.setMessage(label);
         if (automaticTooltip) setTooltip(Tooltip.create(label));
     }
-    @Override protected void extractContents(GuiGraphicsExtractor g) {
+    @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (alpha <= 0 || getWidth() <= 2 || getHeight() <= 2) return;
         boolean hot = active && (isHovered() || isFocused());
         int fill, light, dark, edge;

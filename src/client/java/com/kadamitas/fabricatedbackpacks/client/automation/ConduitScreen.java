@@ -228,10 +228,10 @@ public final class ConduitScreen extends AutomationScreen<ConduitMenu> {
     private int filterX() { return leftPos + MAIN_WIDTH - 2; }
     private int filterY() { return topPos + 20; }
 
-    @Override protected boolean hasClickedOutside(double mouseX, double mouseY) {
+    @Override protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
         boolean overFilter = selectedFilter != null && mouseX >= filterX() && mouseX < filterX() + FILTER_WIDTH
                 && mouseY >= filterY() && mouseY < filterY() + FILTER_HEIGHT;
-        return !overFilter && super.hasClickedOutside(mouseX, mouseY);
+        return !overFilter && super.hasClickedOutside(mouseX, mouseY, left, top);
     }
 
     private Component filterModeLabel() {
@@ -246,9 +246,8 @@ public final class ConduitScreen extends AutomationScreen<ConduitMenu> {
         return text("lane_redstone", kindName(kind), faceName(menu.selectedFace()),
                 text("redstone." + menu.redstone(kind, menu.selectedFace()).name().toLowerCase(Locale.ROOT)));
     }
-    @Override public void extractBackground(GuiGraphicsExtractor g) {
-        int mouseX = g.mouseX(), mouseY = g.mouseY();
-        super.extractBackground(g);
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         // The plate the player touched owns the side. The compass is a label.
         BackpackStyle.frame(g, leftPos + 7, topPos + 20, 20, 20, BackpackStyle.Surface.PANEL);
         ConduitFaceButton.paintGlyph(g, leftPos + 7, topPos + 20, menu.selectedFace());
@@ -331,7 +330,7 @@ public final class ConduitScreen extends AutomationScreen<ConduitMenu> {
             return super.keyPressed(event);
         }
 
-        @Override protected void extractContents(GuiGraphicsExtractor g) {
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             BackpackStyle.slot(g, getX(), getY(), true);
             var id = selectedFilter == null ? Optional.<Identifier>empty() : menu.filter(selectedFilter).entry(slot);
             g.enableScissor(getX(), getY(), getRight(), getBottom());

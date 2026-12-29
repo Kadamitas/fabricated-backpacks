@@ -21,7 +21,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -66,7 +66,7 @@ public final class AutomationRegistry {
 
     private static BlockBehaviour.Properties blockProperties(String path) {
         return BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, BackpackRegistry.id(path)))
-                .noOcclusion().sound(BlockSoundSets.METAL).mapColor(MapColor.METAL);
+                .noOcclusion().sound(SoundType.METAL).mapColor(MapColor.METAL);
     }
 
     private static Item.Properties itemProperties(String path) {

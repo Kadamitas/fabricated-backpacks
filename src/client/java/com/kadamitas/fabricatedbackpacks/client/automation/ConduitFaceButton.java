@@ -19,7 +19,7 @@ final class ConduitFaceButton extends Button {
         setTooltip(Tooltip.create(label));
     }
     void selected(boolean value) { selected = value; }
-    @Override protected void extractContents(GuiGraphicsExtractor g) {
+    @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         BackpackStyle.frame(g, getX(), getY(), getWidth(), getHeight(),
                 selected ? BackpackStyle.Surface.TITLE : BackpackStyle.Surface.PANEL);
         if (isHovered() || isFocused()) g.outline(getX(), getY(), getWidth(), getHeight(), 0xFFFFFFFF);

@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(value = TestInputImpl.class, remap = false)
 abstract class TestInputModifiersMixin {
     @ModifyArg(method = "pressOrReleaseKey", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/input/KeyEvent;<init>(IIIZ)V"), index = 2, require = 1)
+            target = "Lnet/minecraft/client/input/KeyEvent;<init>(III)V"), index = 2, require = 1)
     private static int keyboardModifiers(int original) { return original | heldModifiers(); }
 
     @ModifyArg(method = "pressOrReleaseKey", at = @At(value = "INVOKE",

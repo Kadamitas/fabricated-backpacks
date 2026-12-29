@@ -75,7 +75,7 @@ final class ConfiguredClientAcceptance {
                 world.getServer().waitFor(server -> player(world).containerMenu instanceof BackpackMenu menu && menu.visibleRows() == rows);
                 checkCompactFrame(context, scale == 2);
                 check(context.computeOnClient(client -> client.gui.screen().children().stream()
-                                .filter(EditBox.class::isInstance).map(EditBox.class::cast).noneMatch(box -> box.isVisible())),
+                                .filter(EditBox.class::isInstance).map(EditBox.class::cast).noneMatch(box -> box.visible)),
                         "An empty storage search stays collapsed until its icon is used");
                 check(context.computeOnClient(client -> {
                     var menu = ((BackpackScreen) client.gui.screen()).getMenu();
@@ -106,7 +106,7 @@ final class ConfiguredClientAcceptance {
                 check(inside(new ScreenRectangle(origin.fabricatedBackpacks$left() + slot.x,
                                 origin.fabricatedBackpacks$top() + slot.y, 16, 16), screen.width, screen.height),
                         "The narrow viewport keeps every active slot reachable");
-            for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.isVisible())
+            for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.visible)
                 check(inside(new ScreenRectangle(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()), screen.width, screen.height),
                         "The narrow viewport keeps every visible control reachable");
             checkControls(screen);
@@ -143,11 +143,10 @@ final class ConfiguredClientAcceptance {
             var menu = screen.getMenu();
             var origin = (ContainerScreenAccess) (Object) screen;
             var slot = menu.getSlot(index);
-            var widgetUnderCursor = origin.fabricatedBackpacks$hoveredWidget();
-            var hovered = widgetUnderCursor == null ? null : widgetUnderCursor.slot();
+            var hovered = origin.fabricatedBackpacks$hoveredSlot();
             int x = origin.fabricatedBackpacks$left() + slot.x + 8, y = origin.fabricatedBackpacks$top() + slot.y + 8;
             var widgets = screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                    .filter(widget -> widget.isVisible() && widget.isMouseOver(x, y)).map(widget -> widget.getMessage().getString()).toList();
+                    .filter(widget -> widget.visible && widget.isMouseOver(x, y)).map(widget -> widget.getMessage().getString()).toList();
             return "client[id=" + menu.containerId + ",selected=" + menu.selectedSlot() + ",slot=" + index + ":" + slot.getItem()
                     + ",active=" + slot.isActive() + ",cursor=" + menu.getCarried() + ",click=" + x + "," + y
                     + ",slotXY=" + slot.x + "," + slot.y + ",origin=" + origin.fabricatedBackpacks$left() + "," + origin.fabricatedBackpacks$top()
@@ -277,7 +276,7 @@ final class ConfiguredClientAcceptance {
             clickSlot(context, 143);
             world.getServer().waitFor(server -> BagInventory.of(player(world).getInventory().getItem(4)).getItem(143).getCount() == 37);
             check(context.computeOnClient(client -> client.gui.screen().children().stream().filter(AbstractWidget.class::isInstance)
-                    .map(AbstractWidget.class::cast).filter(widget -> widget.isVisible()).allMatch(widget -> widget.getX() >= 0 && widget.getY() >= 0
+                    .map(AbstractWidget.class::cast).filter(widget -> widget.visible).allMatch(widget -> widget.getX() >= 0 && widget.getY() >= 0
                             && widget.getRight() <= client.gui.screen().width && widget.getBottom() <= client.gui.screen().height)),
                     "Every visible control fits the small configured GUI viewport");
             context.takeScreenshot("configured-filter64-storage144-small-gui");
@@ -548,7 +547,7 @@ final class ConfiguredClientAcceptance {
             var seenPages = new java.util.HashSet<String>();
             while (!context.computeOnClient(client -> clientMenu.getSlot(auxiliary + 199).isActive())) {
                 String page = context.computeOnClient(client -> client.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                        .filter(button -> button.isVisible() && button.active && button.getMessage().getString().startsWith("Next slots "))
+                        .filter(button -> button.visible && button.active && button.getMessage().getString().startsWith("Next slots "))
                         .map(button -> button.getMessage().getString()).findFirst().orElseThrow());
                 check(seenPages.add(page) && seenPages.size() <= 200, "Real slot-page controls must reach physical slot 199 without cycling: " + seenPages);
                 clickButton(context, page);
@@ -655,7 +654,7 @@ final class ConfiguredClientAcceptance {
 
     private static java.util.List<String> slotPageLabels(BackpackScreen screen) {
         return screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                .filter(button -> button.isVisible() && button.active && button.getMessage().getString().startsWith("Next slots "))
+                .filter(button -> button.visible && button.active && button.getMessage().getString().startsWith("Next slots "))
                 .map(button -> button.getMessage().getString()).toList();
     }
 
@@ -668,7 +667,7 @@ final class ConfiguredClientAcceptance {
     private static String currentPageButton(ClientGameTestContext context, String prefix) {
         return context.computeOnClient(client -> client.gui.screen().children().stream()
                 .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .filter(widget -> widget.isVisible() && widget.active && widget.getMessage().getString().startsWith(prefix))
+                .filter(widget -> widget.visible && widget.active && widget.getMessage().getString().startsWith(prefix))
                 .map(widget -> widget.getMessage().getString()).findFirst().orElseThrow());
     }
 
@@ -705,7 +704,7 @@ final class ConfiguredClientAcceptance {
             int top = origin.fabricatedBackpacks$top();
             var panel = screen.upgradePanelBounds();
             var toolbar = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                    .filter(button -> button.isVisible() && button.getY() < top + BackpackLayout.TOOLBAR_HEIGHT).toList();
+                    .filter(button -> button.visible && button.getY() < top + BackpackLayout.TOOLBAR_HEIGHT).toList();
             check(toolbar.stream().map(button -> button.getMessage().getString()).toList()
                             .equals(List.of("Find", "Sort", "Recipes", "Settings", "Help")), "Everyday tasks are visible in reading order");
             int right = toolbar.getLast().getRight() + 2;
@@ -720,21 +719,12 @@ final class ConfiguredClientAcceptance {
                 check(slot.x == layout.upgradeSlotX() && slot.y == layout.upgradeSlotY(index) && slot.x + 16 < layout.storageX(),
                         "Physical upgrade slot " + index + " remains on the left at the specified spacing");
                 if (slot.isActive()) {
-                    var window = client.getWindow();
-                    var mouse = client.mouseHandler;
-                    double scaleX = (double) window.getScreenWidth() / window.getGuiScaledWidth();
-                    double scaleY = (double) window.getScreenHeight() / window.getGuiScaledHeight();
-                    double oldX = mouse.getScaledXPos(window) * scaleX, oldY = mouse.getScaledYPos(window) * scaleY;
-                    try {
-                        for (int edge : new int[]{0, 15}) {
-                            // Native hover reads the live cursor, independently of the extracted frame.
-                            mouse.onMove(window.handle(), (left + slot.x + 8) * scaleX, (top + slot.y + edge + 0.5) * scaleY, 0, 0);
-                            var hovered = origin.fabricatedBackpacks$hoveredWidget();
-                            check(hovered != null && hovered.slot() == slot,
-                                    "Native hit test at both edges of compact upgrade slot " + index + ", edge " + edge);
-                        }
-                    } finally {
-                        mouse.onMove(window.handle(), oldX, oldY, 0, 0);
+                    for (int edge : new int[]{0, 15}) {
+                        int mouseX = left + slot.x + 8, mouseY = top + slot.y + edge;
+                        // On 26.3 the native screen computes its hovered slot during extraction.
+                        screen.extractRenderState(new GuiGraphicsExtractor(client, new GuiRenderState(), mouseX, mouseY), mouseX, mouseY, 0);
+                        check(origin.fabricatedBackpacks$hoveredSlot() == slot,
+                                "Native hit test at both edges of compact upgrade slot " + index + ", edge " + edge);
                     }
                 }
             }
@@ -786,12 +776,12 @@ final class ConfiguredClientAcceptance {
     static void checkControls(net.minecraft.client.gui.screens.Screen screen) {
         var client = net.minecraft.client.Minecraft.getInstance();
         var state = new GuiRenderState();
-        screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
+        screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
         var runs = new ArrayList<GuiTextRenderState>();
         state.forEachText(runs::add);
         var controls = new ArrayList<ScreenRectangle>();
         for (var child : screen.children()) {
-            if (!(child instanceof AbstractWidget widget) || !widget.isVisible()
+            if (!(child instanceof AbstractWidget widget) || !widget.visible
                     || !(widget instanceof net.minecraft.client.gui.components.AbstractButton || widget instanceof EditBox)) continue;
             var area = new ScreenRectangle(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
             String label = widget instanceof com.kadamitas.fabricatedbackpacks.client.screen.BagButton action
@@ -1095,7 +1085,7 @@ final class ConfiguredClientAcceptance {
     private static String renderedText(StringWidget label) {
         var client = net.minecraft.client.Minecraft.getInstance();
         var state = new GuiRenderState();
-        label.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
+        label.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
         var text = new ArrayList<GuiTextRenderState>();
         state.forEachText(text::add);
         check(text.size() == 1, "A heading submits exactly one native text run: " + label.getMessage().getString() + "; runs=" + text.size());
@@ -1108,11 +1098,11 @@ final class ConfiguredClientAcceptance {
         // would be invisible to a widget-only test. No text/render state is replaced or injected.
         var client = net.minecraft.client.Minecraft.getInstance();
         var state = new GuiRenderState();
-        screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
+        screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
         var text = new ArrayList<GuiTextRenderState>();
         state.forEachText(text::add);
         var labels = screen.children().stream().filter(StringWidget.class::isInstance).map(StringWidget.class::cast)
-                .filter(label -> label.isVisible()).toList();
+                .filter(label -> label.visible).toList();
         check(!labels.isEmpty(), "The text regression observes visible native backpack headings");
         for (var label : labels) {
             String expected = renderedText(label);

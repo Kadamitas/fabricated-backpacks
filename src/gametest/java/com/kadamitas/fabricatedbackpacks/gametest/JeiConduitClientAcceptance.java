@@ -50,7 +50,7 @@ public final class JeiConduitClientAcceptance implements IModPlugin {
                 ConduitFilterClientAcceptance.prepare(context, world);
                 var inventory = world.getServer().computeOnServer(server -> ConduitFilterClientAcceptance.inventory(world));
                 ConduitFilterClientAcceptance.open(context, world);
-                context.waitFor(client -> runtime != null && runtime.getGuiRuntime().getIngredientListOverlay().isListDisplayed());
+                context.waitFor(client -> runtime != null && runtime.getIngredientListOverlay().isListDisplayed());
                 ConduitFilterClientAcceptance.selectPanel(context, ConduitKind.ITEM);
                 ConduitFilterClientAcceptance.setMode(context, ConduitKind.ITEM, ConduitFilterMode.ALLOW);
                 assertExclusion(context);
@@ -138,18 +138,16 @@ public final class JeiConduitClientAcceptance implements IModPlugin {
     }
     private static void search(ClientGameTestContext context, String query) {
         // The search field is next to JEI's configuration button. The bag can change width after a tab switch.
-        context.waitFor(client -> runtime.getGuiRuntime().getIngredientListOverlay().isListDisplayed());
+        context.waitFor(client -> runtime.getIngredientListOverlay().isListDisplayed());
         var field = context.computeOnClient(client -> {
-            var gui = runtime.getGuiRuntime();
-            var button = gui.getConfigButton().orElseThrow().bounds();
-            var list = gui.getIngredientListOverlay().getBounds();
-            return new net.minecraft.client.gui.navigation.ScreenRectangle(list.left(), button.top(),
-                    button.left() - list.left(), button.height());
+            var gui = runtime.getScreenHelper().getGuiProperties(client.gui.screen()).orElseThrow();
+            return new net.minecraft.client.gui.navigation.ScreenRectangle(gui.guiRight(), gui.screenHeight() - 24,
+                    gui.screenWidth() - gui.guiRight(), 24);
         });
         cursor(context, field.left() + field.width() / 2, field.top() + field.height() / 2);
         context.waitTicks(2);
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-        try { context.waitFor(client -> runtime.getGuiRuntime().getIngredientListOverlay().hasKeyboardFocus()); }
+        try { context.waitFor(client -> runtime.getIngredientListOverlay().hasKeyboardFocus()); }
         catch (AssertionError failure) {
             context.takeScreenshot("automation-jei-search-focus-failure");
             throw new AssertionError("Native click must focus the visible JEI search field " + field, failure);
@@ -159,12 +157,12 @@ public final class JeiConduitClientAcceptance implements IModPlugin {
         finally { context.getInput().releaseKey(InputConstants.KEY_LCONTROL); }
         context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
         context.getInput().typeChars(query);
-        try { context.waitFor(client -> runtime.getGuiRuntime().getIngredientFilter().getFilterText().equals(query)); }
+        try { context.waitFor(client -> runtime.getIngredientFilter().getFilterText().equals(query)); }
         catch (AssertionError failure) {
             context.takeScreenshot("automation-jei-input");
             throw new AssertionError("JEI query should read " + query + " but read "
-                    + context.computeOnClient(client -> runtime.getGuiRuntime().getIngredientFilter().getFilterText()
-                    + " on " + client.gui.screen() + " focused " + runtime.getGuiRuntime().getIngredientListOverlay().hasKeyboardFocus()
+                    + context.computeOnClient(client -> runtime.getIngredientFilter().getFilterText()
+                    + " on " + client.gui.screen() + " focused " + runtime.getIngredientListOverlay().hasKeyboardFocus()
                     + " field " + field), failure);
         }
         context.waitTicks(4);
@@ -177,7 +175,7 @@ public final class JeiConduitClientAcceptance implements IModPlugin {
         boolean found = false;
         outer: for (int y = 8; y < screen[2] - 36; y += 9) for (int x = screen[0]; x < screen[1] - 8; x += 9) {
             cursor(context, x, y);
-            if (context.computeOnClient(client -> runtime.getGuiRuntime().getIngredientListOverlay().getIngredientUnderMouse().filter(matches).isPresent())) {
+            if (context.computeOnClient(client -> runtime.getIngredientListOverlay().getIngredientUnderMouse().filter(matches).isPresent())) {
                 found = true; break outer;
             }
         }

@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -38,7 +38,7 @@ public final class BackpackRegistry {
     public static void registerBlocks() {
         for (BackpackTier tier : BackpackTier.values()) {
             var properties = BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id(tier.id())))
-                    .strength(1.5F).noOcclusion().sound(BlockSoundSets.WOOL).mapColor(MapColor.COLOR_BROWN);
+                    .strength(1.5F).noOcclusion().sound(SoundType.WOOL).mapColor(MapColor.COLOR_BROWN);
             var block = Registry.register(BuiltInRegistries.BLOCK, id(tier.id()), new BackpackBlock(properties));
             BLOCKS.put(tier, block);
         }
@@ -46,10 +46,11 @@ public final class BackpackRegistry {
 
     public static void registerItems() {
         for (BackpackTier tier : BackpackTier.values()) {
-            Item.Properties itemProperties = properties(tier.id()).stacksTo(1)
-                    .dispensed(net.minecraft.core.dispenser.DispenseBehaviorIds.SHULKER_BOX);
+            Item.Properties itemProperties = properties(tier.id()).stacksTo(1);
             if (tier == BackpackTier.NETHERITE) itemProperties.fireResistant();
-            BACKPACKS.put(tier, register(tier.id(), new BackpackItem(BLOCKS.get(tier), itemProperties)));
+            Item bag = register(tier.id(), new BackpackItem(BLOCKS.get(tier), itemProperties));
+            BACKPACKS.put(tier, bag);
+            net.minecraft.world.level.block.DispenserBlock.registerBehavior(bag, new net.minecraft.core.dispenser.ShulkerBoxDispenseBehavior());
         }
         for (UpgradeKind kind : UpgradeKind.values()) {
             UPGRADES.put(kind, register(kind.id(), new UpgradeItem(properties(kind.id()).stacksTo(1), kind)));

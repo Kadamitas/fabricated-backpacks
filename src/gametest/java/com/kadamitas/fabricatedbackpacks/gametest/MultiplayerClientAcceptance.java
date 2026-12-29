@@ -709,7 +709,7 @@ public final class MultiplayerClientAcceptance {
         context.waitFor(client -> client.gui.screen() == observer && client.player.containerMenu == observer.getMenu()
                 && observer.getMenu().selectedFace() == Direction.EAST && observer.getMenu().filter(ConduitKind.ITEM).equals(expected), 200);
         context.waitFor(client -> observer.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .filter(widget -> widget.isVisible() && widget.active).map(widget -> widget.getMessage().getString()).toList()
+                .filter(widget -> widget.visible && widget.active).map(widget -> widget.getMessage().getString()).toList()
                 .containsAll(List.of("Item Conduit: East: Filter Allow", "Item Conduit: East: Filter 1: Cobblestone")));
         files.screenshot(context, "host-live-conduit-filter-viewer-sync");
         JsonObject result = new JsonObject();
@@ -741,7 +741,7 @@ public final class MultiplayerClientAcceptance {
                 "The built-in picker retains the actual remote conduit menu");
         double[] searchPosition = context.computeOnClient(client -> {
             EditBox search = client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                    .map(EditBox.class::cast).filter(box -> box.isVisible() && box.active).findFirst().orElseThrow();
+                    .map(EditBox.class::cast).filter(box -> box.visible && box.active).findFirst().orElseThrow();
             check(search.getValue().isEmpty(), "A fresh registry picker starts with an empty query");
             return new double[]{search.getX() + 8, search.getY() + search.getHeight() / 2.0};
         });
@@ -751,7 +751,7 @@ public final class MultiplayerClientAcceptance {
                 && client.gui.screen().children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
                 .anyMatch(box -> box.getValue().equals(FILTERED_ITEM.toString()))
                 && client.gui.screen().children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .anyMatch(widget -> widget.isVisible() && widget.active && widget.getMessage().getString().equals("Cobblestone")), 400);
+                .anyMatch(widget -> widget.visible && widget.active && widget.getMessage().getString().equals("Cobblestone")), 400);
         files.screenshot(context, "guest-conduit-filter-registry-picker");
         clickButton(context, "Cobblestone");
         context.waitFor(client -> client.gui.screen() == editor && client.player.containerMenu == editor.getMenu()

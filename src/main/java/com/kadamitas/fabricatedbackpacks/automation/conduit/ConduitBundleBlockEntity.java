@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.TransferVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderGetter;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -249,7 +249,7 @@ public final class ConduitBundleBlockEntity extends BlockEntity {
         return kind.name().toLowerCase(java.util.Locale.ROOT) + "_filter_" + side.getSerializedName();
     }
 
-    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putInt("installed", installedMask);
         for (ConduitKind kind : ConduitKind.values()) {

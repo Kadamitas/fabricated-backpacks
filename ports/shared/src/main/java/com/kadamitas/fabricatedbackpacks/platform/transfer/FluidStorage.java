@@ -1,7 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.platform.transfer;
 
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,9 +20,7 @@ public final class FluidStorage {
 
     static {
         ITEM.registerForItems((stack, context) -> new EmptyItemFluidStorage(context, fluid -> {
-            var key = fluid.getFluid().getBucket();
-            if (key == null) return ItemVariant.blank();
-            var item = BuiltInRegistries.ITEM.getOptional(key).orElse(Items.AIR);
+            var item = fluid.getFluid().getBucket();
             return item instanceof BucketItem bucket && bucket.getContent() == fluid.getFluid()
                     ? ItemVariant.of(item) : ItemVariant.blank();
         }, FluidConstants.BUCKET), Items.BUCKET);

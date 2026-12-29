@@ -72,7 +72,7 @@ public final class WorkstationControls {
                 else client.gameMode.handleInventoryButtonClick(containerId, action);
             }
         }).bounds(x, y, width, 14).build();
-        button.setVisible(false);
+        button.visible = false;
         controls.add(new Control(action, button));
     }
     private static void update(Minecraft client) {
@@ -89,7 +89,7 @@ public final class WorkstationControls {
         renderedControls = controls;
         renderedValid = valid;
         if (!valid) {
-            for (Control control : controls) control.button().setVisible(false);
+            for (Control control : controls) control.button().visible = false;
             return;
         }
         String family = state.getStringOr("family", "");
@@ -98,16 +98,16 @@ public final class WorkstationControls {
         for (Control control : controls) {
             int action = control.action();
             Button button = control.button();
-            button.setVisible(switch (action) {
+            button.visible = switch (action) {
                 case 10000 -> true;
                 case 10001 -> family.equals("crafting") || family.equals("stonecutter");
                 case 10002, 10003, -1 -> family.equals("crafting") && choices.length > 1;
                 case -2 -> family.equals("stonecutter") && choices.length >= 13;
                 default -> family.equals("stonecutter") && action >= 10010 && action - 10010 < recent.length && !recent[action - 10010].isBlank();
-            });
+            };
             if (action == 10000) button.setMessage(Component.literal("Results: " + (state.getStringOr("result_destination", "STORAGE").equalsIgnoreCase("PLAYER") ? "player" : "backpack")));
             if (action == 10001) button.setMessage(Component.literal("Refill: " + (state.getBooleanOr("grid_refill", false) ? "on" : "off")));
-            if (action >= 10010 && button.isVisible()) button.setTooltip(Tooltip.create(Component.literal(recent[action - 10010])));
+            if (action >= 10010 && button.visible) button.setTooltip(Tooltip.create(Component.literal(recent[action - 10010])));
             else if (action == 10000) button.setTooltip(Tooltip.create(Component.literal("Destination for shift-clicked results. A full destination never consumes ingredients.")));
         }
     }

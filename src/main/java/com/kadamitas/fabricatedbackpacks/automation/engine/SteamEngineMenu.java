@@ -53,12 +53,7 @@ public final class SteamEngineMenu extends AbstractContainerMenu {
     }
 
     private void addMachineSlot(int index, int x, int y) {
-        Slot.Section section = switch (index) {
-            case SteamEngineBlockEntity.FUEL -> Slot.Section.FUEL;
-            case SteamEngineBlockEntity.WATER_INPUT -> Slot.Section.INPUT;
-            default -> Slot.Section.RESULT;
-        };
-        addSlot(new Slot(inventory, index, x, y, section) {
+        addSlot(new Slot(inventory, index, x, y) {
             @Override public boolean mayPlace(ItemStack stack) {
                 return SteamEngineBlockEntity.accepts(owner.level(), index, stack);
             }

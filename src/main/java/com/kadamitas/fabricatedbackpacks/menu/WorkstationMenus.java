@@ -470,7 +470,7 @@ public final class WorkstationMenus {
         @Override public boolean stillValid(Player player) { return session.valid(player); }
         @Override protected Slot addSlot(Slot original) {
             if (slots.size() != RESULT_SLOT) return super.addSlot(original);
-            return super.addSlot(new Slot(original.container, original.getContainerSlot(), original.x, original.y, original.getSection()) {
+            return super.addSlot(new Slot(original.container, original.getContainerSlot(), original.x, original.y) {
                 @Override public boolean mayPlace(ItemStack stack) { return false; }
                 @Override public boolean mayPickup(Player player) { return session != null && session.valid(player) && original.mayPickup(player); }
                 @Override public void onTake(Player player, ItemStack output) {

@@ -17,7 +17,6 @@ import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
 import net.neoforged.neoforge.client.fluid.FluidTintSources;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -32,7 +31,7 @@ import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactori
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
@@ -40,19 +39,18 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 public final class NeoForgeClient {
     public NeoForgeClient(IEventBus modBus) {
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(ClientSession::setup));
-        modBus.addListener((RegisterEvent event) -> {
-            event.register(ClientRegistries.MENU_SCREEN, helper -> ClientRegistrations.screens(helper::register));
-            event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, helper -> ClientRegistrations.renderers(helper::register));
-        });
+        modBus.addListener((RegisterMenuScreensEvent event) -> ClientRegistrations.screens(event::register));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                ClientRegistrations.renderers(event::registerBlockEntityRenderer));
         modBus.addListener((EntityRenderersEvent.AddLayers event) -> {
             for (var skin : event.getSkins()) BackpackRendering.addLayer(event.getPlayerRenderer(skin), event.getContext());
         });
         modBus.addListener((RegisterColorHandlersEvent.BlockTintSources event) ->
                 event.register(BackpackRendering.tints(), BackpackRendering.blocks()));
-        modBus.addListener((RegisterFluidModelsEvent event) -> event.register(ExperienceFluid.INSTANCE,
+        modBus.addListener((RegisterFluidModelsEvent event) -> event.register(
                 new FluidModel.Unbaked(new Material(Identifier.withDefaultNamespace("block/water_still")),
                         new Material(Identifier.withDefaultNamespace("block/water_flow")), null,
-                        FluidTintSources.constant(ExperienceFluid.TINT))));
+                        FluidTintSources.constant(ExperienceFluid.TINT)), ExperienceFluid.INSTANCE));
         modBus.addListener((ModelEvent.ModifyBakingResult event) -> AutomationRendering.wrapConduits(event.getBakingResult()));
         modBus.addListener((RegisterClientTooltipComponentFactoriesEvent event) ->
                 event.register(BackpackTooltip.class, BackpackTooltips::create));

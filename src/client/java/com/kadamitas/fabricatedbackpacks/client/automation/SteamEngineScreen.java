@@ -41,9 +41,8 @@ public final class SteamEngineScreen extends AutomationScreen<SteamEngineMenu> {
         if (wasEnabled != menu.enabled()) updateControl();
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor g) {
-        int mouseX = g.mouseX(), mouseY = g.mouseY();
-        super.extractBackground(g);
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         BackpackStyle.frame(g, leftPos + 4, topPos + 19, imageWidth - 8, 94, BackpackStyle.Surface.PANEL);
         BackpackStyle.frame(g, leftPos + 3, topPos + 114, imageWidth - 6, 12, BackpackStyle.Surface.TITLE);
         for (var slot : menu.slots) BackpackStyle.slot(g, leftPos + slot.x, topPos + slot.y, false);
@@ -81,8 +80,8 @@ public final class SteamEngineScreen extends AutomationScreen<SteamEngineMenu> {
                 setWrappedTooltip(g, text(SLOT_LABELS[index]), mouseX, mouseY);
         }
     }
-    @Override protected void extractLabels(GuiGraphicsExtractor g) {
-        super.extractLabels(g);
+    @Override protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.extractLabels(g, mouseX, mouseY);
         g.text(font, playerInventoryTitle, 8, 116, BackpackStyle.TITLE_TEXT, false);
     }
     private void gauge(GuiGraphicsExtractor g, int x, int y, int width, int height, long amount, long capacity, int color) {

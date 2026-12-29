@@ -5,7 +5,7 @@ plugins {
 
 apply from: '../native.gradle'
 
-// Forge 68 ships Sponge Mixin 0.8.7. Its declared compatibility levels stop below
+// Forge 66 ships Sponge Mixin 0.8.7. Its declared compatibility levels stop below
 // JAVA_25, even on the required Java 25 runtime. Our injections use Java 21 features.
 tasks.named('processResources') {
     inputs.property 'mixinCompatibility', 'JAVA_21'

@@ -27,7 +27,7 @@ public final class MenuPlatform {
             @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player viewer) {
                 return provider.createMenu(id, inventory, viewer);
             }
-            @Override public void writeClientSideData(ServerPlayer viewer, AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+            @Override public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
                 codec.encode(buffer, data);
             }
         }).isPresent();

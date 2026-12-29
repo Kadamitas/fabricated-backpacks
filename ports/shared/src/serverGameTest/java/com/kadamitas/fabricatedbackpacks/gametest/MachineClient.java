@@ -247,7 +247,7 @@ public final class MachineClient {
     private static void click(Screen screen, String label, String caption, Stage target) {
         if (screen == null || ++frames < 4) return;
         var button = screen.children().stream().filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
-                .filter(b -> b.active && b.isVisible() && label.equals(b.getMessage().getString()))
+                .filter(b -> b.active && b.visible && label.equals(b.getMessage().getString()))
                 .findFirst().orElse(null);
         // Registry pickers index entries over multiple ticks.
         if (button == null && frames < 120) return;

@@ -13,7 +13,7 @@ public class ExperienceFluid extends EmptyFluid {
     public static final int TINT = 0xff87d64a;
     public static final Fluid INSTANCE = StorageFactory.experience();
 
-    public ExperienceFluid() { super(Fluid.Properties.of()); }
+    public ExperienceFluid() { super(); }
     public static void register() {
         Registry.register(BuiltInRegistries.FLUID, BackpackRegistry.id("experience"), INSTANCE);
     }

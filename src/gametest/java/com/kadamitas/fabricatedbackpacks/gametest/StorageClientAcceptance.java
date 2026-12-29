@@ -130,7 +130,7 @@ final class StorageClientAcceptance {
         capture(context, "empty-saved-spot");
         context.runOnClient(client -> {
             var state = new net.minecraft.client.renderer.state.gui.GuiRenderState();
-            client.gui.screen().extractRenderState(new net.minecraft.client.gui.GuiGraphicsExtractor(client, state, -1, -1));
+            client.gui.screen().extractRenderState(new net.minecraft.client.gui.GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
             var labels = new java.util.ArrayList<String>();
             state.forEachText(run -> labels.add(ConfiguredClientAcceptance.plain(ConfiguredClientAcceptance.nativeText(run))));
             check(labels.contains("Saved spot: Apple"), "The empty front pocket previews its saved apple " + labels);
@@ -589,8 +589,7 @@ final class StorageClientAcceptance {
             var targets = AbstractContainerScreen.class.getDeclaredField("quickCraftSlots");
             active.setAccessible(true);
             targets.setAccessible(true);
-            var actualTargets = ((java.util.Set<?>) targets.get(screen)).stream()
-                    .map(widget -> ((net.minecraft.client.gui.components.inventory.SlotWidget) widget).slot()).toList();
+            var actualTargets = (java.util.Set<?>) targets.get(screen);
             check(active.getBoolean(screen) && actualTargets.size() == 2
                             && actualTargets.contains(screen.getMenu().getSlot(first)) && actualTargets.contains(screen.getMenu().getSlot(first + 1)),
                     "Actual held mouse input must enter native quick-crafting across both real cells before resize");
@@ -701,7 +700,7 @@ final class StorageClientAcceptance {
     private static boolean noResultsVisible(ClientGameTestContext context) {
         return context.computeOnClient(client -> client.gui.screen().children().stream().filter(StringWidget.class::isInstance)
                 .map(StringWidget.class::cast).filter(label -> label.getMessage().getString().startsWith("No matches."))
-                .findFirst().orElseThrow().isVisible());
+                .findFirst().orElseThrow().visible);
     }
     private static BagInventory storage(TestSingleplayerContext world) { return BagInventory.of(player(world).getInventory().getItem(5)); }
 }

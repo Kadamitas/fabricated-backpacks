@@ -84,9 +84,8 @@ public final class SteamEngineSideScreen extends AutomationScreen<SteamEngineSid
                 text("engine_mode." + menu.mode(kind, menu.selectedFace()).name().toLowerCase(Locale.ROOT)));
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor g) {
-        int mouseX = g.mouseX(), mouseY = g.mouseY();
-        super.extractBackground(g);
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
         centered(g, text("sides.pick"), imageWidth / 2, 22, imageWidth - 12, 0xFFFFF2D4);
         centered(g, text("sides.change", faceName(menu.selectedFace())), imageWidth / 2, 82, imageWidth - 12, 0xFFFFF2D4);
         for (ConduitKind kind : RESOURCES) {

@@ -7,7 +7,7 @@ import com.kadamitas.fabricatedbackpacks.resource.ExperienceFluid;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -54,7 +54,7 @@ public final class FluidPresentation {
             graphics.fill(x + 3, y + 7, x + 13, y + 12, color);
             graphics.fill(x + 5, y + 12, x + 11, y + 15, color);
             graphics.fill(x + 5, y + 8, x + 6, y + 11, 0xFFECF1E7);
-        } else graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, 16, 16, color);
+        } else graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 16, 16, color);
     }
 
     private static Optional<FluidVariant> variant(Identifier id) {

@@ -243,13 +243,13 @@ final class UpgradePanel {
         }
         observed = value;
     }
-    void draw(GuiGraphicsExtractor g) {
+    void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         refresh();
         int left = bounds().left(), top = bounds().top();
         BackpackStyle.frame(g, left, top, width, height, BackpackStyle.Surface.PANEL);
         if (width >= 80) g.fakeItem(upgrade.stack(), left + 4, top + 4);
-        drawFilters(g, items, false);
-        drawFilters(g, fuel, true);
+        drawFilters(g, items, false, mouseX, mouseY);
+        drawFilters(g, fuel, true, mouseX, mouseY);
         if (inventory.size() > 0) drawInventory(g);
         int lineY = top + endY - y + 6;
         for (var line : tips) {
@@ -284,7 +284,7 @@ final class UpgradePanel {
         };
     }
 
-    private void drawFilters(GuiGraphicsExtractor g, Grid grid, boolean fuelList) {
+    private void drawFilters(GuiGraphicsExtractor g, Grid grid, boolean fuelList, int mouseX, int mouseY) {
         if (grid.size() == 0) return;
         boolean shortName = width - (grid.pages() > 1 ? 19 : 4) < 66;
         String title;
@@ -323,7 +323,7 @@ final class UpgradePanel {
             if (filled) FluidPresentation.draw(g, liquid, bounds.left(), bounds.top());
             else if (ghost.isEmpty()) Icon.PLUS.paint(g, bounds.left() + 4, bounds.top() + 4, 0xffaadfdb);
             else g.fakeItem(ghost, bounds.left(), bounds.top());
-            if (bounds.containsPoint(g.mouseX(), g.mouseY())) {
+            if (bounds.containsPoint(mouseX, mouseY)) {
                 String example = filled ? com.kadamitas.fabricatedbackpacks.resource.ResourceRuntime.fluidFilterDescription(menu.bag(), upgrade.slot(), index).getString()
                         : ghost.isEmpty() ? "" : ghost.getHoverName().getString();
                 String help = !example.isEmpty() ? example + "\nClick to change. Right-click to clear."
