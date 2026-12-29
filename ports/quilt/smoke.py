@@ -23,8 +23,8 @@ from verification.runner import argfile, java_home, minecraft_jar
 def server_libraries() -> list[Path]:
     cache = GRADLE / f"caches/fabric-loom/{MINECRAFT}/minecraft-server.jar"
     server = resolve(cache if cache.is_file() else None, f"minecraft-server-{MINECRAFT}.jar",
-                     "ca9ff6a1b27e603d4abb3660eb00884019675471f8cfe99a4f4659d2c79ffa96",
-                     "https://piston-data.mojang.com/v1/objects/20079a472e74225dc17f924ae69eb7710b372f58/server.jar")
+                     "1b7108022d738aa558ae4834cc361f9fc0082f63b9d4962f21b191866e62465d",
+                     "https://piston-data.mojang.com/v1/objects/61082a6d523bb729ae1e775a0c3c74bdee576c27/server.jar")
     folder = BUILD / "server-libraries"
     folder.mkdir(parents=True, exist_ok=True)
     libraries = []
@@ -57,8 +57,8 @@ def fixtures() -> bytes:
 def client_libraries() -> tuple[list[Path], Path, str]:
     client = minecraft_jar(ROOT)
     info = json.loads((client.parent / "mojang_minecraft_info.json").read_text(encoding="utf-8"))
-    if info["id"] != MINECRAFT or digest(client) != "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1":
-        raise ValueError("Expected the Loom 26.4.1 client JAR")
+    if info["id"] != MINECRAFT or digest(client) != "14299f656b8cd21c26192296a43617c345479f7223e7e58b5383c90e3c459bb3":
+        raise ValueError("Expected the Loom 26.4 client JAR")
     assets = GRADLE / "caches/fabric-loom/assets"
     index = f"{MINECRAFT}-{info['assetIndex']['id']}"
     if not (assets / "indexes" / (index + ".json")).is_file():
@@ -131,7 +131,7 @@ def run(client: bool = False) -> None:
     else:
         classpath += server_libraries()
         (run_dir / "server.properties").write_text("server-ip=127.0.0.1\nserver-port=0\n", encoding="ascii")
-        api = maven("net.fabricmc.fabric-api:fabric-gametest-api-v1:4.0.57+d014d2f6ed", FABRIC_MAVEN)
+        api = maven("net.fabricmc.fabric-api:fabric-gametest-api-v1:4.0.54+24b2efa972", FABRIC_MAVEN)
         (mods / api.name).write_bytes(adapt_module(api.read_bytes(), loader_requirements(loader)))
         companion = fixtures()
         report = run_dir / "gametest-results.xml"

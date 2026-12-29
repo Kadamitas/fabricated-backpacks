@@ -20,9 +20,9 @@
   "mixins": ["fabricated_backpacks.mixins.json", {"config":"fabricated_backpacks.client.mixins.json","environment":"client"}],
   "depends": {
     "fabricloader": ">=0.20.1",
-    "minecraft": "26.4.1",
+    "minecraft": "26.4",
     "java": ">=25",
-    "fabric-api": ">=0.170.1+26.4.1",
+    "fabric-api": ">=0.169.4+26.4",
     "team_reborn_energy": ">=5.0.0"
   }
 }

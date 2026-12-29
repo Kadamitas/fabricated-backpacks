@@ -2,7 +2,7 @@
 
 <img src="docs/media/project-icon.png" alt="Original gold backpack model" width="144" height="144">
 
-**Minecraft Java Edition 26.4.1 · Java 25 · 1.0.1**
+**Minecraft Java Edition 26.4 · Java 25 · 1.0.1**
 
 Carry a backpack without taking off your chest armor. Add a magnet to pick up drops, cook ore while exploring, or put the bag next to a steam engine to move items, liquids and power.
 
@@ -18,10 +18,10 @@ Use the same loader and matching backpack build on the client and server. Back u
 
 | Loader | Tested version | Install alongside the backpack JAR |
 | --- | --- | --- |
-| Fabric | 0.20.1 | Fabric API 0.170.1+26.4.1. Energy API 5.0.0 is included. |
+| Fabric | 0.20.1 | Fabric API 0.169.4+26.4. Energy API 5.0.0 is included. |
 | Quilt | 0.30.2 | The Quilt build includes the API modules and Energy it uses. Leave standalone Fabric API out of this setup. |
-| NeoForge | 26.4.1.5-beta | Native NeoForge item, fluid and energy interfaces |
-| Forge | 68.0.1 | Native Forge capabilities |
+| NeoForge | 26.4.0.34-beta | Native NeoForge item, fluid and energy interfaces |
+| Forge | 67.0.8 | Native Forge capabilities |
 
 The [build guide](docs/BUILDING.md) explains how to produce the four local JARs and check their hashes. The [Quilt packaging notes](ports/quilt/README.md) explain the compatibility changes to nested metadata. The built-in recipe browser and equipment slot work without extra mods. JEI is optional on Fabric and NeoForge. See [verification and limits](docs/VERIFICATION.md) for the exact test scope.
 

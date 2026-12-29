@@ -1,6 +1,6 @@
-# Quilt for Minecraft 26.4.1
+# Quilt for Minecraft 26.4
 
-Install the **Quilt** backpack JAR by itself with Quilt Loader 0.30.2 on both client and server. It includes Team Reborn Energy and the Fabric API modules used by the mod. Keep the Fabric build and the standalone Fabric API 0.170.1 out of that instance.
+Install the **Quilt** backpack JAR by itself with Quilt Loader 0.30.2 on both client and server. It includes Team Reborn Energy and the Fabric API modules used by the mod. Keep the Fabric build and the standalone Fabric API 0.169.4 out of that instance.
 
 Use Java 25 and Python 3.11 or newer. Run from the repository root.
 
@@ -15,7 +15,7 @@ On Linux or macOS use `./gradlew`. The build writes `ports/quilt/build/libs/fabr
 
 ## Packaging
 
-The mod uses Quilt's Fabric-compatible entrypoint with a Quilt initializer that delegates to the shared gameplay code. Quilt Loader 0.30.2 advertises Fabric Loader 0.19.5 compatibility. Stock Fabric API 0.170.1 requires Fabric Loader 0.20.0 or newer.
+The mod uses Quilt's Fabric-compatible entrypoint with a Quilt initializer that delegates to the shared gameplay code. Quilt Loader 0.30.2 advertises Fabric Loader 0.19.5 compatibility. Stock Fabric API 0.169.4 requires Fabric Loader 0.20.0 or newer.
 
 The packager selects modules from the compiled API references and module dependencies. It includes the Indigo renderer, creative tab hooks and convention tags used through events or resources. Only the nested modules' loader metadata and description change. The packager checks each module's original classes and resources, keeps its Apache-2.0 license, and adds a modification notice. It preserves the original Energy 5.0.0 JAR and MIT license.
 

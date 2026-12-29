@@ -1,6 +1,6 @@
 # Features and current limits
 
-This guide covers **1.0.1+mc26.4.1**. Start with the [picture guide](UI_REVISION.md) for a first bag. The [verification record](VERIFICATION.md) lists the checks run for each loader.
+This guide covers **1.0.1+mc26.4**. Start with the [picture guide](UI_REVISION.md) for a first bag. The [verification record](VERIFICATION.md) lists the checks run for each loader.
 
 ## Backpack tiers
 

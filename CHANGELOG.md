@@ -1,18 +1,19 @@
 # Changelog
 
-## 1.0.1+mc26.4.1
+## 1.0.1+mc26.4
 
 For Fabric, Quilt, NeoForge and Forge. Back up existing worlds before updating.
 
 [Watch the backpacks and machines in action](docs/GALLERY.md).
 
-- Target Minecraft Java Edition 26.4.1 and Java 25. Keep common gameplay in the root project and native loader bindings in `ports/`.
+- Target Minecraft Java Edition 26.4 and Java 25. Keep common gameplay in the root project and native loader bindings in `ports/`.
 - Replace the icon-only opening flow with named actions, illustrated help, visible transfer choices, upgrade options and explicit storage editing modes. Keep shortcuts, the recipe browser, JEI integration where available and the original saved components.
 - Add searchable group and liquid choices, direct liquid examples, pump controls for held bags, per-item refill and potion rules, and cooking XP collection. Match actual liquids in tanks, held items and the world.
 - Show sharing changes before applying saved settings. Keep battery output choices separate from stored energy. Line up tank input and output slots and label the direction of each transfer.
 - Show what a steam engine needs, label all four slots and keep unfinished fuel when paused. Explain each conduit direction and show what an empty filter will do.
 - Taper each connected strand into the bag or machine. Moving bands on the end sections show the direction of successful transfers. The wrench still targets the original plates and tubes.
 - Animate the engine dial, glowing grate and exhaust with the crank. Backpack buckles lift as the flap opens, overhead connections leave room for a shorter lift, and worn bags sway with each step.
+- Apply Void filters when machines insert items directly into a backpack slot.
 - Bound conduit invalidation by chunk, avoid waiting on unloaded neighbors, validate retained transfer endpoints, preserve small fluid quantities and reuse upgrade layouts and filter snapshots.
 - Consolidate repeated unit and asset checks. Rebuild asset, verification, multiplayer and optional test-world tooling. Add loader-specific server and client checks and a single command to collect four test JARs with hashes.
 
