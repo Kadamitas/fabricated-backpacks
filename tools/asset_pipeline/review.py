@@ -3,7 +3,7 @@ import json
 import math
 
 from . import automation
-from .artwork import Raster, backpack_model, flap_parts, lettering, logo, rgb
+from .artwork import Raster, backpack_model, flap_parts, lettering, rgb
 from .catalog import ASSET, BODY_COLOR, CONVERSIONS, PROJECT_ICON, ROOT, TIERS, TRIM_COLOR, read_upgrade_ids
 from .render import render_model
 
@@ -55,7 +55,7 @@ def review_images(rasters, models):
         if len(words) > 33:
             lettering(icons, words[33:], x, y + 79, "C8D7D4")
     (output / "upgrade-icons.png").write_bytes(icons.png())
-    (output / "logo.png").write_bytes(logo().png())
+    (output / "logo.png").write_bytes(rasters[f"{ASSET}/icon.png"].png())
     (output / "project-icon.png").write_bytes(rasters[PROJECT_ICON].png())
     report = {"kind": "offline_production_asset_render", "minecraft_client_capture": False,
               "model_views": 35, "upgrade_icons": len(items), "animation_frames": animation_frames,

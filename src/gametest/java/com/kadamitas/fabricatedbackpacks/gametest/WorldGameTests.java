@@ -102,6 +102,9 @@ public final class WorldGameTests {
         var cow = helper.spawn(EntityTypes.COW, new BlockPos(3, 1, 3));
         helper.assertFalse(WorldBackpacks.evaluate(cow, 0, enabled, RandomSource.create(1)), "Ordinary passive mobs are not carrier candidates");
         cow.discard();
+        var slime = helper.spawn(EntityTypes.SLIME, new BlockPos(3, 1, 3));
+        helper.assertFalse(WorldBackpacks.evaluate(slime, 0, enabled, RandomSource.create(1)), "A monster with no carrier mapping is excluded");
+        slime.discard();
 
         ServerConfig previous = BackpackConfig.get();
         try {
@@ -113,6 +116,11 @@ public final class WorldGameTests {
             natural.tick();
             helper.assertTrue(WorldBackpacks.isCarrier(natural), "The real Mob.tick injection performs the queued assignment");
             String identity = BagInventory.of(natural.getItemBySlot(EquipmentSlot.CHEST)).identity();
+            BackpackConfig.configure(rules("{\"enabled\":false}"));
+            Mob disabled = zombie(helper);
+            helper.assertFalse(WorldBackpacks.evaluate(disabled, 0, BackpackConfig.get().carriers(), RandomSource.create(1)),
+                    "The carrier toggle stops new assignments even at full chance");
+            disabled.discard();
             natural.tick();
             helper.assertValueEqual(BagInventory.of(natural.getItemBySlot(EquipmentSlot.CHEST)).identity(), identity, "Subsequent ticks retain one carrier identity");
             helper.assertValueEqual(natural.getDropChances().byEquipment(EquipmentSlot.CHEST), 0f, "Vanilla chest-drop probability is suppressed");

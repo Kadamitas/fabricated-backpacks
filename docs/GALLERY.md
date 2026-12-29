@@ -2,6 +2,12 @@
 
 **Minecraft 26.4.1** · [Pack your first bag](UI_REVISION.md) · [Build a steam engine](AUTOMATION.md)
 
+## Monsters on the Bridge
+
+![Backpacks on a creeper, zombie and skeleton.](media/26.4.1/gallery/monster-packs.gif)
+
+Look for the rolled blanket on a monster’s back. The demonstration uses a higher spawn chance so all three carriers appear together. [Adjust the odds](CONFIGURATION.md) in your server settings.
+
 ## Lunch in the Field
 
 ![A melon breaks beside a teal bag. A slice appears on its pocket before the flap opens.](media/26.4.1/gallery/field-lunch.gif)

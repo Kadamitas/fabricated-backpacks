@@ -52,7 +52,7 @@ public final class WorldBackpacks {
     public static void onFinalize(Mob mob, DifficultyInstance difficulty, EntitySpawnReason reason) {
         if (mob.level().isClientSide() || mob.getType().getCategory() != MobCategory.MONSTER
                 || reason == EntitySpawnReason.LOAD || reason == EntitySpawnReason.CONVERSION || reason == EntitySpawnReason.DIMENSION_TRAVEL
-                || Attachments.spawnChecked(mob)) return;
+                || !BackpackConfig.get().carriers().enabled() || Attachments.spawnChecked(mob)) return;
         // Subclasses add ordinary armor after Mob.finalizeSpawn returns; inspect equipment next tick.
         Attachments.setPendingDifficulty(mob, difficulty.getEffectiveDifficulty());
     }
@@ -84,12 +84,13 @@ public final class WorldBackpacks {
         rules.minimumTier(difficulty); // Validate before changing the persisted evaluation marker.
         if (!(mob.level() instanceof ServerLevel) || Attachments.spawnChecked(mob)) return false;
         Attachments.markSpawnChecked(mob);
-        if (!mob.isAlive() || mob.getType().getCategory() != MobCategory.MONSTER || !mob.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
-                || mob instanceof Raider raider && raider.hasRaid() || random.nextDouble() >= rules.spawnChance()) return false;
+        if (!rules.enabled() || !mob.isAlive() || mob.getType().getCategory() != MobCategory.MONSTER
+                || !mob.getItemBySlot(EquipmentSlot.CHEST).isEmpty() || mob instanceof Raider raider && raider.hasRaid()) return false;
+        String type = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
+        if (!rules.includes(type) || random.nextDouble() >= rules.spawnChance()) return false;
         BackpackTier tier = CarrierSelection.choose(rules, difficulty, random::nextInt).orElse(null);
         if (tier == null) return false;
         BagInventory bag = BagInventory.of(new ItemStack(BackpackRegistry.item(tier)));
-        String type = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
         ServerConfig.Colors colors = rules.colors().get(type);
         if (colors != null) bag.dye(colors.body(), colors.trim());
         double healthBonus = rules.health() ? rules.healthPerTier() * (tier.ordinal() + 1) : 0;

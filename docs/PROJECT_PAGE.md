@@ -1,6 +1,6 @@
 # Fabricated Backpacks
 
-Version **1.0.1** for **Minecraft 26.3 on Fabric, Quilt, NeoForge and Forge**.
+Version **1.1.0** for **Minecraft 26.3 on Fabric, Quilt, NeoForge and Forge**.
 
 [See the backpacks in action](GALLERY.md)
 
@@ -27,6 +27,12 @@ filter selection and ingredient transfer into compatible open workstations.
 
 Backpacks use original 3D models with separate body and trim colors, material
 fittings, worn rendering and animated placed lids.
+
+## Monster backpacks
+
+Watch for a roll of canvas on a monster’s back. Eligible monsters have a 1% chance to get a bag if their chest slot is free. The bag can drop when you defeat its wearer.
+
+To change this, close the game or stop the server and edit `config/fabricated_backpacks.json`. Set `carriers.enabled` to `false` to stop new carriers. To adjust frequency, set `carriers.spawnChance` between 0 and 1. Restart to apply changes. Existing carriers keep their backpacks.
 
 ## Install and start
 
