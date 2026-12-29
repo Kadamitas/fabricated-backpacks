@@ -21,6 +21,10 @@ from zipfile import ZipFile, ZipInfo
 import zlib
 
 import verify_evidence as gate
+from verification.files import sha256
+from verification.project import inputs, release_coordinates
+from verification.reports import expected_server_ids, expected_unit_methods
+from verification.screenshots import png_dimensions
 
 
 def png_chunk(kind: bytes, content: bytes) -> bytes:
@@ -44,21 +48,16 @@ class EvidenceGateTest(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        # Match the verifier's canonical ROOT, including macOS /var -> /private/var.
-        self.root = Path(temporary.name).resolve()
+        self.root = Path(temporary.name)
         self.output = self.root / "build/verification"
         self.client = self.root / ".codex-local/client-evidence"
-        replacement = patch.multiple(gate, ROOT=self.root, OUTPUT=self.output, CLIENT=self.client)
-        replacement.start()
-        self.addCleanup(replacement.stop)
         self.started = time.time() - 10
         self.fresh = self.started + 1
         self.run_id = "66c3cced-711e-4cbe-9d32-2b754ab67b17"
         self.multiplayer_id = "9f2b4d93-1d7c-44bc-94c3-8d2410f4e116"
         for name in ("build.gradle", "settings.gradle", "gradle.properties", "gradlew", "gradlew.bat", "LICENSE", ".gitattributes", ".gitignore"):
             self.write(self.root / name, b"synthetic gate-test fixture\n")
-        self.version = "0.5.1-alpha+mc26.2"
-        self.minecraft = "26.2"
+        self.version, self.minecraft = release_coordinates(gate.ROOT)
         self.write(self.root / "gradle.properties",
                    f"minecraft_version={self.minecraft}\nmod_version={self.version}\n".encode())
         self.unit_source = self.root / "src/test/java/example/RuleTest.java"
@@ -73,7 +72,7 @@ class EvidenceGateTest(unittest.TestCase):
         self.unit_execution([("example.RuleTest", "invariant", "invariant()")])
         self.server = self.root / "build/gametest-results.xml"
         server = ET.Element("testsuite")
-        for name in sorted(gate.expected_server_ids()) + ["minecraft:always_pass"]:
+        for name in sorted(expected_server_ids(self.root)) + ["minecraft:always_pass"]:
             ET.SubElement(server, "testcase", classname="platform", name=name)
         self.xml(self.server, server)
         self.jar = self.root / f"build/libs/fabricated-backpacks-{self.version}.jar"
@@ -128,7 +127,7 @@ class EvidenceGateTest(unittest.TestCase):
         self.document(path, value)
 
     def start_record(self) -> None:
-        self.document(self.output / "start.json", {"schema": 1, "run_id": self.run_id, "started": self.started, "inputs": gate.inputs()})
+        self.document(self.output / "start.json", {"schema": 1, "run_id": self.run_id, "started": self.started, "inputs": inputs(self.root)})
 
     def make_client_evidence(self) -> None:
         self.document(self.client / "full-pass.json", {"passed": True, "pid": 1101, "checks": ["Synthetic verifier fixture only"]})
@@ -136,101 +135,57 @@ class EvidenceGateTest(unittest.TestCase):
         for directory in ("full-screenshots", "restart-screenshots"):
             self.write(self.client / directory / "fixture.png", png())
         self.multiplayer = self.client / ("multiplayer-" + self.multiplayer_id)
-        self.document(self.output / "multiplayer.json", {"passed": True, "run_id": self.multiplayer_id,
+        self.document(self.output / "multiplayer.json", {"passed": True, "run_id": self.multiplayer_id, "scope": "full",
                       "host_pid": 1201, "guest_pid": 1202, "host_exit": 0, "guest_exit": 0, "evidence_dir": str(self.multiplayer)})
         for phase, role, pid, extra in (
             ("ready", "host", 1201, {"host_uuid": "fd9c2744-5f67-46aa-aebb-59ef1efb38a6", "port": 25432}),
             ("host-pass", "host", 1201, {"guest_pid": 1202, "stored_emeralds": 19, "channels": "Sounds: 0/247 + 0/8"}),
             ("guest-pass", "guest", 1202, {"host_pid": 1201, "guest_uuid": "f174a742-27ef-4b4d-81c9-fd9ee90ad902", "channels": "Sounds: 0/247 + 0/8"}),
         ):
-            self.document(self.multiplayer / f"{phase}.json", {"run_id": self.multiplayer_id, "phase": phase,
+            self.document(self.multiplayer / f"{phase}.json", {"run_id": self.multiplayer_id, "phase": phase, "scope": "full",
                           "role": role, "pid": pid, "recorded_at": int(self.fresh * 1000), **extra})
         for name in ("host-sees-shared-19.png", "guest-inserts-19.png", "guest-sharing-revoked.png"):
             self.write(self.multiplayer / name, png())
         self.manual_image = self.root / "build/manual/screenshot.png"
         self.write(self.manual_image, png())
-        self.document(self.output / "manual.json", {"passed": True, "artifact_sha256": gate.sha256(self.jar),
+        self.document(self.output / "manual.json", {"passed": True, "artifact_sha256": sha256(self.jar),
                       "observations": ["Temporary synthetic fixture; not manual gameplay evidence"],
                       "screenshots": ["build/manual/screenshot.png"]})
 
     def check_cli(self, arguments: list[str]) -> tuple[int, str]:
         output = io.StringIO()
         with redirect_stdout(output), redirect_stderr(output):
-            code = gate.main(arguments)
+            code = gate.main(arguments, root=self.root)
         return code, output.getvalue()
 
-    def test_automated_release_explicitly_omits_manual_only(self) -> None:
-        (self.output / "manual.json").unlink()
-        result = gate.verify(False, automated_release=True)
-        self.assertEqual("release-automated", result["scope"])
-        self.assertIsNone(result["client"]["manual"])
-        for path in (self.client / "full-pass.json", self.client / "restart-pass.json", self.output / "multiplayer.json"):
-            original = path.read_bytes()
-            path.unlink()
-            with self.assertRaises(Exception):
-                gate.verify(False, automated_release=True)
-            self.write(path, original)
-
-    def citation(self) -> dict:
-        return {"run_id": "35600000000", "job_url": "https://github.com/example/repo/actions/runs/35600000000/job/1",
-                "recorded_at": "2026-09-21T00:00:00+00:00"}
-
-    def test_skipped_unit_server_stage_needs_a_cited_pass_for_this_production_hash(self) -> None:
-        import ci_ledger
-        digest = ci_ledger.production_hash(self.root)
-        counts = {"unit_tests": 515, "unit_test_classes": 34, "unit_test_methods": 210, "server_tests": 174, "mod_server_tests": 173}
-        entry = {**self.citation(), "summary": counts}
-        skipped = self.output / "skipped.json"
-        for path in (self.unit, self.execution, self.server):
-            path.unlink()
-        for rejected in (None,
-                         {"hash": "0" * 64, "stages": {"unit-server": entry}},
-                         {"hash": digest, "stages": {"unit-server": {"summary": counts}}},
-                         {"hash": digest, "stages": {"unit-server": self.citation()}},
-                         {"hash": digest, "stages": {"unit-server": {**entry, "summary": {**counts, "server_tests": 0}}}}):
-            if rejected is not None:
-                self.document(skipped, rejected)
-            with self.assertRaises(Exception):
-                gate.verify(False)
-        self.document(skipped, {"hash": digest, "stages": {"unit-server": entry}})
-        result = gate.verify(False)
-        self.assertEqual((515, 174, digest), (result["unit_tests"], result["server_tests"], result["production_hash"]))
-        self.assertEqual(("passed", True, "35600000000"), tuple(result["stages"]["unit-server"][key] for key in ("status", "skipped_in_this_run", "run_id")))
-        self.assertEqual({"unit-server"}, set(result["stages"]))
-
-    def test_skipped_client_stages_cite_their_run_and_full_and_restart_stay_coupled(self) -> None:
-        import ci_ledger
-        digest = ci_ledger.production_hash(self.root)
-        skipped = self.output / "skipped.json"
-        fresh = gate.verify(False, automated_release=True)
-        self.assertFalse(any(fresh["stages"][stage]["skipped_in_this_run"] for stage in ("client-full", "client-restart", "multiplayer")))
-        self.document(skipped, {"hash": digest, "stages": {"client-restart": self.citation()}})
-        with self.assertRaises(Exception):
-            gate.verify(False, automated_release=True)
-        for path in (self.client / "full-pass.json", self.client / "restart-pass.json", self.output / "multiplayer.json"):
-            path.unlink()
-        self.document(skipped, {"hash": digest, "stages": {"multiplayer": self.citation()}})
-        with self.assertRaises(Exception):
-            gate.verify(False, automated_release=True)
-        self.document(skipped, {"hash": digest, "stages": {stage: self.citation() for stage in ("client-full", "client-restart", "multiplayer")}})
-        result = gate.verify(False, automated_release=True)
-        for section in ("full", "restart", "multiplayer"):
-            self.assertTrue(result["client"][section]["passed"] and result["client"][section]["skipped_in_this_run"])
-            self.assertEqual("35600000000", result["client"][section]["passed_in"]["run_id"])
-        self.assertEqual({"unit-server", "client-full", "client-restart", "multiplayer"}, set(result["stages"]))
-        self.assertFalse(result["stages"]["unit-server"]["skipped_in_this_run"])
-
     def test_complete_automated_and_release_fixtures_are_accepted(self) -> None:
-        automated = gate.verify(False)
+        automated = gate.verify(self.root)
         self.assertEqual((1, 3, 2), (automated["unit_tests"], automated["server_tests"], automated["mod_server_tests"]))
         self.assertEqual("unit-and-server", automated["scope"])
         self.assertEqual((self.version, self.minecraft),
                          (automated["artifact"]["version"], automated["artifact"]["minecraft"]))
         self.assertNotIn("client", automated)
-        released = gate.verify(True)
-        self.assertEqual(gate.sha256(self.jar), released["artifact"]["sha256"])
+        released = gate.verify(self.root, "release")
+        self.assertEqual(sha256(self.jar), released["artifact"]["sha256"])
         self.assertEqual(self.multiplayer_id, released["client"]["multiplayer"]["run_id"])
-        self.assertEqual(gate.sha256(self.manual_image), released["client"]["manual"]["verified_screenshots"][0]["sha256"])
+        self.assertEqual(sha256(self.manual_image), released["client"]["manual"]["verified_screenshots"][0]["sha256"])
+
+    def test_machine_evidence_is_bound_to_its_writer_and_cannot_replace_release_checks(self):
+        from verification.clients import verify_machines
+        common = {"passed": True, "checks": ["synthetic machine scenario"], "scope": "automation",
+                  "recorded_at": int(self.fresh * 1000)}
+        for name, ids in (("automation", {"pid": 100}), ("automation-restart", {"writer_pid": 100, "reader_pid": 200})):
+            self.document(self.client / f"{name}-pass.json", {**common, **ids})
+            self.write(self.client / f"{name}-screenshots/check.png", png())
+        proof = verify_machines(self.root, self.started, False, False)
+        self.assertEqual(200, proof["restart"]["reader_pid"])
+        for writer, reader in ((100, 100), (300, 200)):
+            self.document(self.client / "automation-restart-pass.json", {**common, "writer_pid": writer, "reader_pid": reader})
+            with self.assertRaisesRegex(ValueError, "another JVM"):
+                verify_machines(self.root, self.started, False, False)
+        (self.client / "full-pass.json").unlink()
+        with self.assertRaisesRegex(ValueError, "full-pass"):
+            gate.verify(self.root, "release")
 
     def test_each_required_report_and_jar_is_mandatory(self) -> None:
         for path in (self.unit, self.execution, self.server, self.jar, self.client / "full-pass.json", self.client / "restart-pass.json",
@@ -240,7 +195,7 @@ class EvidenceGateTest(unittest.TestCase):
                 path.unlink()
                 try:
                     with self.assertRaises(ValueError):
-                        gate.verify(True)
+                        gate.verify(self.root, "release")
                 finally:
                     self.write(path, original)
 
@@ -248,18 +203,18 @@ class EvidenceGateTest(unittest.TestCase):
         original = self.unit.read_bytes()
         self.write(self.unit, b"")
         with self.assertRaisesRegex(ValueError, "Empty"):
-            gate.verify(False)
+            gate.verify(self.root)
         self.write(self.unit, original)
         os.utime(self.unit, (self.started - .001, self.started - .001))
         with self.assertRaisesRegex(ValueError, "predates"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_touching_an_old_suite_does_not_make_its_execution_fresh(self) -> None:
         root = ET.fromstring(self.unit.read_bytes())
         root.set("timestamp", self.timestamp(self.started - 60))
         self.xml(self.unit, root)
         with self.assertRaisesRegex(ValueError, "Suite execution predates"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_suite_counts_errors_and_skips_fail_even_without_case_children(self) -> None:
         original = self.unit.read_bytes()
@@ -270,7 +225,7 @@ class EvidenceGateTest(unittest.TestCase):
                 root.set(attribute, value)
                 self.xml(self.unit, root)
                 with self.assertRaises(ValueError):
-                    gate.verify(False)
+                    gate.verify(self.root)
 
     def test_failed_error_and_skipped_cases_are_rejected(self) -> None:
         original = self.unit.read_bytes()
@@ -280,7 +235,7 @@ class EvidenceGateTest(unittest.TestCase):
                 ET.SubElement(root.find("testcase"), status, message="synthetic failure")
                 self.xml(self.unit, root)
                 with self.assertRaisesRegex(ValueError, "Unsuccessful or skipped"):
-                    gate.verify(False)
+                    gate.verify(self.root)
 
     def test_empty_wrong_root_and_entity_reports_are_rejected(self) -> None:
         for data in (b"<testsuite tests='0'/>", b"<unrelated><testcase name='fake'/></unrelated>",
@@ -289,21 +244,21 @@ class EvidenceGateTest(unittest.TestCase):
             with self.subTest(data=data):
                 self.write(self.unit, data)
                 with self.assertRaises(ValueError):
-                    gate.verify(False)
+                    gate.verify(self.root)
 
     def test_missing_unit_class_is_not_hidden_by_a_passing_report(self) -> None:
         self.write(self.root / "src/test/java/example/AnotherTest.java", b"package example; class AnotherTest { @TestFactory void cases() {} }")
         self.start_record()
         with self.assertRaisesRegex(ValueError, "JUnit discovery mismatch.*AnotherTest"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_comment_annotations_do_not_add_phantom_tests(self) -> None:
         self.write(self.root / "src/test/java/example/Helper.java", b'package example; /* @Test */ class Helper { String text = "@Test void phantom()"; }')
         self.write(self.server_source, self.server_source.read_bytes() + b' // @GameTest() public void phantom() {}')
         self.start_record()
-        self.assertEqual({"example.RuleTest"}, gate.expected_unit_classes())
-        self.assertEqual(2, len(gate.expected_server_ids()))
-        self.assertEqual(3, gate.verify(False)["server_tests"])
+        self.assertEqual({"example.RuleTest"}, {owner for owner, _ in expected_unit_methods(self.root)})
+        self.assertEqual(2, len(expected_server_ids(self.root)))
+        self.assertEqual(3, gate.verify(self.root)["server_tests"])
 
     def test_repeated_parameterized_display_names_are_not_duplicate_ids(self) -> None:
         self.write(self.unit_source, b"package example; class RuleTest { @ParameterizedTest void first(String value) {} @ParameterizedTest void second(String value) {} }")
@@ -314,20 +269,20 @@ class EvidenceGateTest(unittest.TestCase):
         self.xml(self.unit, root)
         self.unit_execution([("example.RuleTest", "first", '[1] "gold"'), ("example.RuleTest", "second", '[1] "gold"')])
         self.start_record()
-        self.assertEqual(2, gate.verify(False)["unit_tests"])
+        self.assertEqual(2, gate.verify(self.root)["unit_tests"])
 
     def test_a_passing_class_cannot_hide_an_omitted_test_method(self) -> None:
         self.write(self.unit_source, b"package example; class RuleTest { @Test void invariant() {} @Test void second() {} }")
         self.start_record()
         with self.assertRaisesRegex(ValueError, "JUnit method discovery mismatch.*second"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_extra_parameter_invocations_cannot_replace_a_missing_method(self) -> None:
         self.write(self.unit_source, b"package example; class RuleTest { @ParameterizedTest void first(String value) {} @Test void second() {} }")
         self.unit_report([("example.RuleTest", "first", "[1] gold"), ("example.RuleTest", "first", "[2] silver")])
         self.start_record()
         with self.assertRaisesRegex(ValueError, "JUnit method discovery mismatch.*second"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_nested_parameterized_and_dynamic_methods_keep_exact_source_identities(self) -> None:
         self.write(self.unit_source, b'''package example;
@@ -344,7 +299,7 @@ class EvidenceGateTest(unittest.TestCase):
                           ("example.RuleTest$Inner", "scenarios", "shared"),
                           ("example.RuleTest$Inner", "scenarios", "other dynamic child")])
         self.start_record()
-        result = gate.verify(False)
+        result = gate.verify(self.root)
         self.assertEqual((4, 3, 2), (result["unit_tests"], result["unit_test_methods"], result["unit_test_classes"]))
 
     def test_discovered_factory_with_no_executed_cases_is_rejected(self) -> None:
@@ -353,7 +308,7 @@ class EvidenceGateTest(unittest.TestCase):
                             [("example.RuleTest", "invariant"), ("example.RuleTest", "empty")])
         self.start_record()
         with self.assertRaisesRegex(ValueError, "without successful test cases.*empty"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_unit_execution_metadata_must_be_complete_successful_and_unambiguous(self) -> None:
         original = self.execution.read_bytes()
@@ -376,11 +331,11 @@ class EvidenceGateTest(unittest.TestCase):
                 self.write(self.execution, original)
                 self.mutate(self.execution, change)
                 with self.assertRaises(ValueError):
-                    gate.verify(False)
+                    gate.verify(self.root)
         self.write(self.execution, original)
         os.utime(self.execution, (self.started - .001, self.started - .001))
         with self.assertRaisesRegex(ValueError, "predates"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_xml_cannot_drop_or_rename_leaf_cases_while_execution_metadata_passes(self) -> None:
         self.write(self.unit_source, b"package example; class RuleTest { @ParameterizedTest void invariant(String value) {} }")
@@ -397,7 +352,7 @@ class EvidenceGateTest(unittest.TestCase):
                     root.find("testcase").set("name", "[1] fabricated")
                 self.xml(self.unit, root)
                 with self.assertRaisesRegex(ValueError, "XML and execution identities disagree"):
-                    gate.verify(False)
+                    gate.verify(self.root)
 
     def test_server_missing_extra_and_duplicate_discovery_are_rejected(self) -> None:
         original = self.server.read_bytes()
@@ -412,7 +367,7 @@ class EvidenceGateTest(unittest.TestCase):
                     ET.SubElement(root, "testcase", name=name)
                 self.xml(self.server, root)
                 with self.assertRaisesRegex(ValueError, "discovery mismatch|Duplicate server|Unexpected non-mod"):
-                    gate.verify(False)
+                    gate.verify(self.root)
 
     def test_edited_added_and_removed_inputs_invalidate_the_snapshot(self) -> None:
         original = self.unit_source.read_bytes()
@@ -426,7 +381,7 @@ class EvidenceGateTest(unittest.TestCase):
                 else:
                     self.unit_source.unlink()
                 with self.assertRaisesRegex(ValueError, "inputs changed"):
-                    gate.verify(False)
+                    gate.verify(self.root)
                 self.write(self.unit_source, original)
                 added.unlink(missing_ok=True)
 
@@ -443,7 +398,7 @@ class EvidenceGateTest(unittest.TestCase):
                     archive.writestr(entry, b"not production content")
                 self.write(self.jar, buffer.getvalue())
                 with self.assertRaisesRegex(ValueError, "Private or test|Unsafe JAR"):
-                    gate.verify(False)
+                    gate.verify(self.root)
 
     def test_duplicate_and_nested_test_entries_are_rejected(self) -> None:
         buffer = io.BytesIO(self.clean_jar)
@@ -453,13 +408,13 @@ class EvidenceGateTest(unittest.TestCase):
                 archive.writestr("fabric.mod.json", json.dumps(self.metadata))
         self.write(self.jar, buffer.getvalue())
         with self.assertRaisesRegex(ValueError, "duplicate JAR"):
-            gate.verify(False)
+            gate.verify(self.root)
         buffer = io.BytesIO(self.clean_jar)
         with ZipFile(buffer, "a") as archive:
             archive.writestr("META-INF/jars/innocent.jar", zip_bytes({"gametest/Hidden.class": b"bad"}))
         self.write(self.jar, buffer.getvalue())
         with self.assertRaisesRegex(ValueError, "Private or test"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_unit_classes_nested_classes_sources_and_nonstandard_test_helpers_are_excluded(self) -> None:
         self.write(self.root / "src/test/java/example/Support.java", b"package example; class Support {}")
@@ -474,13 +429,13 @@ class EvidenceGateTest(unittest.TestCase):
                     archive.writestr(name, b"synthetic prohibited unit content")
                 self.write(self.jar, buffer.getvalue())
                 with self.assertRaisesRegex(ValueError, "Private or test class"):
-                    gate.verify(False)
+                    gate.verify(self.root)
         buffer = io.BytesIO(self.clean_jar)
         with ZipFile(buffer, "a") as archive:
             archive.writestr("META-INF/jars/other.jar", zip_bytes({"com/example/ParserTest.class": b"unit"}))
         self.write(self.jar, buffer.getvalue())
         with self.assertRaisesRegex(ValueError, "Private or test class"):
-            gate.verify(False)
+            gate.verify(self.root)
 
     def test_non_test_class_names_are_not_rejected_by_the_suffix_rule(self) -> None:
         buffer = io.BytesIO(self.clean_jar)
@@ -488,7 +443,7 @@ class EvidenceGateTest(unittest.TestCase):
             archive.writestr("com/example/Contest.class", b"synthetic ordinary class")
             archive.writestr("com/example/TestResult.class", b"synthetic ordinary class")
         self.write(self.jar, buffer.getvalue())
-        self.assertTrue(gate.verify(False)["passed"])
+        self.assertTrue(gate.verify(self.root)["passed"])
 
     def test_release_coordinates_and_energy_loading_are_checked(self) -> None:
         for field, value in (("version", "9.0"), ("id", "another_mod"), ("license", "unknown"),
@@ -500,10 +455,10 @@ class EvidenceGateTest(unittest.TestCase):
                 entries["fabric.mod.json"] = json.dumps(metadata).encode()
                 self.write(self.jar, zip_bytes(entries))
                 with self.assertRaises(ValueError):
-                    gate.verify(False)
+                    gate.verify(self.root)
 
     def test_release_coordinates_are_derived_from_gradle_properties(self) -> None:
-        version = "0.5.2-beta.1+mc26.2"
+        version = f"9.8.7-beta.1+mc{self.minecraft}"
         metadata = {**self.metadata, "version": version}
         with ZipFile(io.BytesIO(self.clean_jar)) as archive:
             entries = {name: archive.read(name) for name in archive.namelist()}
@@ -516,7 +471,7 @@ class EvidenceGateTest(unittest.TestCase):
                    f"minecraft_version={self.minecraft}\nmod_version={version}\n".encode())
         self.start_record()
 
-        artifact = gate.verify(False)["artifact"]
+        artifact = gate.verify(self.root)["artifact"]
 
         self.assertEqual(version, artifact["version"])
         self.assertEqual(self.jar.relative_to(self.root).as_posix(), artifact["path"])
@@ -527,14 +482,14 @@ class EvidenceGateTest(unittest.TestCase):
             "duplicate version": (f"minecraft_version={self.minecraft}\nmod_version={self.version}\n"
                                   f"mod_version={self.version}\n"),
             "unsafe version": f"minecraft_version={self.minecraft}\nmod_version=../../release\n",
-            "wrong target suffix": "minecraft_version=26.3\nmod_version=0.5.1-alpha+mc26.2\n",
+            "wrong target suffix": f"minecraft_version=1.0\nmod_version={self.version}\n",
             "malformed property": f"minecraft_version={self.minecraft}\nmod_version={self.version}\nbroken\n",
         }
         for name, content in cases.items():
             with self.subTest(name=name):
                 self.write(self.root / "gradle.properties", content.encode())
                 with self.assertRaises(ValueError):
-                    gate.release_coordinates()
+                    release_coordinates(self.root)
 
     def test_multiplayer_rejects_mixed_processes_runs_roles_and_profiles(self) -> None:
         mutations = (
@@ -557,14 +512,14 @@ class EvidenceGateTest(unittest.TestCase):
                 self.mutate(path, lambda document: document.update({key: value}))
                 try:
                     with self.assertRaises(ValueError):
-                        gate.verify(True)
+                        gate.verify(self.root, "release")
                 finally:
                     self.write(path, original)
 
     def test_multiplayer_evidence_cannot_point_to_another_directory(self) -> None:
         self.mutate(self.output / "multiplayer.json", lambda document: document.update(evidence_dir=str(self.client)))
         with self.assertRaisesRegex(ValueError, "exact run directory"):
-            gate.verify(True)
+            gate.verify(self.root, "release")
 
     def test_restart_requires_the_tested_writer_and_a_distinct_reader(self) -> None:
         path = self.client / "restart-pass.json"
@@ -574,7 +529,7 @@ class EvidenceGateTest(unittest.TestCase):
                 self.write(path, original)
                 self.mutate(path, lambda document: document.update({key: value}))
                 with self.assertRaises(ValueError):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
 
     def test_manual_observations_are_for_the_exact_artifact(self) -> None:
         path = self.output / "manual.json"
@@ -585,7 +540,7 @@ class EvidenceGateTest(unittest.TestCase):
                 self.write(path, original)
                 self.mutate(path, lambda document: document.update({key: value}))
                 with self.assertRaises(ValueError):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
 
     def test_absolute_and_traversing_screenshot_paths_are_rejected_on_all_platforms(self) -> None:
         for value in ("/tmp/screenshot.png", "C:/Windows/screenshot.png", r"C:\Windows\screenshot.png",
@@ -594,11 +549,11 @@ class EvidenceGateTest(unittest.TestCase):
             with self.subTest(path=value):
                 self.mutate(self.output / "manual.json", lambda document: document.update(screenshots=[value]))
                 with self.assertRaisesRegex(ValueError, "Unsafe screenshot"):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
 
     def test_relative_windows_screenshot_paths_are_contained_and_hashed(self) -> None:
         self.mutate(self.output / "manual.json", lambda document: document.update(screenshots=[r"build\manual\screenshot.png"]))
-        report = gate.verify(True)
+        report = gate.verify(self.root, "release")
         self.assertEqual("build/manual/screenshot.png", report["client"]["manual"]["verified_screenshots"][0]["path"])
 
     def test_manual_screenshots_must_exist_be_fresh_and_be_images(self) -> None:
@@ -606,11 +561,11 @@ class EvidenceGateTest(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 self.write(self.manual_image, invalid)
                 with self.assertRaises(ValueError):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
         self.write(self.manual_image, png())
         os.utime(self.manual_image, (self.started - 10, self.started - 10))
         with self.assertRaisesRegex(ValueError, "predates"):
-            gate.verify(True)
+            gate.verify(self.root, "release")
 
     def test_screenshot_headers_truncation_and_corrupt_chunks_do_not_count_as_images(self) -> None:
         valid = png()
@@ -630,7 +585,7 @@ class EvidenceGateTest(unittest.TestCase):
             with self.subTest(length=len(data), tail=data[-12:]):
                 self.write(self.manual_image, data)
                 with self.assertRaisesRegex(ValueError, "PNG"):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
 
     def test_screenshot_inflation_scanline_filters_and_resource_limits_are_checked(self) -> None:
         header, ending = png()[:33], png_chunk(b"IEND", b"")
@@ -639,17 +594,17 @@ class EvidenceGateTest(unittest.TestCase):
                 data = header + png_chunk(b"IDAT", zlib.compress(raw)) + ending
                 self.write(self.manual_image, data)
                 with self.assertRaisesRegex(ValueError, "PNG"):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
         huge_header = b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 16_384, 16_384, 8, 6, 0, 0, 0))
         self.write(self.manual_image, huge_header + png_chunk(b"IDAT", zlib.compress(b"\0")) + ending)
         with self.assertRaisesRegex(ValueError, "decompression exceeds"):
-            gate.verify(True)
+            gate.verify(self.root, "release")
         compressed = zlib.compress((b"\0" + b"\x55\x88\xaa" * 2) * 2)
         for payload in (compressed[:-1], compressed + b"extra stream", compressed + zlib.compress(b"\0")):
             with self.subTest(payload=payload):
                 self.write(self.manual_image, header + png_chunk(b"IDAT", payload) + ending)
                 with self.assertRaisesRegex(ValueError, "PNG"):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
 
     def test_complete_split_data_rgba_and_interlaced_pngs_are_accepted(self) -> None:
         signature, ending = b"\x89PNG\r\n\x1a\n", png_chunk(b"IEND", b"")
@@ -657,14 +612,14 @@ class EvidenceGateTest(unittest.TestCase):
         compressed = zlib.compress(rgba)
         header = signature + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0))
         data = header + png_chunk(b"IDAT", compressed[:5]) + png_chunk(b"IDAT", compressed[5:]) + ending
-        self.assertEqual((2, 2), gate.png_dimensions(data, "complete split RGBA fixture"))
+        self.assertEqual((2, 2), png_dimensions(data, "complete split RGBA fixture"))
         separated = header + png_chunk(b"IDAT", compressed[:5]) + png_chunk(b"tEXt", b"note\0fixture") + png_chunk(b"IDAT", compressed[5:]) + ending
         with self.assertRaisesRegex(ValueError, "Nonconsecutive"):
-            gate.png_dimensions(separated, "invalid separated IDAT fixture")
+            png_dimensions(separated, "invalid separated IDAT fixture")
         # A 2x2 RGB Adam7 image has one pixel in pass1, one in pass6 and two in pass7.
         interlaced = b"\0\x55\x88\xaa" * 2 + b"\0" + b"\x55\x88\xaa" * 2
         header = signature + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 1))
-        self.assertEqual((2, 2), gate.png_dimensions(header + png_chunk(b"IDAT", zlib.compress(interlaced)) + ending,
+        self.assertEqual((2, 2), png_dimensions(header + png_chunk(b"IDAT", zlib.compress(interlaced)) + ending,
                                                    "complete interlaced fixture"))
 
     def test_json_duplicates_nonfinite_numbers_and_nonobjects_fail_closed(self) -> None:
@@ -672,7 +627,7 @@ class EvidenceGateTest(unittest.TestCase):
             with self.subTest(data=data):
                 self.write(self.output / "manual.json", data)
                 with self.assertRaises(ValueError):
-                    gate.verify(True)
+                    gate.verify(self.root, "release")
 
     def test_cli_writes_atomic_receipts_only_for_success(self) -> None:
         code, output = self.check_cli(["check", "--release"])
@@ -703,11 +658,11 @@ class EvidenceGateTest(unittest.TestCase):
         self.assertEqual(0, code, output)
         record = json.loads((self.output / "start.json").read_bytes())
         self.assertNotEqual(self.run_id, record["run_id"])
-        self.assertEqual(gate.inputs(), record["inputs"])
+        self.assertEqual(inputs(self.root), record["inputs"])
         self.assertFalse((self.output / "automated.json").exists())
         self.assertFalse((self.output / "release.json").exists())
         with self.assertRaisesRegex(ValueError, "predates"):
-            gate.verify(False)
+            gate.verify(self.root)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.upgrade;
 
+import com.kadamitas.fabricatedbackpacks.gameplay.CookingFuels;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.config.UpgradeConfig;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /** Six independent vanilla-recipe cooking variants. Progress and unclaimed XP travel with the upgrade. */
 public final class CookingRuntime {
@@ -33,7 +35,7 @@ public final class CookingRuntime {
     public static final int OUTPUT = 2;
     private CookingRuntime() { }
 
-    public static boolean automatic(UpgradeKind kind) { return kind.id().startsWith("auto_"); }
+    public static boolean automatic(UpgradeKind kind) { return kind.automaticCooking(); }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static Optional<RecipeHolder<AbstractCookingRecipe>> recipe(ServerLevel level, UpgradeKind kind, ItemStack input) {
@@ -47,9 +49,12 @@ public final class CookingRuntime {
     }
 
     public static void tick(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level) {
+        tick(bag, upgrade, level, bag.settings(upgrade));
+    }
+
+    static void tick(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level, CompoundTag state) {
         Container inventory = bag.upgradeInventory(upgrade);
         if (inventory.getContainerSize() < 3) return;
-        CompoundTag state = bag.settings(upgrade).copy();
         var rules = BackpackConfig.get().upgrades().cooking();
         if (automatic(upgrade.kind())) automaticTransfers(bag, upgrade, inventory, level, state, rules);
         int remaining = Math.max(0, state.getIntOr("burn_remaining", 0));
@@ -89,7 +94,7 @@ public final class CookingRuntime {
                 double previous = state.getDoubleOr("experience", 0);
                 if (!Double.isFinite(previous)) previous = 0;
                 state.putDouble("experience", Math.min(Integer.MAX_VALUE, Math.max(0, previous) + holder.value().experience()));
-                CompoundTag used = state.getCompoundOrEmpty("recipes_used").copy();
+                CompoundTag used = state.getCompoundOrEmpty("recipes_used");
                 used.putInt(key, Math.min(Integer.MAX_VALUE - 1, Math.max(0, used.getIntOr(key, 0))) + 1);
                 state.put("recipes_used", used);
             }
@@ -110,16 +115,16 @@ public final class CookingRuntime {
         if (idle && !due(state, "auto_idle_next", now, rules.idleTicks())) return;
         if (due(state, "auto_output_next", now, rules.retryMaximum())) {
             boolean changed = push(bag, inventory, OUTPUT);
-            if (!inventory.getItem(FUEL).isEmpty() && !com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.isFuel(inventory.getItem(FUEL))
+            if (!inventory.getItem(FUEL).isEmpty() && !CookingFuels.accepts(inventory.getItem(FUEL))
                     && !(inventory.getItem(FUEL).is(Items.BUCKET) && inventory.getItem(INPUT).is(Items.WET_SPONGE))) changed |= push(bag, inventory, FUEL);
             if (!inventory.getItem(INPUT).isEmpty() && recipe(level, upgrade.kind(), inventory.getItem(INPUT)).isEmpty()) changed |= push(bag, inventory, INPUT);
             retry(state, "auto_output", changed, now, rules);
         }
         if (due(state, "auto_input_next", now, rules.retryMaximum())) {
-            retry(state, "auto_input", pull(bag, upgrade, inventory, level, INPUT), now, rules);
+            retry(state, "auto_input", pull(bag, upgrade, inventory, level, INPUT, state), now, rules);
         }
         if (due(state, "auto_fuel_next", now, rules.retryMaximum())) {
-            retry(state, "auto_fuel", pull(bag, upgrade, inventory, level, FUEL), now, rules);
+            retry(state, "auto_fuel", pull(bag, upgrade, inventory, level, FUEL, state), now, rules);
         }
         state.putLong("auto_idle_next", inventory.getItem(INPUT).isEmpty() && state.getIntOr("burn_remaining", 0) <= 0
                 ? now + rules.idleTicks() : 0);
@@ -162,28 +167,28 @@ public final class CookingRuntime {
     private static int consumeFuel(BagInventory bag, Container inventory, ServerLevel level) {
         ItemStack fuel = inventory.getItem(FUEL);
         int duration = CookingFuels.burnDuration(level, fuel, inventory);
-        if (duration <= 0) return 0;
-        ItemStack rest = craftingRemainder(fuel);
-        Container storage = BackpackTraversal.processingInventory(bag);
-        List<ItemStack> plan = InventoryMoves.snapshot(storage);
-        if (fuel.getCount() > 1 && !InventoryMoves.insertIntoPlan(storage, plan, rest, false).isEmpty()) return 0;
-        inventory.setItem(FUEL, fuel.getCount() == 1 ? rest : fuel.copyWithCount(fuel.getCount() - 1));
-        InventoryMoves.commit(storage, plan);
-        return duration;
+        return duration > 0 && consumeOne(bag, inventory, FUEL, fuel) ? duration : 0;
+    }
+
+    /** Only a stacked ingredient with a container remainder needs a separate storage plan. */
+    private static boolean consumeOne(BagInventory bag, Container inventory, int slot, ItemStack stack) {
+        ItemStack remainder = craftingRemainder(stack);
+        if (stack.getCount() > 1 && !remainder.isEmpty()) {
+            Container storage = BackpackTraversal.processingInventory(bag);
+            List<ItemStack> plan = InventoryMoves.snapshot(storage);
+            if (!InventoryMoves.insertIntoPlan(storage, plan, remainder, false).isEmpty()) return false;
+            InventoryMoves.commit(storage, plan);
+        }
+        inventory.setItem(slot, stack.getCount() == 1 ? remainder : stack.copyWithCount(stack.getCount() - 1));
+        return true;
     }
 
     private static boolean finish(BagInventory bag, Container inventory, ItemStack result) {
         ItemStack input = inventory.getItem(INPUT);
-        ItemStack remainder = craftingRemainder(input);
-        Container storage = BackpackTraversal.processingInventory(bag);
-        List<ItemStack> plan = InventoryMoves.snapshot(storage);
-        if (input.getCount() > 1 && !InventoryMoves.insertIntoPlan(storage, plan, remainder, false).isEmpty()) return false;
+        if (!consumeOne(bag, inventory, INPUT, input)) return false;
         ItemStack output = inventory.getItem(OUTPUT);
         inventory.setItem(OUTPUT, result.copyWithCount(result.getCount() + output.getCount()));
-        inventory.setItem(INPUT, input.getCount() == 1 ? remainder : input.copyWithCount(input.getCount() - 1));
         if (input.is(Items.WET_SPONGE) && inventory.getItem(FUEL).is(Items.BUCKET)) inventory.setItem(FUEL, new ItemStack(Items.WATER_BUCKET));
-        InventoryMoves.commit(storage, plan);
-        inventory.setChanged();
         return true;
     }
 
@@ -196,18 +201,23 @@ public final class CookingRuntime {
         return true;
     }
 
-    private static boolean pull(BagInventory bag, InstalledUpgrade upgrade, Container inventory, ServerLevel level, int slot) {
+    private static boolean pull(BagInventory bag, InstalledUpgrade upgrade, Container inventory, ServerLevel level, int slot, CompoundTag state) {
         ItemStack present = inventory.getItem(slot);
+        if (!present.isEmpty() && present.getCount() >= inventory.getMaxStackSize(present)) return false;
+        boolean fuel = slot == FUEL;
+        Predicate<ItemStack> filter = null;
         Container storage = BackpackTraversal.processingInventory(bag);
         for (int source = 0; source < storage.getContainerSize(); source++) {
             ItemStack candidate = storage.getItem(source);
-            if (!candidate.isEmpty() && !storage.canTakeItem(inventory, source, candidate)) continue;
             if (candidate.isEmpty() || (!present.isEmpty() && !ItemStack.isSameItemSameComponents(present, candidate))) continue;
-            boolean fuel = slot == FUEL;
-            if (fuel ? !com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.isFuel(candidate) : recipe(level, upgrade.kind(), candidate).isEmpty()) continue;
-            if (!UpgradeFilters.matches(bag, upgrade, candidate, fuel ? "fuel_" : "input_",
-                    fuel ? bag.cookingInputFilters(upgrade) : 0,
-                    fuel ? bag.cookingFuelFilters(upgrade) : bag.cookingInputFilters(upgrade), fuel, null)) continue;
+            if (!storage.canTakeItem(inventory, source, candidate)) continue;
+            if (fuel ? !CookingFuels.accepts(candidate) : recipe(level, upgrade.kind(), candidate).isEmpty()) continue;
+            if (filter == null) {
+                var layout = bag.cookingFilters(upgrade);
+                filter = UpgradeFilters.matcher(bag, upgrade, state, fuel ? "fuel_" : "input_",
+                        fuel ? layout.inputs() : 0, fuel ? layout.fuel() : layout.inputs(), fuel, null);
+            }
+            if (!filter.test(candidate)) continue;
             int room = Math.max(0, inventory.getMaxStackSize(candidate) - present.getCount());
             int moved = Math.min(room, candidate.getCount());
             if (moved == 0) return false;
@@ -219,10 +229,14 @@ public final class CookingRuntime {
     }
 
     /** Fractional XP stays on the upgrade, preventing repeated small output takes from deleting it. */
+    public static int availableExperience(CompoundTag state) {
+        return (int) Math.max(0, state.getDoubleOr("experience", 0));
+    }
+
     public static void claimExperience(BagInventory bag, InstalledUpgrade upgrade, ServerPlayer player) {
         CompoundTag state = bag.settings(upgrade);
         double stored = Math.max(0, state.getDoubleOr("experience", 0));
-        int points = (int) Math.min(Integer.MAX_VALUE, Math.floor(stored));
+        int points = availableExperience(state);
         if (points > 0) player.giveExperiencePoints(points);
         List<ResourceKey<Recipe<?>>> used = new ArrayList<>();
         for (String key : state.getCompoundOrEmpty("recipes_used").keySet()) {

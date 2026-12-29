@@ -1,49 +1,16 @@
-# CurseForge media for 0.5.2 alpha
+# CurseForge gallery for 1.0.1
 
-## Shared Conduit Bundle
+[Preview all six loops](GALLERY.md) · [CurseForge gallery](https://www.curseforge.com/minecraft/mc-mods/fabricated-backpacks/gallery)
 
-Item, fluid, and energy conduits sharing one block position between placed backpacks.
+| File | Title | Caption |
+| --- | --- | --- |
+| [field-lunch.gif](media/26.4.1/gallery/field-lunch.gif) | Lunch in the Field | Break a melon beside a backpack with the Magnet upgrade. The bag picks up the slices and shows one on the front pocket. |
+| [on-the-trail.gif](media/26.4.1/gallery/on-the-trail.gif) | Across the Bridge | Keep your chest armor on. The red backpack rides over it and sways with each step. |
+| [packed-in-color.gif](media/26.4.1/gallery/packed-in-color.gif) | Which Bag Is Mine? | Dye each bag and choose an item to show on the front. Find the apples without opening every bag. |
+| [steam-and-conduits.gif](media/26.4.1/gallery/steam-and-conduits.gif) | Steam Power | The bag sends fuel and water to the engine. Watch the wheel spin and the power flow back to the bag. |
+| [tank.gif](media/26.4.1/gallery/tank.gif) | Fill It Back Up | Put a water bucket in Drain to store the water. Move the empty bucket to Fill to get it back. |
+| [blast.gif](media/26.4.1/gallery/blast.gif) | Iron on the Go | Put raw iron and coal in the Blasting Upgrade, then take the ingot from Done. The wait plays at 4× speed. |
 
-File: `shared-conduit-bundle-0.5.2.png`
+All six files loop silently and are under 2 MB each. The first three show the Magnet upgrade, a worn backpack and custom front pockets. The last three show a working steam engine, the tank and the Blasting Upgrade.
 
-## Steam Engine Network
-
-The water-and-fuel steam engine connected to a shared conduit network.
-
-File: `steam-engine-network-0.5.2.png`
-
-## Netherite Auto Smelting
-
-A Netherite Backpack with the Auto Smelting controls open beside its main storage grid.
-
-File: `netherite-auto-smelting-0.5.2.png`
-
-## Tank Upgrade
-
-Two Tank Upgrade tabs with narrow fluid gauges and container handling.
-
-File: `tank-upgrades-0.5.2.png`
-
-## Battery Upgrade
-
-Battery storage and the external energy output control inside a Netherite Backpack.
-
-File: `battery-upgrade-0.5.2.png`
-
-## Advanced Jukebox
-
-A tested 200-disc library with populated pages and playback controls.
-
-File: `advanced-jukebox-200-disc-pages-0.5.2.png`
-
-## Worn Backpack with Armor
-
-A dyed backpack rendered in third person while the player keeps diamond chest armor equipped.
-
-File: `worn-dyed-backpack-with-armor-0.5.2.png`
-
-## Conduit Item Filter
-
-An item conduit endpoint using an Allow filter with searchable ghost entries.
-
-File: `conduit-item-filter-0.5.2.png`
+The [previous captions](CURSEFORGE_MEDIA_26.2.md) and [eight original images](media/curseforge/) are available for rollback.

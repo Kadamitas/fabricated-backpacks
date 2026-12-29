@@ -3,9 +3,6 @@ package com.kadamitas.fabricatedbackpacks.resource;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
-import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeFilters;
-import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
@@ -32,14 +29,16 @@ final class VoidFluidStorage implements Storage<FluidVariant> {
         if (!available.getAsBoolean()) return false;
         if (storage.supportsInsertion()) return true;
         for (InstalledUpgrade upgrade : bag.installedUpgrades()) {
-            if (!upgrade.kind().family().equals("void") || !UpgradeFilters.enabled(bag, upgrade)) continue;
-            String policy = UpgradeEngine.voidMode(bag.settings(upgrade));
-            String filter = bag.settings(upgrade).getStringOr("filter_mode", "ALLOW");
+            if (!upgrade.kind().family().equals("void")) continue;
+            var settings = bag.settings(upgrade);
+            if (!settings.getBooleanOr("enabled", true)) continue;
+            String policy = UpgradeEngine.voidMode(settings);
+            String filter = settings.getStringOr("filter_mode", "ALLOW");
             if (policy.equals("SLOT_OVERFLOW") || filter.equals("CONTENTS")) {
                 // Slot overflow requires a stored representation, even when the filter names a fluid.
                 for (var view : storage) if (view.getAmount() > 0 && !view.isResourceBlank()
-                        && matches(upgrade, view.getResource())) return true;
-            } else if (filter.equals("BLOCK") || hasSelectedFluid(upgrade)) return true;
+                        && (filter.equals("CONTENTS") || matchesSelection(upgrade, filter, view.getResource()))) return true;
+            } else if (filter.equals("BLOCK") || FluidFilters.anySelected(bag, upgrade, fluid -> true)) return true;
         }
         return false;
     }
@@ -48,25 +47,11 @@ final class VoidFluidStorage implements Storage<FluidVariant> {
         return available.getAsBoolean() && storage.supportsExtraction();
     }
 
-    private boolean hasSelectedFluid(InstalledUpgrade upgrade) {
-        if (upgrade.stack().getOrDefault(ResourceComponents.VOID_FLUID_FILTERS, List.<FluidVariant>of()).stream()
-                .limit(ResourceComponents.MAX_FLUID_FILTERS).anyMatch(fluid -> !fluid.isBlank())) return true;
-        for (var ghost : bag.filterItems(upgrade)) {
-            Storage<FluidVariant> contained = ContainerItemContext.withConstant(ghost.copyWithCount(1)).find(FluidStorage.ITEM);
-            if (contained == null) continue;
-            for (var view : contained) if (view.getAmount() > 0 && !view.isResourceBlank()) return true;
-        }
-        return false;
-    }
-
     @Override public long insert(FluidVariant resource, long maximum, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maximum);
         if (maximum == 0 || !available.getAsBoolean()) return 0;
-        InstalledUpgrade selected = bag.installedUpgrades().stream()
-                .filter(upgrade -> upgrade.kind().family().equals("void") && UpgradeFilters.enabled(bag, upgrade)
-                        && matches(upgrade, resource)).findFirst().orElse(null);
-        if (selected == null) return storage.insert(resource, maximum, transaction);
-        return switch (UpgradeEngine.voidMode(bag.settings(selected))) {
+        return switch (policyFor(resource)) {
+            case null -> storage.insert(resource, maximum, transaction);
             case "ALWAYS" -> maximum;
             case "SLOT_OVERFLOW" -> insertOne(resource, maximum, transaction);
             default -> {
@@ -77,20 +62,23 @@ final class VoidFluidStorage implements Storage<FluidVariant> {
         };
     }
 
-    private boolean matches(InstalledUpgrade upgrade, FluidVariant fluid) {
-        String mode = bag.settings(upgrade).getStringOr("filter_mode", "ALLOW");
-        if (mode.equals("CONTENTS")) {
-            for (var view : storage) if (view.getAmount() > 0 && view.getResource().equals(fluid)) return true;
-            return false;
+    private String policyFor(FluidVariant fluid) {
+        for (InstalledUpgrade upgrade : bag.installedUpgrades()) {
+            if (!upgrade.kind().family().equals("void")) continue;
+            var settings = bag.settings(upgrade);
+            if (!settings.getBooleanOr("enabled", true)) continue;
+            String mode = settings.getStringOr("filter_mode", "ALLOW");
+            if (mode.equals("CONTENTS")) {
+                for (var view : storage) {
+                    if (view.getAmount() > 0 && view.getResource().equals(fluid)) return UpgradeEngine.voidMode(settings);
+                }
+            } else if (matchesSelection(upgrade, mode, fluid)) return UpgradeEngine.voidMode(settings);
         }
-        boolean selected = upgrade.stack().getOrDefault(ResourceComponents.VOID_FLUID_FILTERS, List.<FluidVariant>of()).stream()
-                .limit(ResourceComponents.MAX_FLUID_FILTERS).anyMatch(filter -> !filter.isBlank() && filter.equals(fluid));
-        if (!selected) for (var ghost : bag.filterItems(upgrade)) {
-            Storage<FluidVariant> contained = ContainerItemContext.withConstant(ghost.copyWithCount(1)).find(FluidStorage.ITEM);
-            if (contained == null) continue;
-            for (var view : contained) if (view.getAmount() > 0 && view.getResource().equals(fluid)) { selected = true; break; }
-            if (selected) break;
-        }
+        return null;
+    }
+
+    private boolean matchesSelection(InstalledUpgrade upgrade, String mode, FluidVariant fluid) {
+        boolean selected = FluidFilters.anySelected(bag, upgrade, fluid::equals);
         return mode.equals("BLOCK") ? !selected : selected;
     }
 

@@ -10,7 +10,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.RegistryOps;
@@ -32,16 +31,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
-import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Comparator;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
+
+import static com.kadamitas.fabricatedbackpacks.upgrade.InventoryMoves.snapshot;
 
 /** Reuses vanilla workstation rules, costs and recipe outputs with persistent backpack input grids. */
 public final class WorkstationMenus {
@@ -91,18 +90,14 @@ public final class WorkstationMenus {
             if (crafting.matches.stream().noneMatch(recipe -> recipe.id().identifier().equals(recipeId))) return false;
             session.bag().updateSettings(session.upgrade, state -> state.putString("selected_recipe_id", recipeId.toString()));
             crafting.refreshResult();
-            session.persist(crafting.grid());
+            session.persist();
             return true;
         }
         if (player.containerMenu instanceof PortableStonecutter stonecutter) {
             if (stonecutter.choices().stream().noneMatch(recipe -> recipe.id().identifier().equals(recipeId))) return false;
-            for (int index = 0; index < stonecutter.getNumberOfVisibleRecipes(); index++) {
-                if (stonecutter.getVisibleRecipes().entries().get(index).recipe().recipe()
-                        .map(recipe -> recipe.id().identifier().equals(recipeId)).orElse(false)) {
-                    // Vanilla reports no change for a repeated button; the validated identity is still selected.
-                    return stonecutter.getSelectedRecipeIndex() == index || stonecutter.clickMenuButton(player, index);
-                }
-            }
+            int index = visibleRecipe(stonecutter, recipeId);
+            // Vanilla reports no change when a validated identity is selected twice.
+            return index >= 0 && (stonecutter.getSelectedRecipeIndex() == index || stonecutter.clickMenuButton(player, index));
         }
         return false;
     }
@@ -111,7 +106,7 @@ public final class WorkstationMenus {
     public static boolean persistInputs(AbstractContainerMenu menu) {
         Session session = session(menu);
         if (session == null || session.inputs == null) return false;
-        session.persist(session.inputs);
+        session.persist();
         return true;
     }
 
@@ -165,6 +160,7 @@ public final class WorkstationMenus {
         final BackpackMenu origin;
         final InstalledUpgrade upgrade;
         Container inputs;
+        int resultIndex;
         boolean loading;
         boolean retained;
         Session(BackpackMenu origin, InstalledUpgrade upgrade) { this.origin = origin; this.upgrade = upgrade; }
@@ -172,30 +168,44 @@ public final class WorkstationMenus {
         void release() { if (retained) { retained = false; origin.releaseView(); } }
         BagInventory bag() { return origin.bag(); }
         boolean valid(Player player) {
-            return origin.stillValid(player) && bag().upgrades().getItem(upgrade.slot()) == upgrade.stack();
+            return origin.stillValid(player) && upgrade.attachedTo(bag());
         }
-        void load(Container inputs) {
+        void load(Container inputs, int resultIndex) {
             this.inputs = inputs;
+            this.resultIndex = resultIndex;
             loading = true;
-            Container saved = bag().upgradeInventory(upgrade);
-            List<ItemStack> snapshot = snapshot(saved);
-            for (int slot = 0; slot < inputs.getContainerSize(); slot++) inputs.setItem(slot, snapshot.get(slot).copy());
-            loading = false;
+            try {
+                Container saved = bag().upgradeInventory(upgrade);
+                for (int slot = 0; slot < inputs.getContainerSize(); slot++) inputs.setItem(slot, saved.getItem(slot).copy());
+            } finally {
+                loading = false;
+            }
         }
-        void persist(Container inputs) {
-            if (loading) return;
-            Container saved = bag().upgradeInventory(upgrade);
-            for (int slot = 0; slot < saved.getContainerSize(); slot++) saved.setItem(slot, inputs.getItem(slot).copy());
+        void persist() {
+            if (loading || !upgrade.attachedTo(bag())) return;
+            bag().storeUpgradeInputs(upgrade, inputs);
             origin.persist();
+        }
+        void click(AbstractContainerMenu menu, int slot, int button, ContainerInput input, Player player, Runnable vanilla) {
+            if (!mayClick(menu, slot, button, input, player)) return;
+            if (slot == resultIndex && input == ContainerInput.QUICK_MOVE) shiftBatches(menu, player);
+            else vanilla.run();
+            persist();
+        }
+        ItemStack quickMove(AbstractContainerMenu menu, int slot, Player player, Supplier<ItemStack> vanilla) {
+            if (!valid(player) || slot < 0 || slot >= menu.slots.size() || isOpenBag(menu.getSlot(slot).getItem())) return ItemStack.EMPTY;
+            ItemStack result = slot == resultIndex ? shiftResult(menu, player) : vanilla.get();
+            persist();
+            return result;
         }
         boolean mayClick(AbstractContainerMenu menu, int slot, int button, ContainerInput input, Player player) {
             if (!valid(player) || slot >= menu.slots.size() || slot < -999) return false;
-            if (slot >= 0 && slot < menu.slots.size() && isOpenBag(menu.slots.get(slot).getItem())) return false;
+            if (slot >= 0 && isOpenBag(menu.slots.get(slot).getItem())) return false;
             return input != ContainerInput.SWAP || button < 0 || button >= player.getInventory().getContainerSize()
                     || !isOpenBag(player.getInventory().getItem(button));
         }
         boolean isOpenBag(ItemStack stack) { return bag().identity().equals(stack.getOrDefault(BagComponents.IDENTITY, "")); }
-        void close(Container inputs) { persist(inputs); release(); }
+        void close() { persist(); release(); }
         boolean button(Player player, int button) {
             if (!valid(player)) return false;
             if (button == DESTINATION_BUTTON) {
@@ -210,8 +220,7 @@ public final class WorkstationMenus {
             return true;
         }
 
-        ItemStack shiftResult(AbstractContainerMenu menu, int resultIndex, Player player) {
-            if (!valid(player)) return ItemStack.EMPTY;
+        ItemStack shiftResult(AbstractContainerMenu menu, Player player) {
             Slot resultSlot = menu.slots.get(resultIndex);
             if (!resultSlot.hasItem() || !resultSlot.mayPickup(player)) return ItemStack.EMPTY;
             ItemStack output = resultSlot.getItem().copy();
@@ -229,7 +238,7 @@ public final class WorkstationMenus {
             return output;
         }
 
-        void shiftBatches(AbstractContainerMenu menu, int resultIndex, Player player) {
+        void shiftBatches(AbstractContainerMenu menu, Player player) {
             ItemStack first = menu.getSlot(resultIndex).getItem().copy();
             for (int batch = 0; batch < 64 && !first.isEmpty(); batch++) {
                 if (!ItemStack.isSameItemSameComponents(first, menu.getSlot(resultIndex).getItem())
@@ -238,7 +247,7 @@ public final class WorkstationMenus {
         }
 
         /** Exact component refill; an obstructing remainder is stashed only after a full plan succeeds. */
-        void refill(Container inputs, List<ItemStack> before, Player player) {
+        void refill(List<ItemStack> before, Player player) {
             if (!bag().settings(upgrade).getBooleanOr("grid_refill", false)) return;
             Container processing = BackpackTraversal.processingInventory(bag(), player);
             List<ItemStack> storage = snapshot(processing);
@@ -253,13 +262,13 @@ public final class WorkstationMenus {
                 int count = matching ? present.getCount() : 0;
                 int missing = Math.min(wanted.getCount(), wanted.getMaxStackSize()) - count;
                 if (missing <= 0) continue;
-                List<ItemStack> nextStorage = copy(storage), nextInventory = copy(inventory);
+                List<ItemStack> nextStorage = new ArrayList<>(storage), nextInventory = new ArrayList<>(inventory);
                 int moved = takeMatching(nextStorage, wanted, missing, player, processing);
                 moved += takeMatching(nextInventory, wanted, missing - moved, player, player.getInventory());
                 if (moved == 0) continue;
                 if (!matching && !present.isEmpty()) {
                     ItemStack remainder = InventoryMoves.insertIntoPlan(processing, nextStorage, present, false);
-                    remainder = insertCopy(nextInventory, remainder, (index, item) -> index < Inventory.INVENTORY_SIZE, ItemStack::getMaxStackSize);
+                    remainder = InventoryMoves.insertIntoPlan(player.getInventory(), nextInventory, remainder, false);
                     if (!remainder.isEmpty()) continue;
                 }
                 storage = nextStorage;
@@ -283,7 +292,7 @@ public final class WorkstationMenus {
                 if (isOpenBag(candidate) || !ItemStack.isSameItemSameComponents(wanted, candidate)) continue;
                 if (!inventory.canTakeItem(player.getInventory(), slot, candidate)) continue;
                 int taken = Math.min(left, candidate.getCount());
-                candidate.shrink(taken);
+                source.set(slot, candidate.copyWithCount(candidate.getCount() - taken));
                 left -= taken;
             }
             return needed - left;
@@ -299,7 +308,7 @@ public final class WorkstationMenus {
             super(id, inventory, ContainerLevelAccess.NULL);
             this.session = session;
             owner = inventory.player;
-            session.load(craftSlots);
+            session.load(craftSlots, RESULT_SLOT);
             slotsChanged(craftSlots);
         }
         @Override public BagInventory backpack() { return session.bag(); }
@@ -309,7 +318,7 @@ public final class WorkstationMenus {
         @Override public void slotsChanged(Container container) {
             if (session == null || session.loading || bulk) return;
             refreshResult();
-            session.persist(craftSlots);
+            session.persist();
         }
         private void refreshResult() {
             if (!(owner instanceof ServerPlayer player)) return;
@@ -360,20 +369,23 @@ public final class WorkstationMenus {
                     var positioned = craftSlots.asPositionedCraftInput();
                     CraftingInput input = positioned.input();
                     NonNullList<ItemStack> remainders = recipe.value().getRemainingItems(input);
-                    List<ItemStack> grid = copy(before);
+                    List<ItemStack> grid = new ArrayList<>(before);
                     List<ItemStack> inventory = snapshot(actor.getInventory());
                     List<ItemStack> drops = new ArrayList<>();
                     for (int index = 0; index < input.size(); index++) {
                         int slot = positioned.left() + index % input.width() + (positioned.top() + index / input.width()) * 3;
                         ItemStack left = grid.get(slot);
-                        if (!left.isEmpty()) left.shrink(1);
+                        if (!left.isEmpty()) {
+                            left = left.copyWithCount(left.getCount() - 1);
+                            grid.set(slot, left);
+                        }
                         ItemStack remainder = remainders.get(index).copy();
                         if (!remainder.isEmpty() && (left.isEmpty() || ItemStack.isSameItemSameComponents(left, remainder))) {
                             int moved = Math.min(remainder.getCount(), Math.max(0, remainder.getMaxStackSize() - left.getCount()));
                             grid.set(slot, remainder.copyWithCount(left.getCount() + moved));
                             remainder.shrink(moved);
                         }
-                        remainder = insertCopy(inventory, remainder, (cell, item) -> cell < Inventory.INVENTORY_SIZE, ItemStack::getMaxStackSize);
+                        remainder = InventoryMoves.insertIntoPlan(actor.getInventory(), inventory, remainder, false);
                         if (!remainder.isEmpty()) drops.add(remainder);
                     }
                     checkTakeAchievements(carried);
@@ -381,7 +393,7 @@ public final class WorkstationMenus {
                     try {
                         InventoryMoves.commit(actor.getInventory(), inventory);
                         InventoryMoves.commit(craftSlots, grid);
-                        session.refill(craftSlots, before, actor);
+                        session.refill(before, actor);
                     } finally { bulk = false; }
                     slotsChanged(craftSlots);
                     for (ItemStack drop : drops) actor.drop(drop, false, net.minecraft.util.Prediction.SERVER_ONLY);
@@ -406,7 +418,7 @@ public final class WorkstationMenus {
                 String selected = matches.get(index).id().identifier().toString();
                 session.bag().updateSettings(session.upgrade, state -> state.putString("selected_recipe_id", selected));
                 refreshResult();
-                session.persist(craftSlots);
+                session.persist();
                 return true;
             }
             if (button != PREVIOUS_RECIPE_BUTTON && button != NEXT_RECIPE_BUTTON) return false;
@@ -418,22 +430,26 @@ public final class WorkstationMenus {
             int next = Math.floorMod(current + (button == NEXT_RECIPE_BUTTON ? 1 : -1), matches.size());
             session.bag().updateSettings(session.upgrade, state -> state.putString("selected_recipe_id", matches.get(next).id().identifier().toString()));
             refreshResult();
-            session.persist(craftSlots);
+            session.persist();
             return true;
         }
         @Override public void clicked(int slot, int button, ContainerInput input, Player player) {
-            if (!session.mayClick(this, slot, button, input, player)) return;
-            if (slot == RESULT_SLOT && input == ContainerInput.QUICK_MOVE) session.shiftBatches(this, RESULT_SLOT, player);
-            else super.clicked(slot, button, input, player);
-            session.persist(craftSlots);
+            session.click(this, slot, button, input, player, () -> super.clicked(slot, button, input, player));
         }
         @Override public ItemStack quickMoveStack(Player player, int slot) {
-            if (!session.valid(player) || slot < 0 || slot >= slots.size() || session.isOpenBag(slots.get(slot).getItem())) return ItemStack.EMPTY;
-            ItemStack result = slot == RESULT_SLOT ? session.shiftResult(this, RESULT_SLOT, player) : super.quickMoveStack(player, slot);
-            session.persist(craftSlots);
-            return result;
+            return session.quickMove(this, slot, player, () -> super.quickMoveStack(player, slot));
         }
-        @Override public void removed(Player player) { session.close(craftSlots); super.removed(player); }
+        @Override public void removed(Player player) { session.close(); super.removed(player); }
+    }
+
+    private static int visibleRecipe(StonecutterMenu menu, Identifier id) {
+        if (id == null) return -1;
+        var entries = menu.getVisibleRecipes().entries();
+        for (int index = 0; index < menu.getVisibleRecipes().entries().size(); index++) {
+            var recipe = entries.get(index).recipe().recipe().orElse(null);
+            if (recipe != null && recipe.id().identifier().equals(id)) return index;
+        }
+        return -1;
     }
 
     private static final class PortableStonecutter extends StonecutterMenu implements BackpackSessionMenu {
@@ -444,7 +460,7 @@ public final class WorkstationMenus {
             super(id, inventory, ContainerLevelAccess.NULL);
             this.session = session;
             owner = inventory.player;
-            session.load(container);
+            session.load(container, RESULT_SLOT);
             if (!restoreSelection()) {
                 int selected = session.bag().settings(session.upgrade).getIntOr("selected_recipe", -1);
                 if (session.bag().settings(session.upgrade).getStringOr("selected_recipe_id", "").isEmpty() && selected >= 0) clickMenuButton(inventory.player, selected);
@@ -454,7 +470,7 @@ public final class WorkstationMenus {
         @Override public boolean stillValid(Player player) { return session.valid(player); }
         @Override protected Slot addSlot(Slot original) {
             if (slots.size() != RESULT_SLOT) return super.addSlot(original);
-            return super.addSlot(new Slot(original.container, original.getContainerSlot(), original.x, original.y) {
+            return super.addSlot(new Slot(original.container, original.getContainerSlot(), original.x, original.y, original.getSection()) {
                 @Override public boolean mayPlace(ItemStack stack) { return false; }
                 @Override public boolean mayPickup(Player player) { return session != null && session.valid(player) && original.mayPickup(player); }
                 @Override public void onTake(Player player, ItemStack output) {
@@ -462,10 +478,10 @@ public final class WorkstationMenus {
                     Identifier selected = selectedId();
                     original.onTake(player, output);
                     refilling = true;
-                    try { session.refill(PortableStonecutter.this.container, before, player); }
+                    try { session.refill(before, player); }
                     finally { refilling = false; }
                     restoreSelection();
-                    session.persist(PortableStonecutter.this.container);
+                    session.persist();
                     if (selected != null && player instanceof ServerPlayer serverPlayer) {
                         WorkstationHistory.get(serverPlayer).remember(serverPlayer, STONECUTTING, before.getFirst(), selected, output);
                     }
@@ -477,18 +493,18 @@ public final class WorkstationMenus {
             super.slotsChanged(changed);
             if (session != null && !session.loading && !refilling) {
                 restoreSelection();
-                session.persist(container);
+                session.persist();
                 publish(owner);
             }
         }
         private Identifier selectedId() {
             int index = getSelectedRecipeIndex();
-            if (index < 0 || index >= getNumberOfVisibleRecipes()) return null;
+            if (index < 0 || index >= getVisibleRecipes().entries().size()) return null;
             return getVisibleRecipes().entries().get(index).recipe().recipe().map(recipe -> recipe.id().identifier()).orElse(null);
         }
         private List<Identifier> recents(ServerPlayer player) {
             return WorkstationHistory.get(player).recipes(player, STONECUTTING, container.getItem(0)).stream()
-                    .filter(id -> getVisibleRecipes().entries().stream().anyMatch(entry -> entry.recipe().recipe().map(recipe -> recipe.id().identifier().equals(id)).orElse(false)))
+                    .filter(id -> visibleRecipe(this, id) >= 0)
                     .toList();
         }
         private List<RecipeHolder<StonecutterRecipe>> choices() {
@@ -501,14 +517,10 @@ public final class WorkstationMenus {
         }
         private boolean restoreSelection() {
             String selected = session.bag().settings(session.upgrade).getStringOr("selected_recipe_id", "");
-            for (int index = 0; index < getNumberOfVisibleRecipes(); index++) {
-                var recipe = getVisibleRecipes().entries().get(index).recipe().recipe();
-                if (recipe.isPresent() && recipe.get().id().identifier().toString().equals(selected)) {
-                    if (getSelectedRecipeIndex() != index) super.clickMenuButton(owner, index);
-                    return true;
-                }
-            }
-            return false;
+            int index = visibleRecipe(this, Identifier.tryParse(selected));
+            if (index < 0) return false;
+            if (getSelectedRecipeIndex() != index) super.clickMenuButton(owner, index);
+            return true;
         }
         @Override public boolean clickMenuButton(Player player, int button) {
             if (session != null && !session.valid(player)) return false;
@@ -517,27 +529,14 @@ public final class WorkstationMenus {
                 List<RecipeHolder<StonecutterRecipe>> choices = choices();
                 int chosen = button - CHOICE_RECIPE_BUTTON;
                 if (chosen >= choices.size()) return false;
-                Identifier wanted = choices.get(chosen).id().identifier();
-                for (int index = 0; index < getNumberOfVisibleRecipes(); index++) {
-                    if (getVisibleRecipes().entries().get(index).recipe().recipe().map(recipe -> recipe.id().identifier().equals(wanted)).orElse(false)) {
-                        return clickMenuButton(player, index);
-                    }
-                }
-                return false;
-            }
-            if (button >= RECENT_RECIPE_BUTTON && button < RECENT_RECIPE_BUTTON + 4 && player instanceof ServerPlayer serverPlayer) {
+                button = visibleRecipe(this, choices.get(chosen).id().identifier());
+            } else if (button >= RECENT_RECIPE_BUTTON && button < RECENT_RECIPE_BUTTON + 4 && player instanceof ServerPlayer serverPlayer) {
                 List<Identifier> recent = recents(serverPlayer);
                 int chosen = button - RECENT_RECIPE_BUTTON;
                 if (chosen >= recent.size()) return false;
-                Identifier wanted = recent.get(chosen);
-                for (int index = 0; index < getNumberOfVisibleRecipes(); index++) {
-                    if (getVisibleRecipes().entries().get(index).recipe().recipe().map(recipe -> recipe.id().identifier().equals(wanted)).orElse(false)) {
-                        return clickMenuButton(player, index);
-                    }
-                }
-                return false;
+                button = visibleRecipe(this, recent.get(chosen));
             }
-            if (button < 0 || button >= getNumberOfVisibleRecipes()) return false;
+            if (button < 0 || button >= getVisibleRecipes().entries().size()) return false;
             boolean result = super.clickMenuButton(player, button);
             Identifier selected = selectedId();
             if (session != null && selected != null) session.bag().updateSettings(session.upgrade, tag -> {
@@ -548,63 +547,48 @@ public final class WorkstationMenus {
             return result;
         }
         @Override public void clicked(int slot, int button, ContainerInput input, Player player) {
-            if (!session.mayClick(this, slot, button, input, player)) return;
-            if (slot == RESULT_SLOT && input == ContainerInput.QUICK_MOVE) session.shiftBatches(this, RESULT_SLOT, player);
-            else super.clicked(slot, button, input, player);
-            session.persist(container);
+            session.click(this, slot, button, input, player, () -> super.clicked(slot, button, input, player));
         }
         @Override public ItemStack quickMoveStack(Player player, int slot) {
-            if (!session.valid(player) || slot < 0 || slot >= slots.size() || session.isOpenBag(slots.get(slot).getItem())) return ItemStack.EMPTY;
-            ItemStack result = slot == RESULT_SLOT ? session.shiftResult(this, RESULT_SLOT, player) : super.quickMoveStack(player, slot);
-            session.persist(container); return result;
+            return session.quickMove(this, slot, player, () -> super.quickMoveStack(player, slot));
         }
-        @Override public void removed(Player player) { session.close(container); super.removed(player); }
+        @Override public void removed(Player player) { session.close(); super.removed(player); }
     }
 
     private static final class PortableAnvil extends AnvilMenu implements BackpackSessionMenu {
         private final Session session;
         PortableAnvil(int id, Inventory inventory, Session session) {
-            super(id, inventory, ContainerLevelAccess.NULL); this.session = session; session.load(inputSlots); createResult();
+            super(id, inventory, ContainerLevelAccess.NULL); this.session = session; session.load(inputSlots, RESULT_SLOT); createResult();
         }
         @Override public BagInventory backpack() { return session.bag(); }
         @Override public boolean stillValid(Player player) { return session.valid(player); }
         @Override public boolean clickMenuButton(Player player, int button) { return session.button(player, button); }
-        @Override public void slotsChanged(Container changed) { super.slotsChanged(changed); if (session != null) session.persist(inputSlots); }
+        @Override public void slotsChanged(Container changed) { super.slotsChanged(changed); if (session != null) session.persist(); }
         @Override public void clicked(int slot, int button, ContainerInput input, Player player) {
-            if (!session.mayClick(this, slot, button, input, player)) return;
-            if (slot == RESULT_SLOT && input == ContainerInput.QUICK_MOVE) session.shiftBatches(this, RESULT_SLOT, player);
-            else super.clicked(slot, button, input, player);
-            session.persist(inputSlots);
+            session.click(this, slot, button, input, player, () -> super.clicked(slot, button, input, player));
         }
         @Override public ItemStack quickMoveStack(Player player, int slot) {
-            if (!session.valid(player) || slot < 0 || slot >= slots.size() || session.isOpenBag(slots.get(slot).getItem())) return ItemStack.EMPTY;
-            ItemStack result = slot == RESULT_SLOT ? session.shiftResult(this, RESULT_SLOT, player) : super.quickMoveStack(player, slot);
-            session.persist(inputSlots); return result;
+            return session.quickMove(this, slot, player, () -> super.quickMoveStack(player, slot));
         }
-        @Override public void removed(Player player) { session.close(inputSlots); super.removed(player); }
+        @Override public void removed(Player player) { session.close(); super.removed(player); }
     }
 
     private static final class PortableSmithing extends SmithingMenu implements BackpackSessionMenu {
         private final Session session;
         PortableSmithing(int id, Inventory inventory, Session session) {
-            super(id, inventory, ContainerLevelAccess.NULL); this.session = session; session.load(inputSlots); createResult();
+            super(id, inventory, ContainerLevelAccess.NULL); this.session = session; session.load(inputSlots, RESULT_SLOT); createResult();
         }
         @Override public BagInventory backpack() { return session.bag(); }
         @Override public boolean stillValid(Player player) { return session.valid(player); }
         @Override public boolean clickMenuButton(Player player, int button) { return session.button(player, button); }
-        @Override public void slotsChanged(Container changed) { super.slotsChanged(changed); if (session != null) session.persist(inputSlots); }
+        @Override public void slotsChanged(Container changed) { super.slotsChanged(changed); if (session != null) session.persist(); }
         @Override public void clicked(int slot, int button, ContainerInput input, Player player) {
-            if (!session.mayClick(this, slot, button, input, player)) return;
-            if (slot == RESULT_SLOT && input == ContainerInput.QUICK_MOVE) session.shiftBatches(this, RESULT_SLOT, player);
-            else super.clicked(slot, button, input, player);
-            session.persist(inputSlots);
+            session.click(this, slot, button, input, player, () -> super.clicked(slot, button, input, player));
         }
         @Override public ItemStack quickMoveStack(Player player, int slot) {
-            if (!session.valid(player) || slot < 0 || slot >= slots.size() || session.isOpenBag(slots.get(slot).getItem())) return ItemStack.EMPTY;
-            ItemStack result = slot == RESULT_SLOT ? session.shiftResult(this, RESULT_SLOT, player) : super.quickMoveStack(player, slot);
-            session.persist(inputSlots); return result;
+            return session.quickMove(this, slot, player, () -> super.quickMoveStack(player, slot));
         }
-        @Override public void removed(Player player) { session.close(inputSlots); super.removed(player); }
+        @Override public void removed(Player player) { session.close(); super.removed(player); }
     }
 
     public static com.kadamitas.fabricatedbackpacks.browser.BrowserWorkstation transferContext(ServerPlayer player) {
@@ -624,37 +608,12 @@ public final class WorkstationMenus {
             crafting.finishPlacingRecipe(player.level(), (RecipeHolder<CraftingRecipe>) recipe);
         } else if (menu instanceof StonecutterMenu stonecutter) {
             stonecutter.slotsChanged(stonecutter.getSlot(0).container);
-            for (int index = 0; index < stonecutter.getNumberOfVisibleRecipes(); index++) {
-                if (stonecutter.getVisibleRecipes().entries().get(index).recipe().recipe()
-                        .map(choice -> choice.id().equals(recipe.id())).orElse(false)) {
-                    stonecutter.clickMenuButton(player, index);
-                    break;
-                }
-            }
+            int index = visibleRecipe(stonecutter, recipe.id().identifier());
+            if (index >= 0) stonecutter.clickMenuButton(player, index);
         } else if (menu instanceof SmithingMenu smithing) smithing.createResult();
         Session session = session(menu);
-        if (session != null) { session.persist(session.inputs); publish(player); }
+        if (session != null) { session.persist(); publish(player); }
         if (menu instanceof BackpackMenu backpack) backpack.persist();
     }
 
-    private static List<ItemStack> snapshot(Container container) {
-        List<ItemStack> result = new ArrayList<>();
-        for (int slot = 0; slot < container.getContainerSize(); slot++) result.add(container.getItem(slot).copy());
-        return result;
-    }
-    private static List<ItemStack> copy(List<ItemStack> items) { return new ArrayList<>(items.stream().map(ItemStack::copy).toList()); }
-    private static ItemStack insertCopy(List<ItemStack> destination, ItemStack source, java.util.function.BiPredicate<Integer, ItemStack> accepts,
-                                       java.util.function.ToIntFunction<ItemStack> limit) {
-        ItemStack remaining = source.copy();
-        for (int pass = 0; pass < 2; pass++) for (int slot = 0; slot < destination.size() && !remaining.isEmpty(); slot++) {
-            ItemStack current = destination.get(slot);
-            if (current.isEmpty() != (pass == 1) || !accepts.test(slot, remaining)) continue;
-            if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, remaining)) continue;
-            int moved = Math.min(remaining.getCount(), Math.max(0, limit.applyAsInt(remaining) - current.getCount()));
-            if (moved == 0) continue;
-            destination.set(slot, remaining.copyWithCount(current.getCount() + moved));
-            remaining.shrink(moved);
-        }
-        return remaining;
-    }
 }

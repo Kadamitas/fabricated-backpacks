@@ -1,13 +1,15 @@
 package com.kadamitas.fabricatedbackpacks.automation.conduit;
 
+import com.kadamitas.fabricatedbackpacks.automation.LoadedEndpoint;
 import com.kadamitas.fabricatedbackpacks.automation.AutomationRegistry;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.TransferVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -36,6 +38,8 @@ public final class ConduitBundleBlockEntity extends BlockEntity {
     private final ConduitFilter[][] filters = new ConduitFilter[2][6];
     private final long[] laneGeneration = new long[3];
     private volatile ConduitVisualState visual = ConduitVisualState.EMPTY;
+    private ConduitPulse.Sender sender;
+    private ConduitPulse pulse = ConduitPulse.NONE;
 
     public ConduitBundleBlockEntity(BlockPos position, BlockState state) {
         super(AutomationRegistry.CONDUIT_BUNDLE_ENTITY, position, state);
@@ -79,6 +83,19 @@ public final class ConduitBundleBlockEntity extends BlockEntity {
     public ConduitVisualState visualState() { return visual; }
     public int connectionMask(ConduitKind kind) { return visual.connectionMask(kind); }
 
+    public ConduitPulse pulse() { return pulse; }
+
+    void recordFlow(ConduitKind kind, Direction side, boolean toMachine, TransactionContext tx) {
+        if (sender == null) sender = new ConduitPulse.Sender();
+        sender.record(kind, side, toMachine, tx);
+    }
+
+    @Override public boolean triggerEvent(int id, int data) {
+        if (!ConduitPulse.handles(id)) return super.triggerEvent(id, data);
+        if (level != null && level.isClientSide()) pulse = pulse.receive(level.getGameTime(), id, data);
+        return true;
+    }
+
     public boolean install(ConduitKind kind) {
         Objects.requireNonNull(kind);
         if (has(kind) || level != null && level.isClientSide()) return false;
@@ -120,13 +137,7 @@ public final class ConduitBundleBlockEntity extends BlockEntity {
                 && (redstone(kind, side) == ConduitRedstone.ALWAYS || redstone(kind, side).permits(ConduitNetworks.powered(this)));
     }
 
-    public boolean current() {
-        if (isRemoved() || !(level instanceof ServerLevel server)) return false;
-        // BE_LOAD also runs inside a chunk's still-incomplete FULL future. Never wait for
-        // that same future, or promote/create an entity while checking a retained identity.
-        var chunk = server.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
-        return chunk != null && chunk.getBlockEntities().get(worldPosition) == this;
-    }
+    public boolean current() { return LoadedEndpoint.attached(this); }
 
     public boolean stillValid(Player player) {
         return current() && player.level() == level && !player.isSpectator() && player.isAlive()
@@ -168,8 +179,9 @@ public final class ConduitBundleBlockEntity extends BlockEntity {
     }
 
     public static void tick(Level level, BlockPos position, BlockState state, ConduitBundleBlockEntity entity) {
-        if (level instanceof ServerLevel) {
+        if (level instanceof ServerLevel server) {
             ConduitNetworks.register(entity);
+            if (entity.sender != null) entity.sender.flush(server, entity);
             if (Math.floorMod(level.getGameTime() + position.asLong(), 20) == 0) entity.refreshVisual();
         }
     }
@@ -237,7 +249,7 @@ public final class ConduitBundleBlockEntity extends BlockEntity {
         return kind.name().toLowerCase(java.util.Locale.ROOT) + "_filter_" + side.getSerializedName();
     }
 
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putInt("installed", installedMask);
         for (ConduitKind kind : ConduitKind.values()) {

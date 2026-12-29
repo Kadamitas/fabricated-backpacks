@@ -45,7 +45,7 @@ public final class SteamEngineBlock extends BaseEntityBlock {
     }
     @Override protected BlockState rotate(BlockState state, Rotation rotation) { return state.setValue(FACING, rotation.rotate(state.getValue(FACING))); }
     @Override protected BlockState mirror(BlockState state, Mirror mirror) { return state.rotate(mirror.getRotation(state.getValue(FACING))); }
-    @Override public BlockEntity newBlockEntity(BlockPos position, BlockState state) { return new SteamEngineBlockEntity(position, state); }
+    @Override public BlockEntity newBlockEntity(BlockPos position, BlockState state) { return AutomationRegistry.STEAM_ENGINE_ENTITY.create(position, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide()) return createTickerHelper(type, AutomationRegistry.STEAM_ENGINE_ENTITY, SteamEngineBlockEntity::clientTick);
         return createTickerHelper(type, AutomationRegistry.STEAM_ENGINE_ENTITY, (world, position, blockState, engine) -> {
@@ -58,7 +58,7 @@ public final class SteamEngineBlock extends BaseEntityBlock {
     }
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos position, Player player, BlockHitResult hit) {
         if (!(level.getBlockEntity(position) instanceof SteamEngineBlockEntity engine)) return InteractionResult.PASS;
-        if (player instanceof ServerPlayer server && !server.isSpectator() && engine.stillValid(server)) server.openMenu(engine);
+        if (player instanceof ServerPlayer server) SteamEngineMenus.open(server, engine);
         return InteractionResult.SUCCESS;
     }
     @Override protected List<ItemStack> getDrops(BlockState state, LootParams.Builder parameters) {

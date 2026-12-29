@@ -3,8 +3,10 @@ package com.kadamitas.fabricatedbackpacks.settings;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
+import com.kadamitas.fabricatedbackpacks.storage.CookingFilters;
 import com.kadamitas.fabricatedbackpacks.storage.InventorySnapshot;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
+import com.kadamitas.fabricatedbackpacks.storage.SlotSelection;
 import com.kadamitas.fabricatedbackpacks.resource.ResourceComponents;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import com.mojang.serialization.Codec;
@@ -15,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.CustomData;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -24,12 +25,12 @@ public record SettingsTemplate(CustomData main, InventorySnapshot memory, List<U
     public static final Set<String> MAIN_KEYS = Set.of("memory_components", "no_sort", "no_sort_color", "display_slot", "display_rotation",
             "display_depth", "keep_tab", "keep_search", "shift_into_tab", "share_access", "sort_order", "inception_nested_first",
             "inception_inner_upgrades", "inception_outer_inventory");
-    private static final Set<String> UPGRADE_KEYS = Set.of("enabled", "filter_mode", "filter_match", "match_damage", "match_components",
+    private static final Set<String> UPGRADE_KEYS = Set.of("enabled", "filter_mode", "filter_rows", "filter_match", "match_damage", "match_components",
             "tag_match", "tags", "filter_direction", "void_mode", "work_in_gui", "hunger_mode", "feed_when_hurt",
             "magnet_items", "magnet_xp", "tool_mode", "swap_weapons", "alchemy_targets", "alchemy_match_duration", "alchemy_match_amplifier",
             "alchemy_match_all", "alchemy_all_missing", "input_filter_mode", "input_filter_match", "input_match_damage", "input_match_components",
             "input_tag_match", "input_tags", "fuel_filter_mode", "repeat", "shuffle", "direction", "handlers",
-            "hands", "world", "mending", "target", "levels", "result_destination", "grid_refill");
+            "hands", "held_bags", "world", "external_output", "mending", "target", "levels", "result_destination", "grid_refill");
     public static final Codec<SettingsTemplate> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             CustomData.CODEC.fieldOf("main").forGetter(SettingsTemplate::main),
             InventorySnapshot.CODEC.fieldOf("memory").forGetter(SettingsTemplate::memory),
@@ -42,16 +43,12 @@ public record SettingsTemplate(CustomData main, InventorySnapshot memory, List<U
                 bag.stack().getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY),
                 bag.installedUpgrades().stream().map(upgrade -> {
                     CompoundTag settings = selectUpgrade(bag.settings(upgrade));
-                    if (automaticCooking(upgrade.kind())) {
-                        settings.putInt("cooking_input_filter_slots", bag.cookingInputFilters(upgrade));
-                        settings.putInt("cooking_fuel_filter_slots", bag.cookingFuelFilters(upgrade));
-                    }
+                    if (upgrade.kind().automaticCooking()) bag.cookingFilters(upgrade).write(settings);
                     return new Upgrade(upgrade.slot(), upgrade.kind(), CustomData.of(settings), captureFilters(bag, upgrade),
-                            upgrade.kind().family().equals("void") ? upgrade.stack().getOrDefault(ResourceComponents.VOID_FLUID_FILTERS, List.of()) : List.of());
+                            com.kadamitas.fabricatedbackpacks.resource.FluidFilters.entries(upgrade));
                 }).toList());
     }
 
-    private static boolean automaticCooking(UpgradeKind kind) { return kind.family().equals("cooking") && kind.filterSlots() > 0; }
     private static InventorySnapshot captureFilters(BagInventory bag, InstalledUpgrade upgrade) {
         var entries = new java.util.ArrayList<InventorySnapshot.Entry>();
         for (int slot = 0; slot < bag.filterSlots(upgrade); slot++) {
@@ -63,9 +60,7 @@ public record SettingsTemplate(CustomData main, InventorySnapshot memory, List<U
 
     public void apply(BagInventory bag) {
         CompoundTag safe = select(main.copyTag(), MAIN_KEYS);
-        int[] excluded = Arrays.stream(safe.getIntArray("no_sort").orElseGet(() -> new int[0]))
-                .filter(slot -> slot >= 0 && slot < bag.getContainerSize()).distinct().sorted().toArray();
-        safe.putIntArray("no_sort", excluded);
+        safe.putIntArray("no_sort", SlotSelection.read(safe, "no_sort", bag.getContainerSize()).stream().toArray());
         int display = safe.getIntOr("display_slot", -1);
         safe.putInt("display_slot", display >= 0 && display < bag.getContainerSize() ? display : -1);
         safe.putInt("display_rotation", Math.floorMod(safe.getIntOr("display_rotation", 0), 360) / 45 * 45);
@@ -75,34 +70,32 @@ public record SettingsTemplate(CustomData main, InventorySnapshot memory, List<U
                 && (bag.getItem(entry.slot()).isEmpty() || ItemStack.isSameItemSameComponents(bag.getItem(entry.slot()), entry.create())))
                 .map(entry -> new InventorySnapshot.Entry(entry.slot(), entry.item().withCount(1), 1)).toList();
         bag.stack().set(BagComponents.MEMORY, new InventorySnapshot(bag.getContainerSize(), memoryEntries));
-        for (Upgrade saved : upgrades) bag.installedUpgrades().stream().filter(installed -> installed.slot() == saved.slot()
-                && installed.kind().family().equals(saved.kind().family())).findFirst().ifPresent(installed -> {
-            int targetInputs = bag.cookingInputFilters(installed), targetFuel = bag.cookingFuelFilters(installed);
-            int sourceInputs = Math.clamp(saved.settings().copyTag().getIntOr("cooking_input_filter_slots", 8), 1, 32);
-            int sourceFuel = Math.clamp(saved.settings().copyTag().getIntOr("cooking_fuel_filter_slots", 4), 1, 32);
-            CompoundTag settings = selectUpgrade(saved.settings().copyTag());
+        for (Upgrade saved : upgrades) {
+            InstalledUpgrade installed = bag.upgradeAt(saved.slot());
+            if (installed == null || !installed.kind().family().equals(saved.kind().family())) continue;
+            boolean cooking = installed.kind().automaticCooking();
+            CompoundTag source = saved.settings().copyTag();
+            CookingFilters from = cooking ? CookingFilters.saved(source) : null;
+            CookingFilters to = cooking ? bag.cookingFilters(installed) : null;
+            CompoundTag settings = selectUpgrade(source);
             bag.updateSettings(installed, tag -> {
                 selectUpgrade(tag).keySet().forEach(tag::remove);
                 settings.entrySet().forEach(entry -> tag.put(entry.getKey(), entry.getValue().copy()));
             });
-            boolean cooking = automaticCooking(installed.kind());
-            var filters = saved.filters().entries().stream().filter(entry -> !cooking
-                            ? entry.slot() < bag.filterSlots(installed)
-                            : entry.slot() < sourceInputs ? entry.slot() < targetInputs
-                            : entry.slot() - sourceInputs < Math.min(sourceFuel, targetFuel))
-                    .map(entry -> new InventorySnapshot.Entry(cooking && entry.slot() >= sourceInputs
-                            ? entry.slot() - sourceInputs + targetInputs : entry.slot(), entry.item().withCount(1), 1)).toList();
-            installed.stack().set(BagComponents.FILTERS, new InventorySnapshot(bag.filterSlots(installed), filters));
-            if (cooking) bag.updateSettings(installed, tag -> {
-                tag.putInt("cooking_input_filter_slots", targetInputs);
-                tag.putInt("cooking_fuel_filter_slots", targetFuel);
-            });
-            if (installed.kind().family().equals("void")) {
-                var fluidFilters = saved.fluidFilters().stream().limit(bag.filterSlots(installed)).toList();
+            int slots = bag.filterSlots(installed);
+            var filters = new java.util.ArrayList<InventorySnapshot.Entry>();
+            for (var entry : saved.filters().entries()) {
+                int slot = cooking ? from.mapSlot(entry.slot(), to) : entry.slot();
+                if (slot >= 0 && slot < slots) filters.add(new InventorySnapshot.Entry(slot, entry.item().withCount(1), 1));
+            }
+            installed.stack().set(BagComponents.FILTERS, new InventorySnapshot(slots, filters));
+            if (cooking) bag.updateSettings(installed, to::write);
+            if (installed.kind().hasLiquidFilters()) {
+                var fluidFilters = saved.fluidFilters().stream().limit(slots).toList();
                 if (fluidFilters.isEmpty()) installed.stack().remove(ResourceComponents.VOID_FLUID_FILTERS);
                 else installed.stack().set(ResourceComponents.VOID_FLUID_FILTERS, fluidFilters);
             }
-        });
+        }
         bag.save();
     }
 

@@ -34,7 +34,7 @@ final class SettingsGameTests {
     private SettingsGameTests() {}
 
     static void settingsOnlyTemplates(GameTestHelper helper) {
-        BagInventory source = bag(BackpackTier.NETHERITE, UpgradeKind.STACK_UPGRADE_TIER_4, UpgradeKind.ADVANCED_JUKEBOX, UpgradeKind.TANK, UpgradeKind.ADVANCED_PICKUP);
+        BagInventory source = bag(BackpackTier.NETHERITE, UpgradeKind.STACK_UPGRADE_TIER_4, UpgradeKind.ADVANCED_JUKEBOX, UpgradeKind.TANK, UpgradeKind.ADVANCED_PICKUP, UpgradeKind.BATTERY);
         source.setItem(0, new ItemStack(Items.DIAMOND, 200_000));
         source.remember(0, new ItemStack(Items.DIAMOND));
         source.remember(119, new ItemStack(Items.EMERALD));
@@ -42,7 +42,8 @@ final class SettingsGameTests {
         source.updateSettings(tag -> { tag.putInt("display_slot", 0); tag.putInt("display_depth", 9); tag.putString("captured_entities", "must not copy"); });
         source.upgradeInventory(upgrade(source, 1)).setItem(11, new ItemStack(Items.MUSIC_DISC_13));
         source.setFilter(upgrade(source, 3), 0, new ItemStack(Items.GOLD_INGOT));
-        source.updateSettings(upgrade(source, 1), tag -> { tag.putBoolean("playing", true); tag.putString("repeat", "all"); tag.putLong("song_finish", 999); });
+        source.updateSettings(upgrade(source, 4), tag -> { tag.putBoolean("external_output", false); tag.putLong("amount", 57); });
+        source.updateSettings(upgrade(source, 1), tag -> { tag.putBoolean("playing", true); tag.putString("repeat", "ALL"); tag.putLong("song_finish", 999); });
         var sourceTank = new BackpackTank(source, upgrade(source, 2), false);
         try (var transaction = Transaction.openOuter()) { sourceTank.insert(FluidVariant.of(Fluids.WATER), 81000, transaction); transaction.commit(); }
         SettingsTemplate template = SettingsTemplate.capture(source);
@@ -51,7 +52,7 @@ final class SettingsGameTests {
         helper.assertFalse(encoded.toString().contains("captured_entities") || encoded.toString().contains("song_finish")
                 || encoded.toString().contains("amount_droplets") || encoded.toString().contains("music_disc_13"), "Settings serialization excludes captured mobs, playback clocks, stored fluid and physical record slots");
         SettingsTemplate decoded = SettingsTemplate.CODEC.parse(ops, encoded).getOrThrow();
-        BagInventory destination = bag(BackpackTier.NETHERITE, UpgradeKind.STACK_UPGRADE_TIER_4, UpgradeKind.ADVANCED_JUKEBOX, UpgradeKind.TANK, UpgradeKind.ADVANCED_PICKUP);
+        BagInventory destination = bag(BackpackTier.NETHERITE, UpgradeKind.STACK_UPGRADE_TIER_4, UpgradeKind.ADVANCED_JUKEBOX, UpgradeKind.TANK, UpgradeKind.ADVANCED_PICKUP, UpgradeKind.BATTERY);
         destination.setItem(0, new ItemStack(Items.GOLD_INGOT, 17));
         destination.upgradeInventory(upgrade(destination, 1)).setItem(0, new ItemStack(Items.MUSIC_DISC_CAT));
         var destinationTank = new BackpackTank(destination, upgrade(destination, 2), false);
@@ -64,6 +65,9 @@ final class SettingsGameTests {
         helper.assertValueEqual(count(destination, Items.DIAMOND), 0, "Template loading never creates the source's 200,000 diamonds");
         helper.assertTrue(destination.upgradeInventory(upgrade(destination, 1)).getItem(0).is(Items.MUSIC_DISC_CAT), "Destination physical record is retained");
         helper.assertTrue(destination.upgradeInventory(upgrade(destination, 1)).getItem(11).isEmpty(), "Template never duplicates the source record");
+        var battery = destination.settings(upgrade(destination, 4));
+        helper.assertTrue(!battery.getBooleanOr("external_output", true) && battery.getLongOr("amount", 0) == 0,
+                "Battery output choices follow the template without copying stored energy");
         helper.assertValueEqual(destinationTank.getAmount(), 41L, "Fluid quantity is not a setting and remains unchanged");
         helper.assertTrue(destinationTank.getResource().equals(FluidVariant.of(Fluids.LAVA)), "Fluid identity is not replaced by source water");
         helper.assertValueEqual(destination.settings(upgrade(destination, 1)).getLongOr("song_finish", 0), 42L, "Runtime clocks remain the destination's own");
@@ -113,15 +117,20 @@ final class SettingsGameTests {
         for (String invalid : new String[]{"../escape", "/absolute", "bad:name", "", "x".repeat(49), "a\nb"}) {
             helper.assertFalse(SettingsRuntime.action(fresh, first, "template_save", 0, invalid), "Unsafe personal name is rejected: " + invalid.replace('\n', ' '));
         }
+        fresh.updateSettings(tag -> tag.putBoolean("share_access", true));
         fresh.remember(0, new ItemStack(Items.EMERALD));
         helper.assertTrue(SettingsRuntime.action(fresh, first, "template_save", 0, "1"), "Numbered template saves");
         helper.assertTrue(SettingsRuntime.action(fresh, first, "template_save", 0, "Mining Trip"), "Named template saves");
         helper.assertTrue(SettingsRuntime.names(first).containsAll(java.util.List.of("1", "Mining Trip")), "Both names are available for cycling");
         helper.assertFalse(SettingsRuntime.names(second).contains("Mining Trip"), "Personal templates remain private");
+        fresh.updateSettings(tag -> tag.putBoolean("share_access", false));
         var before = fresh.stack().copy();
         helper.assertTrue(SettingsRuntime.action(fresh, first, "template_preview", 0, "Mining Trip"), "Template preview is available before applying");
         assertStack(helper, fresh.stack(), before, "Previewing cannot mutate the backpack");
-        helper.assertTrue(SettingsRuntime.view(fresh, first).copyTag().getStringOr("template_preview", "").contains("1 memory"), "Preview describes the saved contents of the settings template");
+        helper.assertTrue(SettingsRuntime.view(fresh, first).copyTag().getStringOr("template_preview", "").contains("1 saved spot"), "Preview describes the saved contents of the settings template");
+        var preview = SettingsRuntime.view(fresh, first).copyTag();
+        helper.assertTrue(preview.getBooleanOr("ui_preview_share", false) && !preview.getBooleanOr("share_access", true),
+                "The confirmation warns about enabled sharing before it can affect this private bag");
         fresh.remember(0, ItemStack.EMPTY);
         SettingsRuntime.action(fresh, first, "template_load", 0, "Mining Trip");
         helper.assertValueEqual(fresh.stack().get(BagComponents.MEMORY).entries().size(), 1, "Personal template restores remembered slots");

@@ -120,10 +120,10 @@ final class WorkstationGameTests {
         var bag = bag(BackpackTier.NETHERITE, UpgradeKind.STONECUTTER);
         bag.upgradeInventory(upgrade(bag, 0)).setItem(0, new ItemStack(Items.STONE, 3));
         var menu = (StonecutterMenu) open(player, bag);
-        helper.assertTrue(menu.getNumberOfVisibleRecipes() > 0, "Stonecutter loads real enabled recipe displays");
+        helper.assertFalse(menu.getVisibleRecipes().isEmpty(), "Stonecutter loads real enabled recipe displays");
         Identifier slabId = Identifier.withDefaultNamespace("stone_slab_from_stone_stonecutting");
         int selected = -1;
-        for (int index = 0; index < menu.getNumberOfVisibleRecipes(); index++) {
+        for (int index = 0; index < menu.getVisibleRecipes().size(); index++) {
             if (menu.getVisibleRecipes().entries().get(index).recipe().recipe()
                     .map(recipe -> recipe.id().identifier().equals(slabId)).orElse(false)) {
                 menu.clickMenuButton(player, index);
@@ -153,7 +153,7 @@ final class WorkstationGameTests {
         helper.assertFalse(WorkstationMenus.selectRecipe(player, Identifier.withDefaultNamespace("cake")), "Crafting identities cannot select a stonecutting result");
         helper.assertFalse(menu.clickMenuButton(player, WorkstationMenus.CHOICE_RECIPE_BUTTON + WorkstationMenus.MAX_CHOICES - 1), "A missing modal choice is rejected without guessing a native recipe index");
         int recipe = selected;
-        helper.assertFalse(menu.clickMenuButton(foreign, (recipe + 1) % menu.getNumberOfVisibleRecipes()), "A foreign player cannot change a portable stonecutter selection");
+        helper.assertFalse(menu.clickMenuButton(foreign, (recipe + 1) % menu.getVisibleRecipes().size()), "A foreign player cannot change a portable stonecutter selection");
         helper.assertValueEqual(menu.getSelectedRecipeIndex(), recipe, "Rejected selection preserves the chosen recipe");
         int experience = player.totalExperience;
         menu.clicked(StonecutterMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
@@ -456,7 +456,7 @@ final class WorkstationGameTests {
         menu.clickMenuButton(player, WorkstationMenus.REFILL_BUTTON);
         java.util.ArrayList<Integer> choices = new java.util.ArrayList<>();
         java.util.HashSet<Item> outputs = new java.util.HashSet<>();
-        for (int index = 0; index < menu.getNumberOfVisibleRecipes() && choices.size() < 5; index++) {
+        for (int index = 0; index < menu.getVisibleRecipes().size() && choices.size() < 5; index++) {
             menu.clickMenuButton(player, index);
             if (outputs.add(menu.getSlot(StonecutterMenu.RESULT_SLOT).getItem().getItem())) choices.add(index);
         }

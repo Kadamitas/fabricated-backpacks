@@ -25,8 +25,6 @@ public enum BackpackTier {
     public String id() { return id; }
     public int slots() { return slots; }
     public int upgradeSlots() { return upgradeSlots; }
-    public int columns() { return slots > 81 ? 12 : 9; }
-    public int rows() { return Math.ceilDiv(slots, columns()); }
 
     public static Optional<BackpackTier> byId(String id) {
         return Arrays.stream(values()).filter(tier -> tier.id.equals(id)).findFirst();

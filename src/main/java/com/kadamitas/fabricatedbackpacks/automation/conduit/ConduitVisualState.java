@@ -22,6 +22,7 @@ public record ConduitVisualState(int installedMask, int connectionBits, int endp
     public static int bit(ConduitKind kind, Direction side) { return 1 << (side.ordinal() * 3 + kind.ordinal()); }
     public boolean has(ConduitKind kind) { return (installedMask & (1 << kind.ordinal())) != 0; }
     public boolean connected(ConduitKind kind, Direction side) { return (connectionBits & bit(kind, side)) != 0; }
+    public boolean hasEndpoint(Direction side) { return (endpointBits & (7 << (side.ordinal() * 3))) != 0; }
     public boolean endpoint(ConduitKind kind, Direction side) { return (endpointBits & bit(kind, side)) != 0; }
     public boolean extracting(ConduitKind kind, Direction side) { return (extractBits & bit(kind, side)) != 0; }
     public boolean inserting(ConduitKind kind, Direction side) { return (insertBits & bit(kind, side)) != 0; }

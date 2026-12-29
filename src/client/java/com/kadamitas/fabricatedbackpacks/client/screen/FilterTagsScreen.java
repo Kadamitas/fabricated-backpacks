@@ -1,73 +1,145 @@
 package com.kadamitas.fabricatedbackpacks.client.screen;
 
-import com.kadamitas.fabricatedbackpacks.network.MenuAction;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import com.kadamitas.fabricatedbackpacks.client.screen.BackpackIconButton.Icon;
+import com.kadamitas.fabricatedbackpacks.client.screen.BagButton.Tone;
+import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
+import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
+import com.kadamitas.fabricatedbackpacks.upgrade.FilterTags;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
-/** Explicit registry tag identifiers complement ghost item filtering. */
-public final class FilterTagsScreen extends Screen {
-    private final BackpackScreen parent;
-    private final boolean cookingInput;
-    private EditBox tag;
-    private final ShiftTooltips tooltips = new ShiftTooltips();
-    private int left, top, page;
-    private String fingerprint = "";
+/** Browse the server's synced tags, keeping raw tag IDs available for data packs. */
+public final class FilterTagsScreen extends UpgradePage {
+    private static final List<String> COMMON = List.of("minecraft:water", "minecraft:lava", "minecraft:logs",
+            "minecraft:planks", "minecraft:wool", "minecraft:pickaxes", "minecraft:flowers", "minecraft:coal_ores");
+    private final Map<String, ItemStack> examples = new LinkedHashMap<>();
+    private final BagButton[] rows = new BagButton[4];
+    private final String prefix;
+    private final boolean liquids;
+    private CustomData observed;
+    private List<String> results = List.of();
+    private Set<String> selected = Set.of();
+    private BagButton use, apply, prev, next;
     private String input = "";
-    public FilterTagsScreen(BackpackScreen parent, boolean cookingInput) { super(Component.literal("Filter tags")); this.parent = parent; this.cookingInput = cookingInput; }
-    @Override protected void init() {
-        left = (width - 330) / 2;
-        top = Math.max(4, (height - 236) / 2);
-        tooltips.clear();
-        tag = tooltips.add(addRenderableWidget(new EditBox(font, left + 10, top + 28, 218, 18, Component.literal("Tag identifier"))),
-                "Enter a namespaced item tag such as minecraft:logs. The upgrade matches items belonging to selected tags.");
-        tag.setMaxLength(156); tag.setValue(input); tag.setHint(Component.literal("minecraft:logs")); tag.setResponder(value -> input = value);
-        tooltips.add(button("Add / remove", 232, 28, 88, () -> toggle(input)),
-                "Toggle the entered tag in this upgrade's selected-tag list. Invalid or unnamespaced identifiers are rejected.");
-        List<String> selected = selected();
-        int pages = Math.max(1, Math.ceilDiv(selected.size(), 7));
-        page = Math.clamp(page, 0, pages - 1);
-        for (int row = 0; row < 7 && page * 7 + row < selected.size(); row++) {
-            String id = selected.get(page * 7 + row);
-            tooltips.add(button(id, 10, 60 + row * 20, 310, () -> toggle(id)),
-                    "Remove the selected tag " + id + " from this upgrade's filter.");
+    private int page, pages;
+    private String status = "";
+
+    FilterTagsScreen(UpgradePage parent, boolean cookingInput) {
+        super(parent, parent.kind == UpgradeKind.ADVANCED_PUMP ? "Choose liquid groups" : "Choose item groups");
+        prefix = cookingInput ? "input_" : "";
+        liquids = kind == UpgradeKind.ADVANCED_PUMP;
+        if (liquids) BuiltInRegistries.FLUID.getTags().filter(group -> group.size() > 0).forEach(group ->
+                examples.put(group.key().location().toString(), BuiltInRegistries.ITEM.getValue(group.get(0).value().getBucket()).getDefaultInstance()));
+        else BuiltInRegistries.ITEM.getTags().filter(group -> group.size() > 0).forEach(group ->
+                examples.put(group.key().location().toString(), group.get(0).value().getDefaultInstance()));
+    }
+
+    @Override void buildPage() {
+        observed = null;
+        field(liquids ? "Find water, lava..." : "Find logs, wool...", 12, 46, 190, input, 140,
+                "Search by name or enter the full tag ID.").setResponder(value -> {
+            input = value;
+            page = 0;
+            search();
+        });
+        apply = button("Add tag", 208, 45, 84, null, Tone.PAPER, () -> toggle(query()));
+        use = button("Use groups", 12, 67, 106, Icon.TAG, Tone.TEAL, () -> act(prefix + "use_groups"));
+        for (int i = 0; i < rows.length; i++) {
+            int row = i;
+            rows[i] = button("", 12, 90 + row * 24, FULL, null, Tone.PAPER,
+                    () -> toggle(results.get(page * rows.length + row))).left();
         }
-        tooltips.add(button("<", 10, 207, 28, () -> { page = Math.floorMod(page - 1, pages); rebuildWidgets(); }), "Show the previous page of selected tags.");
-        tooltips.add(button(">", 42, 207, 28, () -> { page = (page + 1) % pages; rebuildWidgets(); }), "Show the next page of selected tags.");
-        tooltips.add(button("Back", 240, 207, 80, this::onClose), "Return to the selected upgrade tab. Tag changes apply immediately.");
-        fingerprint = selected.toString();
-        tooltips.refresh(minecraft);
+        prev = button("Prev page", 12, FOOTER, 65, Icon.PREVIOUS, Tone.PAPER, () -> turn(-1));
+        next = button("Next page", 80, FOOTER, 65, Icon.NEXT, Tone.PAPER, () -> turn(1));
+        button("Back", 156, FOOTER, 136, Icon.PREVIOUS, Tone.DARK, this::onClose);
     }
-    private Button button(String text, int x, int y, int width, Runnable action) {
-        return addRenderableWidget(Button.builder(Component.literal(text), ignored -> action.run()).bounds(left + x, top + y, width, 18).build());
+
+    private void turn(int step) { page = Math.floorMod(page + step, pages); refresh(); }
+    private void toggle(String id) { act(prefix + "tag:" + id); }
+    private String query() { return input.strip().toLowerCase(Locale.ROOT).replaceFirst("^#", ""); }
+    private String name(String id) {
+        var tag = Identifier.tryParse(id);
+        if (tag == null || tag.getPath().isEmpty()) return id;
+        String path = tag.getPath().replace('_', ' ').replace('/', ' ');
+        String fallback = Character.toUpperCase(path.charAt(0)) + path.substring(1);
+        String key = "tag." + (liquids ? "fluid." : "item.") + tag.getNamespace() + "." + tag.getPath().replace('/', '.');
+        String label = Component.translatableWithFallback(key, fallback).getString();
+        return tag.getNamespace().equals("minecraft") ? label : label + " (" + tag.getNamespace() + ")";
     }
-    private List<String> selected() {
-        return parent.getMenu().selected().map(upgrade -> Arrays.stream(parent.getMenu().bag().settings(upgrade).getStringOr(cookingInput ? "input_tags" : "tags", "").split(","))
-                .filter(value -> !value.isBlank()).sorted().toList()).orElse(List.of());
+    private void search() {
+        String query = query();
+        var choices = new ArrayList<>(examples.keySet());
+        for (String id : selected) if (!examples.containsKey(id)) choices.add(id);
+        choices.removeIf(id -> !id.contains(query) && !name(id).toLowerCase(Locale.ROOT).contains(query));
+        choices.sort(Comparator.<String>comparingInt(id -> {
+            if (selected.contains(id)) return -1;
+            int common = COMMON.indexOf(id);
+            return common < 0 ? COMMON.size() : common;
+        }).thenComparing(Comparator.naturalOrder()));
+        results = choices;
+        pages = Math.max(1, Math.ceilDiv(results.size(), rows.length));
+        page = Math.min(page, pages - 1);
+        apply.label(selected.contains(query) ? "Remove tag" : "Add tag")
+                .hint("For a full tag ID, like " + (liquids ? "minecraft:water" : "minecraft:logs"))
+                .active = query.contains(":") && Identifier.tryParse(query) != null && allowed(query);
+        refresh();
     }
-    private void toggle(String value) {
-        ClientPlayNetworking.send(new MenuAction(parent.getMenu().containerId, "upgrade", 0, 0, (cookingInput ? "input_tag:" : "tag:") + value.strip()));
+    private boolean allowed(String id) { return selected.contains(id) || selected.size() < FilterTags.LIMIT; }
+
+    private void refresh() {
+        prev.active = next.active = pages > 1;
+        for (int i = 0; i < rows.length; i++) {
+            int index = page * rows.length + i;
+            rows[i].setVisible(index < results.size());
+            if (index >= results.size()) continue;
+            String id = results.get(index);
+            boolean picked = selected.contains(id);
+            String label = (picked ? "Remove  •  " : "Add  •  ") + name(id);
+            rows[i].item(examples.getOrDefault(id, ItemStack.EMPTY)).icon(picked ? Icon.MINUS : Icon.PLUS)
+                    .label(label).tone(picked ? Tone.TEAL : Tone.PAPER).hint(id).active = allowed(id);
+        }
     }
-    @Override public void tick() {
-        if (minecraft.player == null || minecraft.player.containerMenu != parent.getMenu()) { minecraft.gui.setScreen(null); return; }
-        if (!fingerprint.equals(selected().toString())) rebuildWidgets();
-        else tooltips.refresh(minecraft);
+
+    @Override void updatePage() {
+        var upgrade = menu.selected().orElse(null);
+        if (upgrade == null) return;
+        var state = upgrade.stack().getOrDefault(BagComponents.SETTINGS, CustomData.EMPTY);
+        if (observed == state) return;
+        observed = state;
+        var settings = state.copyTag();
+        selected = FilterTags.read(settings, prefix).ids();
+        boolean active = settings.getStringOr(prefix + "filter_match", "ITEM").equals("TAGS");
+        if (!active) status = "Choose groups, then turn on Use groups.";
+        else if (!selected.isEmpty()) {
+            String fallback = com.kadamitas.fabricatedbackpacks.upgrade.UpgradeFilters.defaultMode(kind, prefix);
+            status = settings.getStringOr(prefix + "filter_mode", fallback).equals("BLOCK")
+                    ? "Skip the groups you picked." : "Use only the groups you picked.";
+        } else if (liquids) status = "Choose a group to move liquid.";
+        else status = settings.getStringOr(prefix + "tag_match", "ANY").equals("ALL")
+                    ? "All groups with no picks matches every item." : "Pick a group for this filter.";
+        use.label(active ? "Groups  •  On" : "Use groups").tone(active ? Tone.TEAL : Tone.GOLD)
+                .hint(active ? "Go back to matching single " + (liquids ? "liquids." : "items.") : "Use your chosen groups for matching.")
+                .active = active || !selected.isEmpty();
+        search();
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(left, top, left + 330, top + 236, 0xffccb996);
-        graphics.outline(left, top, 330, 236, 0xff493326);
-        graphics.text(font, title, left + 10, top + 9, 0xff302a21, false);
-        graphics.text(font, "Click a selected tag to remove it; use Match tags in the tab.", left + 10, top + 50, 0xff493326, false);
-        graphics.text(font, (page + 1) + "/" + Math.max(1, Math.ceilDiv(selected().size(), 7)), left + 78, top + 212, 0xff493326, false);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+
+    @Override void drawPage(GuiGraphicsExtractor g) {
+        label(g, selected.size() == FilterTags.LIMIT ? "List full. Remove a group to add another."
+                : status, 12, 32);
+        label(g, selected.size() + " picked", 127, 73);
+        label(g, "Page " + (page + 1) + "/" + pages, 215, 73);
+        if (results.isEmpty()) centered(g, "No groups found. Try a shorter name.", 129);
     }
-    @Override public void onClose() { minecraft.gui.setScreen(minecraft.player != null && minecraft.player.containerMenu == parent.getMenu() ? parent : null); }
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public boolean isInGameUi() { return true; }
 }

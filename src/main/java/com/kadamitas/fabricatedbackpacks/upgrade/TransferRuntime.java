@@ -26,11 +26,11 @@ public final class TransferRuntime {
                 .anyMatch(node -> node.inventory() == target || node.inventory().identity().equals(target.identity()))) return 0;
         Container source = deposit ? storage : other;
         Container destination = deposit ? other : storage;
+        var filter = UpgradeFilters.matcher(bag, upgrade, bag.settings(upgrade), deposit ? other : null);
         int movedStacks = 0;
         for (int slot = 0; slot < source.getContainerSize(); slot++) {
             ItemStack stack = source.getItem(slot);
-            if (stack.isEmpty() || !source.canTakeItem(destination, slot, stack)
-                    || !UpgradeFilters.matches(bag, upgrade, stack, "", 0, bag.filterSlots(upgrade), false, deposit ? other : null)) continue;
+            if (stack.isEmpty() || !source.canTakeItem(destination, slot, stack) || !filter.test(stack)) continue;
             ItemStack remainder = deposit ? InventoryMoves.insert(destination, stack, false) : UpgradeEngine.insert(bag, stack, false);
             if (remainder.getCount() == stack.getCount()) continue;
             source.setItem(slot, remainder);
@@ -42,18 +42,23 @@ public final class TransferRuntime {
     public static void refill(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level, BlockPos position, LivingEntity carrier) {
         var rules = BackpackConfig.get().upgrades().refill();
         if (level.getGameTime() % rules.interval() != 0) return;
+        var players = ConsumptionRuntime.players(level, position, carrier, rules.range());
+        if (players.isEmpty()) return;
+        int rows = bag.filterSlots(upgrade);
+        var settings = bag.settings(upgrade);
+        var allowed = UpgradeFilters.matcher(bag, upgrade, settings, null);
         Container storage = BackpackTraversal.processingInventory(bag);
-        for (ServerPlayer player : ConsumptionRuntime.players(level, position, carrier, rules.range())) {
-            for (int row = 0; row < bag.filterSlots(upgrade); row++) {
+        for (ServerPlayer player : players) {
+            Inventory inventory = player.getInventory();
+            ItemStack cursor = player.containerMenu.getCarried();
+            for (int row = 0; row < rows; row++) {
                 ItemStack desired = bag.ghost(upgrade, row);
-                if (desired.isEmpty()) continue;
-                Inventory inventory = player.getInventory();
-                ItemStack cursor = player.containerMenu.getCarried();
+                if (desired.isEmpty() || !allowed.test(desired)) continue;
                 int cursorCount = ItemStack.isSameItemSameComponents(cursor, desired) ? cursor.getCount() : 0;
                 int owned = InventoryMoves.count(inventory, desired);
                 int needed = Math.max(0, desired.getMaxStackSize() - Math.min(desired.getMaxStackSize(), owned) - cursorCount);
                 if (needed == 0) continue;
-                String target = upgrade.kind().advanced() ? bag.settings(upgrade).getStringOr("refill_target_" + row, "ANY") : "ANY";
+                String target = upgrade.kind().advanced() ? settings.getStringOr("refill_target_" + row, "ANY") : "ANY";
                 int destination = targetSlot(inventory, desired, target);
                 if (destination < 0) continue;
                 ItemStack present = inventory.getItem(destination);
@@ -81,12 +86,13 @@ public final class TransferRuntime {
             } catch (NumberFormatException invalid) { return -1; }
         }
         if (!target.equals("ANY")) return -1;
+        int empty = -1;
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
             ItemStack present = inventory.getItem(slot);
             if (ItemStack.isSameItemSameComponents(present, desired) && present.getCount() < desired.getMaxStackSize()) return slot;
+            if (empty < 0 && present.isEmpty()) empty = slot;
         }
-        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) if (inventory.getItem(slot).isEmpty()) return slot;
-        return -1;
+        return empty;
     }
 
     /** Advanced pick-block moves an owned item to the selected hand; replacement must fit before either stack changes. */
@@ -98,7 +104,7 @@ public final class TransferRuntime {
             ItemStack source = storage.getItem(slot);
             if (!ItemStack.isSameItemSameComponents(source, desired)
                     || !storage.canTakeItem(player.getInventory(), slot, source)) continue;
-            if (ToolRuntime.swapToHand(bag, player, slot, Math.min(source.getCount(), source.getMaxStackSize()))) return true;
+            if (ToolRuntime.swapFromStorage(storage, player, slot, Math.min(source.getCount(), source.getMaxStackSize()))) return true;
         }
         return false;
     }

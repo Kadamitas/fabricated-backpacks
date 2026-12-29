@@ -36,8 +36,7 @@ public record CaptureLayout(int columns, int slots, Set<Integer> occupied) {
         if (width > columns || height > rows()) return Optional.empty();
         for (int y = 0; y <= rows() - height; y++) {
             for (int x = 0; x <= columns - width; x++) {
-                Rectangle candidate = new Rectangle(x, y, width, height);
-                if (fits(candidate) && cells(candidate).stream().noneMatch(occupied::contains)) return Optional.of(candidate);
+                if (free(x, y, width, height)) return Optional.of(new Rectangle(x, y, width, height));
             }
         }
         return Optional.empty();
@@ -72,21 +71,14 @@ public record CaptureLayout(int columns, int slots, Set<Integer> occupied) {
         return Optional.ofNullable(best);
     }
 
-    public CaptureLayout occupy(Rectangle rectangle) {
-        Set<Integer> cells = cells(rectangle);
-        if (cells.stream().anyMatch(occupied::contains)) throw new IllegalArgumentException("Capture overlaps an occupied slot");
-        Set<Integer> changed = new HashSet<>(occupied);
-        changed.addAll(cells);
-        return new CaptureLayout(columns, slots, changed);
-    }
-
-    /** Release only a rectangle owned by the selected capture; the adapter validates that ID. */
-    public CaptureLayout release(Rectangle rectangle) {
-        Set<Integer> cells = cells(rectangle);
-        if (!occupied.containsAll(cells)) throw new IllegalArgumentException("Capture rectangle is not fully occupied");
-        Set<Integer> changed = new HashSet<>(occupied);
-        changed.removeAll(cells);
-        return new CaptureLayout(columns, slots, changed);
+    // Only materialize the cell set for the selected rectangle, never for each candidate.
+    private boolean free(int x, int y, int width, int height) {
+        for (int row = y; row < y + height; row++) {
+            int start = row * columns + x;
+            if (start + width > slots) return false;
+            for (int slot = start; slot < start + width; slot++) if (occupied.contains(slot)) return false;
+        }
+        return true;
     }
 
     public Set<Integer> cells(Rectangle rectangle) {

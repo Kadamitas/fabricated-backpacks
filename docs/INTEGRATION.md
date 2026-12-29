@@ -1,10 +1,12 @@
 # Item, fluid and energy integration
 
-This document describes the working branch for Minecraft 26.2. These changes
-are not in the existing `v0.5.0-alpha` download. Test outcomes for the exact
-build are recorded in [the revision record](UI_REVISION.md).
+This guide covers **Minecraft Java Edition 26.4.1**. See [verification](VERIFICATION.md) for the checks that ran in each environment.
 
 ## Shared interfaces
+
+The mod uses the same inventory, upgrade, sided-access and routing rules on all four loaders. Use the resource API of the loader your integration targets.
+
+### Fabric and Quilt
 
 | Resource | Placed backpack | Backpack in an item context |
 | --- | --- | --- |
@@ -12,10 +14,18 @@ build are recorded in [the revision record](UI_REVISION.md).
 | Fluids | Fabric `FluidStorage.SIDED` | Fabric `FluidStorage.ITEM` |
 | Energy | Team Reborn `EnergyStorage.SIDED` | Team Reborn `EnergyStorage.ITEM` |
 
-Fabric API supplies the item/fluid interfaces. Team Reborn Energy API 5.0.0 is
-included in the mod JAR. No separate Fabricated Backpacks pipe protocol or
-energy unit is required. See the upstream [Fabric Transfer API](https://wiki.fabricmc.net/tutorial:transfer-api)
-and [Team Reborn Energy contract](https://github.com/TechReborn/Energy/blob/master/src/main/java/team/reborn/energy/api/EnergyStorage.java).
+Fabric requires the matching Fabric API and includes Energy 5.0.0. The [Quilt build](../ports/quilt/README.md) bundles the API modules it uses and Energy. See the upstream [Fabric Transfer API](https://wiki.fabricmc.net/tutorial:transfer-api) and [Team Reborn Energy contract](https://github.com/TechReborn/Energy/blob/master/src/main/java/team/reborn/energy/api/EnergyStorage.java).
+
+### NeoForge and Forge
+
+| Loader | Items and fluids | Power | How a move finishes |
+| --- | --- | --- | --- |
+| NeoForge | `ResourceHandler<ItemResource>`, `ResourceHandler<FluidResource>` | `EnergyHandler` | Uses the caller's native transaction, including nested transfers |
+| Forge | `IItemHandler`, `IFluidHandler`, `IFluidHandlerItem` | `IEnergyStorage` | Simulates, checks the live capability again, then executes the agreed amount |
+
+Both native fluid APIs operate in whole mB. A tank with 1,864 droplets can supply 23 mB and retain the last droplet. A simulation or a transfer too small for one mB leaves the whole amount available. Forge 68 cannot represent every component patch in a fluid stack. The bridge refuses unsupported values to preserve data. Third-party Forge handlers must honor their own simulations. Forge offers no general way to undo an external handler that changes its answer after executing.
+
+### Shared behavior
 
 Item access exposes permitted backpack contents, not its upgrade inventory or
 the backpack item itself. Filters, remembered slots, enhanced stack capacity,
@@ -51,55 +61,38 @@ not private stored quantities. Their amount/capacity are zero; insertion and
 extraction return zero. Query the server for actual amounts and mutations.
 
 Placed batteries push to compatible adjacent receivers, following Team Reborn
-Energy's source-push convention. **External energy output** defaults to On in
+Energy's source-push convention. **Power nearby machines** defaults to On in
 the battery panel. Switch it Off to make that battery an input-only external
-port; this does not erase energy or disable its item charging slots.
+port. Stored power and the charging slots remain available.
 
 The output budget is shared across the six faces for each installed battery
 per server tick. Enabled Inception resource traversal visits nested batteries
-once. Two output-enabled backpack batteries do not continually send energy
-back and forth: make the receiving battery input-only to transfer between them.
+once. To move power between two batteries, set the source conduit to **Pull out** and the other to **Put in**. Make the receiving battery input-only so power flows one way.
 Carried and worn backpacks do not automatically drain into nearby machines.
 
 Tank and battery capacity/rates follow the row count, stack multiplier and
-server configuration. The working branch's [native conduits and steam engine](AUTOMATION.md)
+server configuration. The [native conduits and steam engine](AUTOMATION.md)
 use these public APIs too. Their own routing and throughput limits are configured
 under `automation`; external pipes and machines retain their own rules.
 
 ## Conduit filters and ingredient browsers
 
-The unreleased conduit interface has separate nine-cell item and fluid
-filters for the physically opened face. Off is the default. Allow
-passes only listed registry IDs, so an empty Allow list denies everything.
-Block rejects listed IDs, so an empty Block list allows everything.
-Energy has no type filter. Filters at both ends apply; they select resource
-types without stripping components from transferred item or fluid variants.
+Each plate has nine example slots for items and another nine for liquids. **Off** (`OFF`) is the default. **Only these** (`ALLOW`) passes the listed types and stops everything when empty. **Skip these** (`BLOCK`) rejects the listed types and allows everything when empty. Both ends must permit a transfer. Conduits match registry IDs and keep the transferred stack or liquid's components. Power has no type filter.
 
 The built-in picker searches registered types by name, ID, `@namespace`,
 `#tooltip`, quoted phrase and `-exclusion`. It also lists fluids without
-buckets. Left-click a ghost to search; right-click or Delete clears it.
+buckets. Click a blue square to search. Right-click or press Delete to clear it.
 See [the player guide](AUTOMATION.md#item-and-fluid-filters) for examples.
 
-The optional adapter targets **JEI 30.28.0.191 for Fabric 26.2** through its
-public `IGuiContainerHandler` and `IGhostIngredientHandler` APIs. JEI is neither
-bundled nor a required runtime dependency. Its drag targets use
-`ConduitScreen.acceptItem` / `acceptFluid`, the same server-bound path as the
-built-in picker. The server checks the current menu, its physical face,
-installed conduit type, slot and registered identity before changing a filter.
-Selecting an ingredient does not grant or consume it.
+The optional **JEI 32.5.0.18** adapter for Fabric and NeoForge uses `IGuiContainerHandler` and `IGhostIngredientHandler`. It reserves space around the mod's panels. Conduit targets call `ConduitScreen.acceptItem` or `acceptFluid`, using the same validation as the built-in picker. The server checks the open menu, face, installed type, slot and registered identity.
 
-For fluid ghosts, the adapter accepts JEI fluid ingredients and filled
-containers exposing Fabric `FluidStorage.ITEM`. It only reads a constant copy
-of the container: a Water Bucket selects water without emptying or consuming
-the bucket. A container reporting several different fluid types is not an
-unambiguous selector. These controls configure identities, not transfer amounts.
+In the backpack, drag an item to an item filter or a liquid to an Advanced Pump example. A water bucket can select water without emptying the bucket. For a direct liquid example, the selected variant retains its liquid details. An ambiguous container with several fluids cannot select a single liquid. The Advanced Pump also accepts a registered liquid without a bucket through its own picker. The built-in browser and pickers are available on all four loaders.
 
-Development runtime and test opt-in commands are in
-[Building](BUILDING.md#optional-jei-development-and-tests). This API description
-is not a claim that the new JEI scenario has passed; executed results belong
-in [the automation revision record](AUTOMATION_VERIFICATION.md).
+See [optional JEI checks](BUILDING.md#optional-jei-development-and-tests) and [verification](VERIFICATION.md) for the difference between starting JEI alongside the mod and exercising drag and drop.
 
 ## Carried and equipped backpacks
+
+The following example uses the Fabric API on Fabric or Quilt. For the native loaders use the item capabilities above.
 
 For a held, inventory or cursor item, construct the appropriate Fabric
 `ContainerItemContext` and query `context.find(ItemStorage.ITEM)`,
@@ -131,7 +124,7 @@ lookup. It does not implement Accessories or Trinkets' equipment APIs.
 
 ## Transactions and scope
 
-Use Fabric transactions for transfers. A successful simulated insert/extract
+On Fabric and Quilt, use Fabric transactions for transfers. On NeoForge use native transactions. On Forge check the simulation and execution constraints above. A successful simulated insert/extract
 does not persist unless the enclosing transaction commits. When moving between
 two storages, perform both operations in the same transaction; failed capacity
 or item replacement must leave both sides unchanged. Components and resource

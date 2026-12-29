@@ -2,6 +2,7 @@ package com.kadamitas.fabricatedbackpacks.client.automation;
 
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineBlock;
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineBlockEntity;
+import com.kadamitas.fabricatedbackpacks.client.render.BlockModelParts;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -13,12 +14,13 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Unit;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** Only the wheel, crank, constant-length rod and piston move; the rest is chunk geometry. */
+/** Mechanical linkage and running indicators driven entirely by the public ACTIVE state. */
 final class SteamEngineRenderer implements BlockEntityRenderer<SteamEngineBlockEntity, SteamEngineRenderer.State> {
     private final NativeSteamEngineModel model;
 
@@ -34,6 +36,10 @@ final class SteamEngineRenderer implements BlockEntityRenderer<SteamEngineBlockE
         BlockEntityRenderer.super.extractRenderState(entity, state, partialTick, camera, breaking);
         state.rotation = 180F - entity.getBlockState().getValue(SteamEngineBlock.FACING).toYRot();
         state.phase = entity.crankAngle(partialTick);
+        float drive = entity.drive(partialTick);
+        state.dial = model.dialRest + drive * (.68F - model.dialRest + .085F * (float) Math.sin(2 * state.phase));
+        float heat = drive * (.9F + .1F * (float) Math.sin(state.phase * 3));
+        state.embers = 0xff000000 | ((int) (64 + 191 * heat) << 16) | ((int) (31 + 166 * heat) << 8) | 29;
         double pinX = model.wheelX + model.radius * Math.cos(state.phase);
         double deltaY = model.radius * Math.sin(state.phase);
         state.sliderX = (float) (pinX - Math.sqrt(model.rodLength * model.rodLength - deltaY * deltaY));
@@ -49,6 +55,11 @@ final class SteamEngineRenderer implements BlockEntityRenderer<SteamEngineBlockE
             group(model.wheel, model.wheelX, model.wheelY, model.wheelZ, state.phase, state, poses, collector);
             group(model.rod, state.sliderX, model.wheelY, model.rodZ, state.rodAngle, state, poses, collector);
             group(model.piston, state.sliderX, model.wheelY, model.rodZ, 0, state, poses, collector);
+            group(model.needle, model.dialX, model.dialY, model.dialZ, state.dial, state, poses, collector);
+            for (var grate : model.coals) {
+                collector.submitModel(grate.model(), Unit.INSTANCE, poses, RenderTypes.entityCutout(grate.texture()),
+                        LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, state.embers, null, 0);
+            }
         } finally { poses.popPose(); }
     }
 
@@ -58,16 +69,12 @@ final class SteamEngineRenderer implements BlockEntityRenderer<SteamEngineBlockE
         try {
             poses.translate(x / 16F, y / 16F, z / 16F);
             poses.rotate(Axis.ZP.rotation(angle));
-            for (var group : groups) {
-                collector.submitModel(group.model(), Unit.INSTANCE, poses,
-                        RenderTypes.entityCutout(group.texture()), state.lightCoords, OverlayTexture.NO_OVERLAY, -1, null, 0);
-                if (state.breakProgress != null) collector.submitCrumblingOverlay(group.model(), Unit.INSTANCE, poses,
-                        RenderTypes.entityCutout(group.texture()), state.lightCoords, OverlayTexture.NO_OVERLAY, -1, state.breakProgress);
-            }
+            for (var group : groups) BlockModelParts.submit(collector, poses, state, group.model(), group.texture(), -1);
         } finally { poses.popPose(); }
     }
 
     static final class State extends BlockEntityRenderState {
-        float rotation, phase, sliderX, rodAngle;
+        float rotation, phase, sliderX, rodAngle, dial;
+        int embers;
     }
 }

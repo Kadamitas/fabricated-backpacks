@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.20'
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
     id 'maven-publish'
 }
 
@@ -12,7 +12,7 @@ repositories {
     maven { url = 'https://maven.fabricmc.net/' }
     maven {
         url = 'https://maven.blamejared.com/'
-        content { includeGroup 'mezz.jei' }
+        content { includeGroup 'mezz.jei'; includeGroup 'net.mezzdev.config' }
     }
 }
 
@@ -94,11 +94,24 @@ tasks.named('runGameTest') {
     }
 }
 
+def clientScenario = providers.gradleProperty('clientScenario').getOrElse('full')
+if (clientScenario in ['new_player', 'fixtures']) {
+    def packs = layout.buildDirectory.dir('qa-packs')
+    def generatePacks = tasks.register('generateQaPacks', Exec) {
+        inputs.files('tools/qa_pack.py', 'gradle.properties')
+        outputs.dir(packs)
+        commandLine 'python', 'tools/qa_pack.py'
+    }
+    tasks.named('processGametestResources') {
+        dependsOn generatePacks
+        for (def pack in ['backpack_qa', 'fabricated_qa']) {
+            from(packs.get().dir(pack)) { include 'data/**' }
+        }
+    }
+}
+
 tasks.named('runClientGameTest') {
-    // CI owns a 24-bit Xvfb display. Loom's additional default-depth display
-    // would hide it and can lack the GLX visual required by Minecraft 26.3.
-    useXvfb = false
-    systemProperty 'fabricated.backpacks.clientScenario', providers.gradleProperty('clientScenario').getOrElse('full')
+    systemProperty 'fabricated.backpacks.clientScenario', clientScenario
     systemProperty 'fabricated.backpacks.evidenceRoot', layout.projectDirectory.dir('.codex-local/client-evidence').asFile.absolutePath
 }
 
@@ -115,6 +128,10 @@ tasks.register('runProductionClient', net.fabricmc.loom.task.prod.ClientProducti
     programArgs.addAll('--username', 'BackpackQA', '--width', '1280', '--height', '800')
 }
 
+if (providers.gradleProperty('interopMod').isPresent()) {
+    apply from: 'tools/optional-client.gradle'
+}
+
 tasks.withType(AbstractArchiveTask).configureEach {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
@@ -126,9 +143,9 @@ tasks.withType(Jar).configureEach {
 
 tasks.register('verifyReleaseEvidence', Exec) {
     group = 'verification'
-    description = 'Require fresh build, server and real-client automated evidence; manual testing is owner-waived.'
+    description = 'Require fresh build, server, real-client and manual evidence before bundling a release.'
     dependsOn tasks.named('build')
-    commandLine 'python', 'tools/verify_evidence.py', 'check', '--automated-release'
+    commandLine 'python', 'tools/verify_evidence.py', 'check', '--release'
 }
 
 tasks.register('releaseBundle') {
@@ -146,8 +163,5 @@ tasks.register('releaseBundle') {
             def checksum = java.util.HexFormat.of().formatHex(digest)
             java.nio.file.Files.writeString(destination.resolve("${artifact.fileName}.sha256"), "${checksum}  ${artifact.fileName}\n")
         }
-        def mainName = tasks.named('jar').get().archiveFile.get().asFile.name
-        java.nio.file.Files.copy(layout.projectDirectory.file('build/verification/release.json').asFile.toPath(),
-                destination.resolve("${mainName}.release.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }

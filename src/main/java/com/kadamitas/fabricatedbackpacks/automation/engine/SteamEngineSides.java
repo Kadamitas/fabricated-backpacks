@@ -9,6 +9,8 @@ import java.util.Objects;
 
 /** Immutable two-bit capability flags for each resource and physical face, without stored quantities. */
 public record SteamEngineSides(long bits) {
+    private static final Direction[] SIDES = Direction.values();
+    private static final EngineSideMode[] MODES = EngineSideMode.values();
     private static final long MASK = (1L << 36) - 1;
     public static final SteamEngineSides DEFAULT = new SteamEngineSides(defaultBits());
     public static final Codec<SteamEngineSides> CODEC = Codec.LONG.comapFlatMap(value -> valid(value)
@@ -21,7 +23,7 @@ public record SteamEngineSides(long bits) {
     }
 
     public EngineSideMode mode(ConduitKind kind, Direction side) {
-        return EngineSideMode.values()[(int) ((bits >>> shift(kind, side)) & 3)];
+        return MODES[(int) ((bits >>> shift(kind, side)) & 3)];
     }
 
     public SteamEngineSides with(ConduitKind kind, Direction side, EngineSideMode mode) {
@@ -38,7 +40,7 @@ public record SteamEngineSides(long bits) {
     public boolean allowsOutput(ConduitKind kind, Direction side) { return allows(kind, side, false); }
     private boolean allows(ConduitKind kind, Direction side, boolean input) {
         if (side != null) return input ? mode(kind, side).allowsInput() : mode(kind, side).allowsOutput();
-        for (Direction face : Direction.values())
+        for (Direction face : SIDES)
             if (input ? mode(kind, face).allowsInput() : mode(kind, face).allowsOutput()) return true;
         return false;
     }
@@ -47,13 +49,13 @@ public record SteamEngineSides(long bits) {
     }
     private static boolean valid(long bits) {
         if ((bits & ~MASK) != 0) return false;
-        for (Direction side : Direction.values())
+        for (Direction side : SIDES)
             if (((bits >>> shift(ConduitKind.ENERGY, side)) & 1) != 0) return false;
         return true;
     }
     private static long defaultBits() {
         long result = 0;
-        for (ConduitKind kind : ConduitKind.values()) for (Direction face : Direction.values())
+        for (ConduitKind kind : ConduitKind.values()) for (Direction face : SIDES)
             result |= (long) (kind == ConduitKind.ENERGY ? EngineSideMode.OUTPUT : EngineSideMode.BOTH).ordinal() << shift(kind, face);
         return result;
     }

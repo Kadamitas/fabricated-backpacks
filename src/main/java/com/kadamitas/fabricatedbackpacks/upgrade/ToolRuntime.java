@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 
 /** Swaps owned stacks using complete backpack/player plans, never overwriting a held item. */
 public final class ToolRuntime {
@@ -36,15 +37,8 @@ public final class ToolRuntime {
         InstalledUpgrade upgrade = installed(bag, manual);
         if (upgrade == null || BackpackRegistry.isBackpack(player.getMainHandItem())) return false;
         if (!permits(bag, upgrade, player, manual)) return false;
-        List<Candidate> candidates = new ArrayList<>();
-        Container storage = BackpackTraversal.processingInventory(bag, player);
-        for (int slot = 0; slot < storage.getContainerSize(); slot++) {
-            ItemStack item = storage.getItem(slot);
-            if (item.isEmpty() || BackpackRegistry.isBackpack(item) || !storage.canTakeItem(player.getInventory(), slot, item) || !allowed(bag, upgrade, item)) continue;
-            Score score = blockScore(player.level().getServer(), item, state, manual);
-            if (score != Score.NONE) candidates.add(new Candidate(slot, score));
-        }
-        return choose(bag, player, candidates, blockScore(player.level().getServer(), player.getMainHandItem(), state, manual), manual);
+        MinecraftServer server = player.level().getServer();
+        return choose(bag, upgrade, player, manual, item -> blockScore(server, item, state, manual));
     }
 
     public static boolean forEntity(BagInventory bag, ServerPlayer player, LivingEntity target, boolean manual) {
@@ -52,24 +46,12 @@ public final class ToolRuntime {
         if (upgrade == null || BackpackRegistry.isBackpack(player.getMainHandItem())
                 || (upgrade.kind().advanced() && !bag.settings(upgrade).getBooleanOr("swap_weapons", true))) return false;
         if (!permits(bag, upgrade, player, manual) || !manual && !heldTool(player)) return false;
-        List<Candidate> candidates = new ArrayList<>();
-        Container storage = BackpackTraversal.processingInventory(bag, player);
-        for (int slot = 0; slot < storage.getContainerSize(); slot++) {
-            ItemStack item = storage.getItem(slot);
-            if (item.isEmpty() || BackpackRegistry.isBackpack(item) || !storage.canTakeItem(player.getInventory(), slot, item) || !allowed(bag, upgrade, item)) continue;
-            Score score = weaponScore(player, target, item, manual);
-            if (score != Score.NONE) candidates.add(new Candidate(slot, score));
-        }
-        return choose(bag, player, candidates, weaponScore(player, target, player.getMainHandItem(), manual), manual);
+        return choose(bag, upgrade, player, manual, item -> weaponScore(player, target, item, manual));
     }
 
     private static InstalledUpgrade installed(BagInventory bag, boolean manual) {
         return bag.installedUpgrades().stream().filter(upgrade -> upgrade.kind().family().equals("tool_swapper")
                 && (!manual || upgrade.kind().advanced()) && UpgradeFilters.enabled(bag, upgrade)).findFirst().orElse(null);
-    }
-
-    private static boolean allowed(BagInventory bag, InstalledUpgrade upgrade, ItemStack item) {
-        return !upgrade.kind().advanced() || UpgradeFilters.matches(bag, upgrade, item);
     }
 
     private static boolean permits(BagInventory bag, InstalledUpgrade upgrade, ServerPlayer player, boolean manual) {
@@ -115,28 +97,43 @@ public final class ToolRuntime {
         return new Score(rule == null ? 0 : rule.priority() + 1, sword, damage);
     }
 
-    private static boolean choose(BagInventory bag, ServerPlayer player, List<Candidate> candidates, Score heldScore, boolean manual) {
+    private static boolean choose(BagInventory bag, InstalledUpgrade upgrade, ServerPlayer player, boolean manual,
+                                  Function<ItemStack, Score> scoreItem) {
+        Container storage = BackpackTraversal.processingInventory(bag, player);
+        var filter = upgrade.kind().advanced() ? UpgradeFilters.matcher(bag, upgrade) : null;
+        Score held = manual ? Score.NONE : scoreItem.apply(player.getMainHandItem());
+        List<Candidate> candidates = new ArrayList<>();
+        for (int slot = 0; slot < storage.getContainerSize(); slot++) {
+            ItemStack item = storage.getItem(slot);
+            if (item.isEmpty() || BackpackRegistry.isBackpack(item) || !storage.canTakeItem(player.getInventory(), slot, item)
+                    || filter != null && !filter.test(item)) continue;
+            Score score = scoreItem.apply(item);
+            if (score != Score.NONE && (manual || score.compareTo(held) > 0)) candidates.add(new Candidate(slot, score));
+        }
+        if (candidates.isEmpty()) return false;
         candidates.sort(Comparator.comparing(Candidate::score).reversed().thenComparingInt(Candidate::slot));
-        if (manual && !candidates.isEmpty()) {
+        if (manual) {
             int previous = bag.settings().getIntOr("last_tool_slot", -1);
             int selected = 0;
             for (int index = 0; index < candidates.size(); index++) if (candidates.get(index).slot() == previous) selected = (index + 1) % candidates.size();
             Candidate candidate = candidates.get(selected);
-            if (swapToHand(bag, player, candidate.slot(), 1)) {
+            if (swapFromStorage(storage, player, candidate.slot(), 1)) {
                 bag.updateSettings(tag -> tag.putInt("last_tool_slot", candidate.slot()));
                 return true;
             }
             return false;
         }
         for (Candidate candidate : candidates) {
-            if (candidate.score().compareTo(heldScore) <= 0) break;
-            if (swapToHand(bag, player, candidate.slot(), 1)) return true;
+            if (swapFromStorage(storage, player, candidate.slot(), 1)) return true;
         }
         return false;
     }
 
     public static boolean swapToHand(BagInventory bag, ServerPlayer player, int sourceSlot, int count) {
-        Container storage = BackpackTraversal.processingInventory(bag, player);
+        return swapFromStorage(BackpackTraversal.processingInventory(bag, player), player, sourceSlot, count);
+    }
+
+    static boolean swapFromStorage(Container storage, ServerPlayer player, int sourceSlot, int count) {
         if (sourceSlot < 0 || sourceSlot >= storage.getContainerSize() || count <= 0) return false;
         ItemStack source = storage.getItem(sourceSlot);
         ItemStack held = player.getMainHandItem();

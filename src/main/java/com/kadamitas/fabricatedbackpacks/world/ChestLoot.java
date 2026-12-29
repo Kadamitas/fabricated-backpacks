@@ -4,15 +4,15 @@ import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
-import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.EmptyLootItem;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
-import net.minecraft.world.level.storage.loot.providers.number.ints.ConstantValue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** One extra weighted roll per supported vanilla chest; other mods' pools remain intact. */
 public final class ChestLoot {
@@ -41,21 +41,17 @@ public final class ChestLoot {
             "end_city_treasure", new Roll(90, List.of(outcome("diamond_backpack", 3), outcome("gold_backpack", 5), outcome("advanced_magnet_upgrade", 2))));
 
     private ChestLoot() { }
-    public static void initialize() {
-        LootTableEvents.MODIFY.register((key, builder, source, registries) -> {
-            if (!key.identifier().getNamespace().equals("minecraft")) return;
-            String path = key.identifier().getPath();
-            if (!path.startsWith("chests/")) return;
-            Roll roll = ROLLS.get(path.substring("chests/".length()));
-            if (roll == null) return;
-            // External and experimental datapack replacements keep control of their own tables.
-            if (!BackpackConfig.get().chestLoot() || !source.isBuiltin()) return;
-            LootPool.Builder pool = LootPool.lootPool().setRolls(net.minecraft.core.Holder.direct(new ConstantValue(1)));
-            if (roll.emptyWeight() > 0) pool.add(EmptyLootItem.emptyItem().setWeight(roll.emptyWeight()));
-            for (Outcome outcome : roll.outcomes()) pool.add(LootItem.lootTableItem(item(outcome.item())).setWeight(outcome.weight()));
-            builder.withPool(pool);
-        });
+    public static Optional<LootPool.Builder> pool(Identifier table) {
+        if (!BackpackConfig.get().chestLoot() || !table.getNamespace().equals("minecraft")
+                || !table.getPath().startsWith("chests/")) return Optional.empty();
+        Roll roll = ROLLS.get(table.getPath().substring("chests/".length()));
+        if (roll == null) return Optional.empty();
+        LootPool.Builder pool = LootPool.lootPool();
+        if (roll.emptyWeight() > 0) pool.add(EmptyLootItem.emptyItem().setWeight(roll.emptyWeight()));
+        for (Outcome outcome : roll.outcomes()) pool.add(LootItem.lootTableItem(item(outcome.item())).setWeight(outcome.weight()));
+        return Optional.of(pool);
     }
+
     private static Item item(String id) {
         return BackpackTier.byId(id).map(BackpackRegistry::item)
                 .orElseGet(() -> BackpackRegistry.item(UpgradeKind.byId(id).orElseThrow()));

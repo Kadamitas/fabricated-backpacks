@@ -1,0 +1,67 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '7.0.17'
+}
+
+apply from: '../native.gradle'
+
+// Forge 68 ships Sponge Mixin 0.8.7. Its declared compatibility levels stop below
+// JAVA_25, even on the required Java 25 runtime. Our injections use Java 21 features.
+tasks.named('processResources') {
+    inputs.property 'mixinCompatibility', 'JAVA_21'
+    filesMatching('*.mixins.json') {
+        filter { line -> line.replace('"JAVA_25"', '"JAVA_21"') }
+    }
+}
+
+def mixins = ['fabricated_backpacks.mixins.json', 'fabricated_backpacks.client.mixins.json',
+              'fabricated_backpacks.platform.mixins.json']
+
+minecraft {
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+            systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+            systemProperty 'forge.enabledGameTestNamespaces', 'fabricated_backpacks'
+            mixins.each { config -> args '--mixin.config', config }
+            mods {
+                fabricated_backpacks {
+                    source sourceSets.main
+                    source sourceSets.serverGameTest
+                }
+            }
+        }
+        register('client') {
+            if (project.findProperty('clientSmoke') == 'true') {
+                workingDir = layout.buildDirectory.dir('client-smoke')
+                systemProperty 'fabricated.backpacks.clientSmoke', 'true'
+            }
+        }
+        register('server') { args '--nogui' }
+        register('gameTestServer')
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraftVersion}-${forge_version}")
+    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.5'
+}
+
+tasks.named('jar', Jar) {
+    manifest.attributes('MixinConfigs': mixins.join(','))
+}
+
+// Forge discovers each development launch root separately. The production jars use main alone.
+def developmentMod = tasks.register('prepareDevelopmentMod', Sync) {
+    into layout.buildDirectory.dir('development-mod')
+    from sourceSets.main.output
+    from sourceSets.serverGameTest.output
+}
+sourceSets.main.runtimeClasspath = sourceSets.main.runtimeClasspath
+        .minus(sourceSets.main.output).plus(files(developmentMod.map { it.destinationDir }))

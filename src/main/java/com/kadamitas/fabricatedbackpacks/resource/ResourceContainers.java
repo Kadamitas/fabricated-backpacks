@@ -8,29 +8,34 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
-import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import team.reborn.energy.api.EnergyStorage;
-import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 final class ResourceContainers {
     private ResourceContainers() {}
 
+    private static ContainerStorage activeInputs(BagInventory bag, InstalledUpgrade upgrade) {
+        var slots = bag.upgradeInventory(upgrade);
+        return slots.getItem(0).isEmpty() && slots.getItem(1).isEmpty() ? null : ContainerStorage.of(slots, null);
+    }
+
     static void tank(BagInventory bag, InstalledUpgrade upgrade) {
-        ContainerStorage inventory = ContainerStorage.of(bag.upgradeInventory(upgrade), null);
+        ContainerStorage inventory = activeInputs(bag, upgrade);
+        if (inventory == null) return;
         Storage<FluidVariant> tank = ResourceRuntime.tankStorage(bag, upgrade.slot(), false);
-        ContainerItemContext drain = outputContext(inventory.getSlot(0), inventory.getSlot(2));
-        ContainerItemContext fill = outputContext(inventory.getSlot(1), inventory.getSlot(3));
+        ContainerItemContext drain = ResourceTransfers.outputContext(inventory.getSlot(0), inventory.getSlot(2));
+        ContainerItemContext fill = ResourceTransfers.outputContext(inventory.getSlot(1), inventory.getSlot(3));
         if (!PumpRuntime.sameBag(bag, drain.getItemVariant().toStack())) moveFluid(drain.find(FluidStorage.ITEM), tank);
         if (!PumpRuntime.sameBag(bag, fill.getItemVariant().toStack())) moveFluid(tank, fill.find(FluidStorage.ITEM));
     }
 
     static void battery(BagInventory bag, InstalledUpgrade upgrade) {
-        ContainerStorage inventory = ContainerStorage.of(bag.upgradeInventory(upgrade), null);
+        ContainerStorage inventory = activeInputs(bag, upgrade);
+        if (inventory == null) return;
         BackpackBattery battery = new BackpackBattery(bag, upgrade);
         long rate = BackpackConfig.get().upgrades().battery().transfer(bag.rows(), bag.multiplier());
         ContainerItemContext discharge = ContainerItemContext.ofSingleSlot(inventory.getSlot(0));
@@ -52,11 +57,17 @@ final class ResourceContainers {
         if (moveEnergy(item, battery, Long.MAX_VALUE) == 0) moveEnergy(battery, item, Long.MAX_VALUE);
     }
 
-    static long moveFluid(Storage<FluidVariant> from, Storage<FluidVariant> to) {
-        if (from == null || to == null || from == to) return 0;
+    private static long moveFluid(Storage<FluidVariant> from, Storage<FluidVariant> to) {
+        return moveFluid(from, to, fluid -> true, () -> true);
+    }
+
+    static long moveFluid(Storage<FluidVariant> from, Storage<FluidVariant> to,
+                          Predicate<FluidVariant> filter, BooleanSupplier current) {
+        if (from == null || to == null || from == to || !current.getAsBoolean()) return 0;
         try (Transaction transaction = Transaction.openOuter()) {
-            long moved = StorageUtil.move(from, to, fluid -> true, FluidConstants.BUCKET, transaction);
-            if (moved > 0) transaction.commit();
+            long moved = StorageUtil.move(from, to, filter, FluidConstants.BUCKET, transaction);
+            if (moved <= 0 || !current.getAsBoolean()) return 0;
+            transaction.commit();
             return moved;
         }
     }
@@ -64,29 +75,6 @@ final class ResourceContainers {
     static long moveEnergy(EnergyStorage from, EnergyStorage to, long maximum) {
         if (maximum < 0) throw new IllegalArgumentException("Negative energy transfer");
         if (from == null || to == null || from == to || maximum == 0) return 0;
-        try (Transaction transaction = Transaction.openOuter()) {
-            long available;
-            try (Transaction simulation = transaction.openNested()) {
-                available = from.extract(maximum, simulation);
-            }
-            long inserted = to.insert(available, transaction);
-            if (inserted <= 0 || from.extract(inserted, transaction) != inserted) return 0;
-            transaction.commit();
-            return inserted;
-        }
-    }
-
-    private static ContainerItemContext outputContext(SingleSlotStorage<ItemVariant> input,
-                                                       SingleSlotStorage<ItemVariant> output) {
-        return new ContainerItemContext() {
-            @Override public SingleSlotStorage<ItemVariant> getMainSlot() { return input; }
-            @Override public long insert(ItemVariant variant, long maximum, TransactionContext transaction) {
-                return output.insert(variant, maximum, transaction);
-            }
-            @Override public long insertOverflow(ItemVariant variant, long maximum, TransactionContext transaction) {
-                return output.insert(variant, maximum, transaction);
-            }
-            @Override public List<SingleSlotStorage<ItemVariant>> getAdditionalSlots() { return List.of(output); }
-        };
+        return ResourceTransfers.move(from::extract, to::insert, maximum, () -> true, null);
     }
 }

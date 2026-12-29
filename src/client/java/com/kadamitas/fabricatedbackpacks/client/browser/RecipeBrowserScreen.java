@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.client.browser;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.browser.BrowserQuery;
 import com.kadamitas.fabricatedbackpacks.browser.BrowserTransferResult;
 import com.kadamitas.fabricatedbackpacks.browser.NavigationHistory;
@@ -19,7 +20,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-
 
 import java.util.ArrayList;
 import java.util.List;
@@ -109,7 +109,7 @@ final class RecipeBrowserScreen extends Screen {
         if (ghostSlot >= 0) {
             button(text("set_filter"), rightX + Math.min(108, rightWidth - 77), height - 26, Math.min(77, rightWidth - 108), () -> {
                 if (validContext() && !RecipeBrowserClient.index().item(selected).isEmpty()) {
-                    RecipeBrowserClient.selectGhost(selected, containerId, ghostSlot);
+                    RecipeBrowserClient.selectExample(selected, containerId, ghostSlot, false);
                     onClose();
                 }
             });
@@ -278,13 +278,13 @@ final class RecipeBrowserScreen extends Screen {
     private void choose(ItemStack stack, InputWithModifiers input) {
         if (stack.isEmpty()) return;
         Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (input.hasShiftDown() || input instanceof MouseButtonEvent mouse && mouse.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE) {
+        if (input.hasShiftDown() || input instanceof MouseButtonEvent mouse && mouse.button() == InputConstants.MOUSE_BUTTON_MIDDLE) {
             if (!RecipeBrowserClient.bookmarks().toggleItem(id)) bookmarkLimit();
             refreshItems();
             refreshRecipes();
             return;
         }
-        boolean nextUses = input instanceof MouseButtonEvent mouse && mouse.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+        boolean nextUses = input instanceof MouseButtonEvent mouse && mouse.isRightMouse();
         select(id, nextUses);
     }
 
@@ -368,18 +368,18 @@ final class RecipeBrowserScreen extends Screen {
     }
 
     @Override public boolean keyPressed(KeyEvent event) {
-        if (event.hasControlDown() && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_F) {
+        if (event.hasControlDown() && event.key() == InputConstants.KEY_F) {
             setFocused(search);
             search.setFocused(true);
             return true;
         }
-        if (event.hasAltDown() && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT) { navigateHistory(false); return true; }
-        if (event.hasAltDown() && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT) { navigateHistory(true); return true; }
+        if (event.hasAltDown() && event.key() == InputConstants.KEY_LEFT) { navigateHistory(false); return true; }
+        if (event.hasAltDown() && event.key() == InputConstants.KEY_RIGHT) { navigateHistory(true); return true; }
         if (!search.isFocused()) {
             Identifier item = hoveredItem == null ? selected : hoveredItem;
-            if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_R) { select(item, false); return true; }
-            if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_U) { select(item, true); return true; }
-            if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_B) {
+            if (event.key() == InputConstants.KEY_R) { select(item, false); return true; }
+            if (event.key() == InputConstants.KEY_U) { select(item, true); return true; }
+            if (event.key() == InputConstants.KEY_B) {
                 if (!RecipeBrowserClient.bookmarks().toggleItem(item)) bookmarkLimit();
                 refreshItems();
                 refreshRecipes();
@@ -389,7 +389,8 @@ final class RecipeBrowserScreen extends Screen {
         return super.keyPressed(event);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
         hoveredItem = null;
         graphics.fill(0, 0, width, height, 0xF019252D);
         graphics.fill(5, 33, leftWidth + 11, height - 6, 0xFF24343C);
@@ -424,7 +425,7 @@ final class RecipeBrowserScreen extends Screen {
                 if (mouseX >= rightX + rightWidth - 15 && mouseY < 58) graphics.setTooltipForNextFrame(text("not_unlocked"), mouseX, mouseY);
             }
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
         if (status != null) {
             graphics.fill(5, height - 80, width - 5, height - 54, 0xF0121D26);
             graphics.textWithWordWrap(font, status, 10, height - 76, width - 20, statusError ? 0xFFFFAA87 : 0xFF9CE1C6);
@@ -456,17 +457,18 @@ final class RecipeBrowserScreen extends Screen {
             this.source = source;
         }
         @Override public void onPress(InputWithModifiers input) { choose(source.get(), input); }
-        @Override protected boolean isValidClickButton(MouseButtonInfo mouse) { return mouse.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT || mouse.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE || mouse.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT; }
-        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override protected boolean isValidClickButton(MouseButtonInfo mouse) { return mouse.button() >= InputConstants.MOUSE_BUTTON_LEFT && mouse.button() <= InputConstants.MOUSE_BUTTON_RIGHT; }
+        @Override protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
             ItemStack stack = source.get();
-            graphics.fill(getX(), getY(), getRight(), getBottom(), isHoveredOrFocused() ? 0xFF708B89 : 0xFF13242D);
-            graphics.outline(getX(), getY(), 18, 18, isHoveredOrFocused() ? 0xFFE8C68E : 0xFF42595E);
+            graphics.fill(getX(), getY(), getRight(), getBottom(), (isHovered() || isFocused()) ? 0xFF708B89 : 0xFF13242D);
+            graphics.outline(getX(), getY(), 18, 18, (isHovered() || isFocused()) ? 0xFFE8C68E : 0xFF42595E);
             if (stack.isEmpty()) return;
             Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
             graphics.fakeItem(stack, getX() + 1, getY() + 1);
             graphics.itemDecorations(font, stack, getX() + 1, getY() + 1);
             if (RecipeBrowserClient.bookmarks().containsItem(id)) graphics.fill(getX() + 13, getY() + 1, getX() + 17, getY() + 4, 0xFFFFCF6A);
-            if (isHoveredOrFocused()) {
+            if ((isHovered() || isFocused())) {
                 hoveredItem = id;
                 graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
             }

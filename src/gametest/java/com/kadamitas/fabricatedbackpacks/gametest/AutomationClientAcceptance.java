@@ -1,17 +1,21 @@
 package com.kadamitas.fabricatedbackpacks.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.automation.AutomationRegistry;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitBundleBlockEntity;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitKind;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitMode;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitGeometry;
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineBlock;
+import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineCycle.Status;
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineBlockEntity;
 import com.kadamitas.fabricatedbackpacks.automation.engine.EngineSideMode;
+import com.kadamitas.fabricatedbackpacks.block.BackpackBlock;
 import com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity;
 import com.kadamitas.fabricatedbackpacks.client.automation.ConduitScreen;
 import com.kadamitas.fabricatedbackpacks.client.automation.SteamEngineScreen;
 import com.kadamitas.fabricatedbackpacks.client.automation.SteamEngineSideScreen;
+import com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
@@ -23,7 +27,6 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
@@ -47,7 +50,6 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
@@ -90,26 +92,48 @@ final class AutomationClientAcceptance {
             });
             move(context, world, new Vec3(20.5, 80, -.5));
             checkAutomationTooltips(context);
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_9);
+            context.getInput().pressKey(InputConstants.KEY_9);
             interact(context, ENGINE);
             context.waitForScreen(SteamEngineScreen.class);
+            context.waitFor(client -> ((SteamEngineScreen) client.gui.screen()).getMenu().status() == Status.ADD_WATER);
+            context.getInput().setCursorPos(8, 8);
+            context.waitTicks(2);
+            context.takeScreenshot("automation-engine-add-water");
+            world.getServer().runOnServer(server -> engine(server.overworld()).setItem(
+                    SteamEngineBlockEntity.WATER_REMAINDER, new ItemStack(Items.BUCKET, 16)));
             clickPlayerSlot(context, BUCKET);
             clickSlot(context, SteamEngineBlockEntity.WATER_INPUT);
+            context.waitFor(client -> ((SteamEngineScreen) client.gui.screen()).getMenu().status() == Status.CLEAR_BUCKETS);
+            context.getInput().setCursorPos(8, 8);
+            context.waitTicks(2);
+            context.takeScreenshot("automation-engine-take-buckets");
+            clickSlot(context, SteamEngineBlockEntity.WATER_REMAINDER);
+            clickPlayerSlot(context, BUCKET);
+            check(world.getServer().computeOnServer(server -> player(world).getInventory().getItem(BUCKET).getCount() == 16),
+                    "Clearing the blocked output returns all 16 empty buckets");
+            context.waitFor(client -> ((SteamEngineScreen) client.gui.screen()).getMenu().status() == Status.ADD_FUEL);
+            context.getInput().setCursorPos(8, 8);
+            context.waitTicks(2);
+            context.takeScreenshot("automation-engine-add-fuel");
             clickPlayerSlot(context, FUEL);
             clickSlot(context, SteamEngineBlockEntity.FUEL);
             world.getServer().waitFor(server -> engine(server.overworld()).active() && engine(server.overworld()).snapshot().energy() >= 40);
-            context.waitFor(client -> ((SteamEngineScreen) client.gui.screen()).getMenu().energy() >= 40);
+            context.waitFor(client -> ((SteamEngineScreen) client.gui.screen()).getMenu().energy() >= 40
+                    && ((SteamEngineScreen) client.gui.screen()).getMenu().status() == Status.WORKING);
             check(world.getServer().computeOnServer(server -> engine(server.overworld()).getItem(SteamEngineBlockEntity.WATER_REMAINDER).is(Items.BUCKET)),
                     "The real water container becomes one empty bucket in the engine output slot");
             for (int scale : new int[]{2, 3}) {
                 context.runOnClient(client -> { client.options.guiScale().set(scale); client.resizeGui(); });
                 context.waitTicks(3);
-                checkWidgetsFit(context);
+                context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
                 checkEngineHeading(context, false);
+                context.getInput().setCursorPos(8, 8);
+                context.waitTicks(2);
                 context.takeScreenshot("automation-engine-menu-scale-" + scale);
             }
             clickButton(context, "Engine: On");
             world.getServer().waitFor(server -> !engine(server.overworld()).enabled() && !engine(server.overworld()).active());
+            context.waitFor(client -> ((SteamEngineScreen) client.gui.screen()).getMenu().status() == Status.PAUSED);
             var paused = world.getServer().computeOnServer(server -> engine(server.overworld()).snapshot());
             context.waitTicks(8);
             check(world.getServer().computeOnServer(server -> engine(server.overworld()).snapshot()).equals(paused),
@@ -132,7 +156,7 @@ final class AutomationClientAcceptance {
             move(context, world, new Vec3(21.5, 80, -.5));
             hand(context, world, AutomationRegistry.ITEM_CONDUIT, 2);
             aim(context, new Vec3(21.5, 79.99, 2.5));
-            context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
             world.getServer().waitFor(server -> server.overworld().getBlockEntity(CENTER) instanceof ConduitBundleBlockEntity node && node.installedMask() == 1);
             context.waitFor(client -> client.level.getBlockEntity(CENTER) instanceof ConduitBundleBlockEntity node && node.installedMask() == 1);
             context.waitTicks(6);
@@ -145,11 +169,11 @@ final class AutomationClientAcceptance {
             long beforeBreak = world.getServer().computeOnServer(server -> recoverableConduits(world));
             aim(context, Vec3.atCenterOf(CENTER.east()));
             context.waitFor(client -> client.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(CENTER.east()));
-            context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
             try {
                 world.getServer().waitFor(server -> server.overworld().isEmptyBlock(CENTER.east()), 100);
             } finally {
-                context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+                context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
             }
             check(world.getServer().computeOnServer(server -> recoverableConduits(world)) == beforeBreak + 1,
                     "Actual empty-hand mining returns the single conduit as one recoverable item");
@@ -190,7 +214,7 @@ final class AutomationClientAcceptance {
                     hit.getLocation().subtract(Vec3.atLowerCornerOf(CENTER)), hit.getDirection())
                     .filter(part -> part.side() == Direction.NORTH && part.role() != ConduitGeometry.Role.ENDPOINT).isPresent());
             context.takeScreenshot("automation-disabled-interface-wrench-target");
-            context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
             world.getServer().waitFor(server -> node(server.overworld(), CENTER).mode(ConduitKind.ITEM, Direction.NORTH) == ConduitMode.EXTRACT);
             check(context.computeOnClient(client -> client.gui.screen() == null), "The wrench restores the disabled tube directly without opening a center UI");
             context.waitFor(client -> ((ConduitBundleBlockEntity) client.level.getBlockEntity(CENTER)).visualState()
@@ -206,7 +230,7 @@ final class AutomationClientAcceptance {
             interactInterface(context, CENTER, ConduitKind.FLUID, Direction.SOUTH);
             context.waitForScreen(ConduitScreen.class);
             mode(context, ConduitKind.FLUID, Direction.SOUTH, ConduitMode.EXTRACT);
-            checkWidgetsFit(context);
+            context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
             context.takeScreenshot("automation-conduit-source-controls");
             close(context);
             hand(context, world, Items.AIR, 0);
@@ -241,7 +265,7 @@ final class AutomationClientAcceptance {
             check(world.getServer().computeOnServer(server -> energy(server.overworld(), SINK)) == stoppedOutput[0]
                             && world.getServer().computeOnServer(server -> engine(server.overworld()).snapshot().energy()) > stoppedOutput[1],
                     "Disabling the real engine's east output stops transport while productive work remains stored in the engine");
-            checkWidgetsFit(context);
+            context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
             context.takeScreenshot("automation-engine-east-output-disabled");
             clickButton(context, "Energy: East: Disabled");
             world.getServer().waitFor(server -> energy(server.overworld(), SINK) > stoppedOutput[0], 200);
@@ -265,8 +289,8 @@ final class AutomationClientAcceptance {
             });
             context.waitTicks(3);
             long[] after = world.getServer().computeOnServer(server -> totals(server.overworld()));
-            check(after[2] == before[2] && after[2] == 16, "All16 iron ingots survive end-to-end item routing");
-            check(after[1] > before[1] && (after[1] - before[1]) % 40 == 0, "The running network generates positive whole40-energy engine quanta");
+            check(after[2] == before[2] && after[2] == 16, "All 16 iron ingots survive end-to-end item routing");
+            check(after[1] > before[1] && (after[1] - before[1]) % 40 == 0, "The running network generates positive whole 40-energy engine quanta");
             check(before[0] - after[0] == ((after[1] - before[1]) / 40) * 81,
                     "Every consumed water droplet is accounted for by actual generated energy; transport loses neither resource");
             context.waitFor(client -> !client.level.getBlockState(ENGINE).getValue(SteamEngineBlock.ACTIVE));
@@ -274,8 +298,8 @@ final class AutomationClientAcceptance {
             context.waitTicks(4);
             check(context.computeOnClient(client -> ((SteamEngineBlockEntity) client.level.getBlockEntity(ENGINE)).crankAngle(1)) == stopped,
                     "A paused engine stops the client mechanism without resetting it");
-            return List.of("Native automation: actual Survival item-use installs all3 conduit types into one block, extends a same-type line with exact item consumption, and empty-hand mining returns one recoverable conduit. Actual targeted mining changes a stacked bundle3->2->1 with exactly one matching drop per break, retains the other strands on both server and client, and permits reinstallation.",
-                    "Steam engine: mouse fuel/water slots, empty-bucket remainder, native enabled button, natural generation and paused-work retention, scale2/3 screenshots.",
+            return List.of("Native automation: actual Survival item-use installs all 3 conduit types into one block, extends a same-type line with exact item consumption, and empty-hand mining returns one recoverable conduit. Actual targeted mining changes a stacked bundle 3->2->1 with exactly one matching drop per break, retains the other strands on both server and client, and permits reinstallation.",
+                    "Steam engine: mouse fuel/water slots, empty-bucket remainder, native enabled button, natural generation and paused-work retention, scale 2/3 screenshots.",
                     "Shared network: actual GUI source modes,16 iron ingots and water moved through bundled lanes; engine energy reached an input-only backpack battery with exact water/energy conservation.",
                     "Wrench: a bare center does not open configuration; actual interface clicks open face-bound controls and a wrench restores a disabled tube directly. Engine output was disabled/re-enabled through the actual machine-side screen while generation continued, with an unused disabled face persisted.",
                     "Renderer: natural ACTIVE state advances the client crank and stops it when paused. Screenshots require visual inspection; no performance comparison is claimed.");
@@ -288,7 +312,7 @@ final class AutomationClientAcceptance {
                 player(world).teleportTo(previous.position().x, previous.position().y, previous.position().z);
                 player(world).inventoryMenu.broadcastChanges();
             });
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_1 + previous.selected());
+            context.getInput().pressKey(InputConstants.KEY_1 + previous.selected());
             context.runOnClient(client -> { client.options.setCameraType(camera); client.options.guiScale().set(previousScale); client.resizeGui(); });
         }
     }
@@ -337,12 +361,12 @@ final class AutomationClientAcceptance {
             long[] beforeDrops = world.getServer().computeOnServer(server -> java.util.Arrays.stream(ConduitKind.values())
                     .mapToLong(kind -> recoverableConduits(world, kind)).toArray());
             aimAtConduit(context, position, mined);
-            context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
             try {
                 world.getServer().waitFor(server -> server.overworld().getBlockEntity(position) == originalServer
                         && originalServer.installedMask() == expectedMask, 100);
             } finally {
-                context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+                context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
             }
             context.waitFor(client -> client.level.getBlockEntity(position) instanceof ConduitBundleBlockEntity bundle
                     && bundle.installedMask() == expectedMask);
@@ -364,7 +388,7 @@ final class AutomationClientAcceptance {
         for (ConduitKind restored : List.of(ConduitKind.FLUID, ConduitKind.ITEM)) {
             hand(context, world, AutomationRegistry.conduit(restored), 1);
             aimAtConduit(context, position, ConduitKind.ENERGY);
-            context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
             world.getServer().waitFor(server -> originalServer.has(restored));
             context.waitFor(client -> ((ConduitBundleBlockEntity) client.level.getBlockEntity(position)).has(restored));
             check(world.getServer().computeOnServer(server -> player(world).getMainHandItem().isEmpty()),
@@ -433,12 +457,21 @@ final class AutomationClientAcceptance {
     private static void checkEngineHeading(ClientGameTestContext context, boolean requireClipping) {
         context.runOnClient(client -> {
             var screen = (SteamEngineScreen) client.gui.screen();
-            var origin = UiInspection.container(screen);
-            int left = origin.left(), top = origin.top();
+            var origin = (ContainerScreenAccess) (Object) screen;
+            int left = origin.fabricatedBackpacks$left(), top = origin.fabricatedBackpacks$top();
             var state = new GuiRenderState();
-            screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
+            var graphics = new GuiGraphicsExtractor(client, state, -1, -1);
+            // Minecraft submits the gauges and captions in a separate pass from the title and buttons.
+            screen.extractBackground(graphics);
+            screen.extractRenderState(graphics);
             var runs = new ArrayList<GuiTextRenderState>();
             state.forEachText(runs::add);
+            var labels = runs.stream().map(ConfiguredClientAcceptance::nativeText)
+                    .map(ConfiguredClientAcceptance::plain).toList();
+            for (String key : new String[]{"label.bucket", "label.left", "label.water", "label.energy", "label.empty", "fuel"}) {
+                String label = net.minecraft.network.chat.Component.translatable("automation.fabricated_backpacks." + key).getString();
+                check(labels.contains(label), "Machine slot label must be fully visible: " + label + " in " + labels);
+            }
             var headings = runs.stream().filter(run -> {
                 var point = ConfiguredClientAcceptance.nativeTextOrigin(run);
                 return point.x == left + 8 && point.y == top + 6;
@@ -468,7 +501,7 @@ final class AutomationClientAcceptance {
         context.waitTicks(2);
         context.waitFor(client -> client.player.getPose() == Pose.STANDING);
     }
-    private static void aim(ClientGameTestContext context, Vec3 point) {
+    static void aim(ClientGameTestContext context, Vec3 point) {
         double[] look = context.computeOnClient(client -> {
             Vec3 delta = point.subtract(client.player.getEyePosition());
             return new double[]{Math.toDegrees(Math.atan2(-delta.x, delta.z)), -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z)))};
@@ -479,7 +512,7 @@ final class AutomationClientAcceptance {
     private static void interact(ClientGameTestContext context, BlockPos position) {
         aim(context, Vec3.atCenterOf(position));
         context.waitFor(client -> client.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(position));
-        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitTicks(3);
     }
     static void interactInterface(ClientGameTestContext context, BlockPos position, ConduitKind kind, Direction face) {
@@ -515,7 +548,7 @@ final class AutomationClientAcceptance {
                     ? hit.getBlockPos() + "/" + hit.getDirection() + "/" + hit.getLocation() : client.hitResult));
             throw new AssertionError("Cannot aim at the physical " + kind + " " + face + " interface: " + actual, failure);
         }
-        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitTicks(3);
     }
     private static boolean isInterfaceHit(ClientLevel level, BlockHitResult hit, BlockPos position, ConduitKind kind, Direction face) {
@@ -523,13 +556,8 @@ final class AutomationClientAcceptance {
                 && ConduitGeometry.hitPart(node.visualState(), hit.getLocation().subtract(Vec3.atLowerCornerOf(position)), hit.getDirection())
                 .filter(part -> part.kind() == kind && part.role() == ConduitGeometry.Role.ENDPOINT && part.side() == face).isPresent();
     }
-    private static void close(ClientGameTestContext context) { context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE); context.waitFor(client -> client.gui.screen() == null); }
-    private static void checkWidgetsFit(ClientGameTestContext context) {
-        check(context.computeOnClient(client -> client.gui.screen().children().stream().filter(AbstractWidget.class::isInstance)
-                .map(AbstractWidget.class::cast).filter(widget -> widget.visible).allMatch(widget -> widget.getX() >= 0 && widget.getY() >= 0
-                        && widget.getRight() <= client.gui.screen().width && widget.getBottom() <= client.gui.screen().height)),
-                "Every visible native automation control fits the real GUI viewport");
-    }
+    private static void close(ClientGameTestContext context) { context.getInput().pressKey(InputConstants.KEY_ESCAPE); context.waitFor(client -> client.gui.screen() == null); }
+
     static CompoundTag snapshot(ServerLevel level) {
         CompoundTag tag = new CompoundTag();
         for (int index = 0; index < SAVED.size(); index++) {
@@ -603,7 +631,7 @@ final class AutomationClientAcceptance {
         return storage.getAmount();
     }
     private static SteamEngineBlockEntity engine(ServerLevel level) { return (SteamEngineBlockEntity) level.getBlockEntity(ENGINE); }
-    private static ConduitBundleBlockEntity node(ServerLevel level, BlockPos pos) { return (ConduitBundleBlockEntity) level.getBlockEntity(pos); }
-    private static BackpackBlockEntity backpack(ServerLevel level, BlockPos pos) { return (BackpackBlockEntity) level.getBlockEntity(pos); }
+    static ConduitBundleBlockEntity node(ServerLevel level, BlockPos pos) { return (ConduitBundleBlockEntity) level.getBlockEntity(pos); }
+    static BackpackBlockEntity backpack(ServerLevel level, BlockPos pos) { return (BackpackBlockEntity) level.getBlockEntity(pos); }
     private record Fixture(Vec3 position, int selected, ItemStack hand, ItemStack fuel, ItemStack bucket) {}
 }

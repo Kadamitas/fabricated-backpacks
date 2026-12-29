@@ -1,199 +1,91 @@
 # Building and testing
 
-Target: **Minecraft 26.3, Fabric, Java 25**. The checked-in Gradle wrapper and
-`gradle.properties` define the toolchain and dependency versions.
+For the matching dependency versions and source tags for all three Minecraft releases, see [1.0.1 downloads and builds](RELEASES.md).
 
-The current source targets the 1.0.0 release. Its coordinate comes from
-`gradle.properties` and remains distinct from the immutable historical
-`v0.5.0-alpha` download. Identify a tested build by its exact source and artifact
-hashes; a version change is not a claim that verification has finished.
+Use **Minecraft Java Edition 26.4.1**, a **JDK 25** and **Python 3.11+**. Run the commands from the repository root. On Linux and macOS replace `.\gradlew.bat` with `./gradlew`. The first run downloads dependencies. Each client test needs a graphical session. Keep test worlds separate from personal saves.
 
-## Local build
+## Build all four loaders
 
-Install a Java 25 JDK and make it available to Gradle. On Windows, use
-PowerShell from the repository root:
+For development, run the row for your loader. The `jar` tasks skip unit tests. Quilt uses the Fabric JAR, so you only need to build that once when packaging all four.
 
-```powershell
-java -version
-.\gradlew.bat --version
-.\gradlew.bat build
-```
+| Loader | Commands from the root | Runtime |
+| --- | --- | --- |
+| Fabric | `.\gradlew.bat jar` | Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1 |
+| Quilt | `.\gradlew.bat jar` then `python ports/quilt/build.py` | Quilt Loader 0.30.2 with [the included API modules](../ports/quilt/README.md) |
+| NeoForge | `.\gradlew.bat -p ports/neoforge jar` | NeoForge 26.4.1.5-beta |
+| Forge | `.\gradlew.bat -p ports/forge jar` | Forge 68.0.1 |
 
-On systems with a POSIX shell, use `./gradlew` in place of `gradlew.bat`.
-Gradle may download the configured toolchain and dependencies on the first run.
-Do not point development runs at an existing personal world.
-
-The main artifact for the current coordinate is
-`build/libs/fabricated-backpacks-1.0.0+mc26.3.jar`. The adjacent sources JAR is
-for development and is not installed in Minecraft. The runtime JAR includes
-the configured Team Reborn Energy dependency; Fabric Loader and Fabric API
-remain instance dependencies.
+The Fabric output is in `build/libs/`. Other outputs are in `ports/<loader>/build/libs/`. Sources JARs and test companions are for development. The checker compares game resources across the four builds and rejects test code, wrong versions and Fabric API references in the native builds.
 
 ## Source layout
 
 | Path | Purpose |
 | --- | --- |
-| `src/main/java` | Common/server rules, registries, storage, upgrades, menus and protocol |
-| `src/client/java` | Client screens, recipe browser, geometry and sound |
+| `src/main/java`, `src/client/java` | Shared gameplay and client sources with Fabric entry points |
 | `src/main/resources` | Production metadata, generated assets, recipes and tags |
-| `src/test/java` | Unit, protocol and resource audits |
-| `src/gametest` | Separate server/client acceptance test mod and fixtures |
-| `tools` | Deterministic asset generation and standalone resource tests |
+| `ports/native.gradle`, `ports/shared/src` | Source preparation, common native adapters and cross-loader machine checks |
+| `ports/forge/src`, `ports/neoforge/src` | Loader registration, events, networking, rendering and resource APIs |
+| `ports/quilt` | Quilt packaging, pinned dependencies and isolated test launches |
+| `src/test`, `src/gametest` | Unit cases, server and rendered-client scenarios |
+| `tools` | Assets, verification, multiplayer, optional mod checks and data packs |
 
-Client-only classes must not be loaded by production server entry points.
-The GameTest mod and its fixtures must not appear in the production JAR.
+Edit the original sources. Gradle recreates its prepared port sources under each build directory.
 
-## Deterministic assets
-
-Python 3.10 or newer is sufficient; the asset tools use the standard library.
+## Assets
 
 ```powershell
 python tools/generate_assets.py
 python tools/generate_assets.py --check --review
-python tools/test_assets.py --minecraft-jar '<path to the exact Minecraft 26.3 client JAR>'
+python tools/test_assets.py --minecraft-jar '<path to the Minecraft 26.4.1 client JAR>'
 ```
 
-The exact game JAR check resolves vanilla recipe ingredients and model parents;
-use the matching 26.3 JAR, not a different version. Loom stores its downloaded
-game files in Gradle's cache.
+Edit the [asset pipeline](../tools/ASSET_PIPELINE.md) inputs, including the language files in `tools/assets/`, then regenerate. The manifest tracks input and output hashes. The offline review sheets in `build/reports/asset-audit/` show production textures and geometry. Use the rendered game for final visual checks. The main verification commands find the matching client JAR in Loom's cache.
 
-Edit the generator or its explicit language inputs, not generated files.
-Regenerate after changes to the upgrade catalog,
-`tools/assets/ui_strings.json`, `tools/assets/browser_strings.json` or
-`tools/assets/automation_strings.json`.
-The generated manifest records input and output hashes; a stale manifest is a
-test failure, not something to bypass.
+## Focused checks
 
-Offline review sheets are written to `build/reports/asset-audit`. Their contents
-are rendered from production cuboids and textures. They are not in-game
-screenshots. Geometry, UVs and tint contracts are documented in
-[Asset pipeline](../tools/ASSET_PIPELINE.md).
+For a change to the fittings, use `.\gradlew.bat runClientGameTest --rerun -PclientScenario=connections`. Substitute another scenario below to check a different feature.
 
-## Verification layers
+| Scenario | What to look for |
+| --- | --- |
+| `new_player` | Help, transfer, settings, all upgrade layouts, pump controls and generated machine fixtures |
+| `fixtures` | Only the generated native packs and their in-world checks |
+| `full` then `restart` | Backpack, recipes, appearance, upgrades and machines, then reopen the same world in a separate JVM |
+| `connections` | Running and stopped engines, transfer lights, rotated fittings and lid clearance with a pipe above |
+| `motion` | Record the workbench as numbered `frame-*.png` images with three rendered frames per tick for 60 fps playback |
+| `appearance` | Worn bags with armor, dye and crouching, then placed bags with lid reversal, pocket displays and breaking overlays |
+| `automation` then `automation_restart` | Physical conduit placement, mining, engine controls, routing and reload |
+| `automation_jei` | Add `-PwithJei=true` to exercise real JEI drag targets |
 
-Run each layer explicitly and inspect its output. Avoid simultaneous Gradle
-runs against the same checkout or shared development world.
+Fabric server tests use `.\gradlew.bat runGameTest`. Narrow a debugging run with `-PgameTestFilter="fabricated_backpacks_tests:*jukebox*"`. The full report needs every registered test. Client captures in `build/run/clientGameTest/screenshots/` are transient. The loader run saves each first-use sequence in `build/verification/new-player/<run-id>/`. Full and restart evidence lives under `.codex-local/client-evidence/`.
 
-```powershell
-.\gradlew.bat test
-.\gradlew.bat runGameTest
-.\gradlew.bat runGameTest -PgameTestFilter="fabricated_backpacks_tests:*jukebox*"
-.\gradlew.bat runClientGameTest
-.\gradlew.bat runClientGameTest -PclientScenario=restart
-.\tools\run-multiplayer.ps1
-.\gradlew.bat build
-```
-
-Stop and investigate a failing command before treating later output as a
-release result. The unit-test HTML/XML reports are under
-`build/reports/tests/test` and `build/test-results/test`. Development game
-logs and screenshots live under the configured Loom/Fabric run directories;
-acceptance captures may also be collected under `build/client-evidence`.
-The full client test archives its closed world and expectations under
-`.codex-local/client-evidence`. The `restart` scenario must run in a subsequent
-JVM: it verifies that archived world, equipment, stored items and bookmarks.
-Loom clears the normal test run directory before a new client run, so preserve
-failure logs and screenshots before retrying.
-
-For a focused worn-model iteration, use
-`.\gradlew.bat runClientGameTest -PclientScenario=appearance`. It creates a fresh
-world and records actual rear, armor, dye, and crouch views. This focused run
-does not produce a full-client passing receipt and cannot replace the complete
-client or multiplayer scenarios.
-
-For a conduit/engine change, use the focused automation paths instead of
-walking through unrelated backpack screens:
-
-```powershell
-.\gradlew.bat runClientGameTest -PclientScenario=automation
-.\gradlew.bat runClientGameTest -PclientScenario=automation_restart
-.\tools\run-multiplayer.ps1 -Scenario automation
-```
-
-These exercise actual conduit placement, hand mining, physical interface and
-wrench input, machine-side controls, item/fluid/energy transfers, persistence
-and two real TCP clients. They write separate automation receipts and do not
-claim the full backpack scenario ran. See the
-[automation verification record](AUTOMATION_VERIFICATION.md) for executed results.
+For Forge and NeoForge, run `.\gradlew.bat -p ports/forge runGameTestServer --rerun` and `.\gradlew.bat -p ports/forge runClient --rerun -PclientSmoke=true`, changing the directory for NeoForge. Add `-PwithJei=true` on NeoForge to load JEI. For Quilt prepare with `.\gradlew.bat jar gametestClasses configureClientLaunch`, then use `python ports/quilt/smoke.py` for the server or `python ports/quilt/smoke.py --client` for the client. See [machine test worlds](AUTOMATION.md#try-a-machine-network) to run the generated functions by hand.
 
 ### Optional JEI development and tests
 
-The adapter compiles against JEI's public Fabric API pinned to **31.3.0.17**
-for Minecraft **26.3**. JEI is not embedded in the main JAR and is absent from
-default development/test runtimes. The built-in item/fluid picker works without
-it. Opt in to the actual JEI runtime for a development session or its focused
-drag-and-drop scenario:
+JEI **32.5.0.18** is optional on Fabric and NeoForge. The default build keeps it out of the runtime JAR. The built-in recipe browser and pickers work independently.
 
 ```powershell
 .\gradlew.bat runClient -PwithJei=true
-.\gradlew.bat runClientGameTest -PclientScenario=automation_jei -PwithJei=true
+.\gradlew.bat runClientGameTest --rerun -PclientScenario=automation_jei -PwithJei=true
 ```
 
-Run the normal `automation` scenario without that flag as well. The optional
-scenario targets real JEI search and item/fluid/container ghost dragging, with
-server filter updates and unchanged inventory. Its separate
-`automation-jei-pass.json` receipt is valid only after successful execution;
-listing the command here is not a pass claim or a replacement for the native
-client, restart or multiplayer checks. For a normal installed client, install
-the compatible JEI mod separately only if wanted.
+For an optional Fabric integration JAR, use `.\gradlew.bat checkInteropMod "-PinteropMod=C:\path\to\mod.jar"` to check its declared game compatibility. Use the same property with `runProductionClient --rerun` to try a compatible file. Passing a metadata check alone tells you nothing about resource conservation or side behavior.
 
-### Multiplayer and evidence scope
+### Multiplayer
 
-On macOS/Linux, use Python 3.11 or newer with the configured Java 25 JDK:
-
-```sh
-python3 tools/run_multiplayer.py
-```
-
-This runs the same full two-client scenario, using the same prepared launch
-manifest, argument-file and runtime hashes, actual process IDs, TCP readiness
-and peer reports. `--prepare-only` validates commands without running Minecraft;
-it cannot create passing evidence. The existing PowerShell launcher additionally
-supports the focused automation scenario.
-
-The PowerShell multiplayer launcher prepares both launch commands in one
-Gradle invocation, then starts two separate Minecraft JVMs with different
-usernames and run directories. It requires both processes to finish
-successfully and matching reports from the real TCP session. A server player
-fixture is not a substitute for that check. `-PrepareOnly` validates the launch
-commands without starting Minecraft and never creates a passing result.
-
-| Layer | What it establishes | What it does not establish |
-| --- | --- | --- |
-| Unit/resource tests | Exercised rules, protocol bounds, generated-file hashes and resource structure | Actual GUI or dedicated-server behavior |
-| Server GameTests | Exercised Minecraft inventory, recipe, entity and transfer behavior | Human client interaction or a second real client |
-| Client GameTests | The actual client actions and frames captured by that run | Every upgrade combination or multiplayer scenario |
-| Manual acceptance | The specifically recorded observations | Unrecorded features or blanket compatibility |
-| Profiling | Measurements for a documented workload and environment | Superiority to other software without a fair comparison |
-
-Server connection fixtures are identified as fixtures in the tests. A fixture
-receiving a packet is not evidence that a real client rendered the result.
-Likewise, opening a screen successfully does not establish inventory
-conservation or persistence.
-
-Maintain the build's [Verification record](VERIFICATION.md) with commands,
-toolchain, exact artifact hash, discovered/executed/skipped test counts,
-failures, screenshot paths and remaining acceptance work. Do not replace it
-with a cumulative pass count from earlier edits.
+`python tools/multiplayer.py --scenario full` prepares and starts two clients with separate names and run directories. Use `--scenario automation` for just the machines or `--prepare-only` to check launch commands. The PowerShell wrapper `.\tools\run-multiplayer.ps1` accepts `-Scenario` and `-PrepareOnly`. A successful session needs matching host and guest receipts from the same TCP run.
 
 ## Packaging and release
 
-After source, tools, CI, README and changelog files are final, start a fresh
-verification record.
-Then rerun all required checks; cached reports from an earlier edit do not count:
+For the automated four-loader checks, run `python tools/test_verify_evidence.py` then `python tools/verify_evidence.py loaders`. Add `--clients` to include the UI, restart, JEI and two-player checks. Keep source and build inputs unchanged until the run finishes. The checker compares resources across loaders, writes the JARs and `SHA256SUMS` under `build/loaders/<version>/` and records the results in `build/verification/loaders.json`.
 
-The evidence checker requires **Python 3.11 or newer** and uses only the standard
-library. The asset generator itself also supports Python 3.10.
+For Fabric alone, `python tools/verify_evidence.py run` rebuilds and checks the assets, unit reports, server GameTests and JAR. The `machines` command includes those checks plus the machine client and a separate restart. Its optional flags are `--jei` and `--multiplayer`. These commands each start a new evidence record.
 
-```powershell
-python tools/verify_evidence.py begin
-.\gradlew.bat test build --rerun-tasks
-.\gradlew.bat runGameTest
-.\gradlew.bat runClientGameTest
-.\gradlew.bat runClientGameTest -PclientScenario=restart
-.\tools\run-multiplayer.ps1
-python tools/verify_evidence.py check
-```
+For the four-loader release, run `python tools/verify_evidence.py loaders --clients` followed by `python distribution/bundle.py`. This produces the four installable JARs, Fabric sources, per-loader reports and SHA-256 checksums in `release/<version>/`. Each report separates the shared Fabric gameplay suite from the loader's own server and client checks. This automated scope leaves manual acceptance unset.
+
+## Additional installed-JAR check on Fabric
+
+The optional manual workflow uses the same automated evidence. It can also start with `python tools/verify_evidence.py begin`, a fresh `.\gradlew.bat test runGameTest build --rerun-tasks`, the full client, the restart and full multiplayer. Preserve this record through manual acceptance.
 
 Inspect the built JAR in a separate Minecraft instance with a newly created
 world and no development test mod. Record the exact artifact hash, specific
@@ -217,8 +109,8 @@ Use the task-specific `--rerun` option for every manual launch and restart:
 
 Without this option, Gradle can mark `runProductionClient` as `UP-TO-DATE` and
 finish without starting a JVM. `--rerun` forces the launch task to execute
-without forcing its build dependencies to rerun; do not substitute the global
-`--rerun-tasks` option. Confirm a new Minecraft process/PID and fresh startup
+without forcing its build dependencies to rerun. The global `--rerun-tasks`
+option would repeat the build as well. Confirm a new Minecraft process/PID and fresh startup
 log for the intended JAR. A successful Gradle exit alone is not a launch check.
 
 The task opens an isolated instance under `.codex-local/manual-client`.
@@ -236,21 +128,11 @@ Collect the release artifacts after the recorded checks pass:
 ```
 
 This task writes main/sources JARs and SHA-256 files under
-`release/1.0.0+mc26.3`. It runs `verifyReleaseEvidence`, which requires fresh,
+`release/1.0.1+mc26.4.1`. It runs `verifyReleaseEvidence`, which requires fresh,
 nonempty passing unit/server reports, unchanged source inputs, separate-JVM
 restart evidence, both multiplayer process results and the installed-JAR
 observations. It does not run those client checks for you. Failed, skipped,
 missing or stale evidence blocks the bundle.
-
-The bundle also includes `<main-jar-name>.release.json`, the full passing release
-receipt bound to that JAR's SHA-256. Upload the JAR, checksum, and receipt to the
-corresponding stable GitHub release before manually running **Publish verified
-release to CurseForge**. That workflow checks the receipt and digest before it
-uses the repository's `CURSEFORGE_API_TOKEN` secret and `CURSEFORGE_PROJECT_ID`
-variable. It publishes only the selected loader; it never builds untrusted code
-with the upload token available. Creating a branch or pushing commits does not
-upload a mod. Do not rerun a successful upload: check the reported CurseForge
-file ID first to avoid duplicate files.
 
 Inspect the final JAR contents, metadata and hash. Only production code,
 production resources and declared bundled dependencies belong in it. Test

@@ -2,11 +2,10 @@ package com.kadamitas.fabricatedbackpacks.upgrade;
 
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
-import com.kadamitas.fabricatedbackpacks.config.UpgradeConfig;
+import com.kadamitas.fabricatedbackpacks.config.UpgradeConfig.Shape;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
 import com.kadamitas.fabricatedbackpacks.gameplay.BackpackTraversal;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -16,57 +15,40 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /** Real-recipe compaction, planned against a copy before any live ingredient is removed. */
 public final class CompactingRuntime {
-    public record Shape(int width, int height, String pattern) {
-        public Shape {
-            if (width < 1 || width > 3 || height < 1 || height > 3 || pattern.length() != width * height
-                    || !pattern.matches("[01]+") || pattern.chars().filter(c -> c == '1').count() < 2) {
-                throw new IllegalArgumentException("Compacting shapes must contain 2+ cells within a 3 by 3 grid");
-            }
-        }
-        public int ingredients() { return (int) pattern.chars().filter(c -> c == '1').count(); }
-        public CraftingInput input(ItemStack item) {
-            List<ItemStack> cells = new ArrayList<>(pattern.length());
-            for (int cell = 0; cell < pattern.length(); cell++) cells.add(pattern.charAt(cell) == '1' ? item.copyWithCount(1) : ItemStack.EMPTY);
-            return CraftingInput.of(width, height, cells);
-        }
-    }
-
     private static final Shape TWO = new Shape(2, 2, "1111");
     private static final Shape THREE = new Shape(3, 3, "111111111");
-    private static List<Shape> extraShapes = List.of(new Shape(3, 3, "111101111"));
-    private static Map<Identifier, List<Shape>> overrides = Map.of();
-    private static UpgradeConfig.Compacting configured;
     private CompactingRuntime() { }
-
-    /** Configuration is validated before publication; every recipe must have an exact, remainder-free reverse. */
-    private static void configureShapes(UpgradeConfig.Compacting rules) {
-        if (rules == configured) return;
-        extraShapes = rules.extraShapes().stream().map(shape -> new Shape(shape.width(), shape.height(), shape.pattern())).toList();
-        overrides = rules.itemOverrides().entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
-                entry -> Identifier.parse(entry.getKey()), entry -> entry.getValue().stream()
-                        .map(shape -> new Shape(shape.width(), shape.height(), shape.pattern())).toList()));
-        configured = rules;
-    }
 
     public static int compact(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level, int operationLimit) {
         var rules = BackpackConfig.get().upgrades().compacting();
-        configureShapes(rules);
-        int performed = 0;
-        Container storage = BackpackTraversal.processingInventory(bag);
         int safeLimit = Math.clamp(operationLimit, 0, rules.maximumOperations());
+        if (safeLimit == 0) return 0;
+        Container storage = BackpackTraversal.processingInventory(bag);
+        boolean advanced = upgrade.kind().advanced();
+        List<Shape> defaults = shapes(advanced, List.of(), rules.extraShapes());
+        var filter = UpgradeFilters.matcher(bag, upgrade);
+        int performed = 0;
         while (performed < safeLimit) {
             boolean changed = false;
             for (int slot = 0; slot < storage.getContainerSize(); slot++) {
                 ItemStack candidate = storage.getItem(slot);
-                if (candidate.isEmpty() || !storage.canTakeItem(null, slot, candidate) || !UpgradeFilters.matches(bag, upgrade, candidate)) continue;
-                for (Shape shape : shapes(candidate, upgrade.kind().advanced())) {
-                    if (tryCompact(bag, storage, upgrade, level, candidate, shape)) {
+                if (candidate.isEmpty() || !storage.canTakeItem(null, slot, candidate) || !filter.test(candidate)) continue;
+                var custom = rules.itemOverrides().isEmpty() ? null
+                        : rules.itemOverrides().get(BuiltInRegistries.ITEM.getKey(candidate.getItem()).toString());
+                int available = -1;
+                for (Shape shape : custom == null ? defaults : shapes(advanced, custom, rules.extraShapes())) {
+                    int required = shape.ingredients();
+                    if (candidate.getCount() < required) {
+                        if (available < 0) available = InventoryMoves.count(storage, candidate);
+                        if (available < required) continue;
+                    }
+                    if (tryCompact(storage, level, candidate, shape, required)) {
                         changed = true;
                         performed++;
                         break;
@@ -79,20 +61,21 @@ public final class CompactingRuntime {
         return performed;
     }
 
-    private static List<Shape> shapes(ItemStack item, boolean advanced) {
-        List<Shape> result = new ArrayList<>();
-        List<Shape> custom = overrides.get(BuiltInRegistries.ITEM.getKey(item.getItem()));
-        if (custom != null) result.addAll(custom);
+    private static List<Shape> shapes(boolean advanced, List<Shape> custom, List<Shape> extraShapes) {
+        var result = new LinkedHashSet<>(custom);
         if (advanced) result.add(THREE);
         result.add(TWO);
         result.addAll(extraShapes);
-        int max = advanced ? 3 : 2;
-        return result.stream().filter(shape -> shape.width() <= max && shape.height() <= max).distinct().toList();
+        if (!advanced) result.removeIf(shape -> shape.width() > 2 || shape.height() > 2);
+        return List.copyOf(result);
     }
 
-    private static boolean tryCompact(BagInventory bag, Container storage, InstalledUpgrade upgrade, ServerLevel level, ItemStack candidate, Shape shape) {
-        if (InventoryMoves.count(storage, candidate) < shape.ingredients()) return false;
-        CraftingInput input = shape.input(candidate);
+    private static boolean tryCompact(Container storage, ServerLevel level, ItemStack candidate, Shape shape, int required) {
+        List<ItemStack> cells = new ArrayList<>(shape.pattern().length());
+        for (int cell = 0; cell < shape.pattern().length(); cell++) {
+            cells.add(shape.pattern().charAt(cell) == '1' ? candidate.copyWithCount(1) : ItemStack.EMPTY);
+        }
+        CraftingInput input = CraftingInput.of(shape.width(), shape.height(), cells);
         Optional<RecipeHolder<CraftingRecipe>> selected = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level);
         if (selected.isEmpty()) return false;
         CraftingRecipe recipe = selected.get().value();
@@ -100,9 +83,9 @@ public final class CompactingRuntime {
         if (result.isEmpty() || ItemStack.isSameItem(result, candidate)) return false;
         List<ItemStack> remainders = recipe.getRemainingItems(input);
         if (remainders.stream().anyMatch(stack -> !stack.isEmpty())) return false;
-        if (!reversible(level, candidate, result, shape.ingredients())) return false;
+        if (!reversible(level, candidate, result, required)) return false;
         List<ItemStack> plan = InventoryMoves.snapshot(storage);
-        if (!InventoryMoves.removeExact(storage, plan, candidate, shape.ingredients())) return false;
+        if (!InventoryMoves.removeExact(storage, plan, candidate, required)) return false;
         if (!InventoryMoves.insertIntoPlan(storage, plan, result, false).isEmpty()) return false;
         InventoryMoves.commit(storage, plan);
         return true;

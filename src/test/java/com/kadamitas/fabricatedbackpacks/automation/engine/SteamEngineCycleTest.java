@@ -32,6 +32,10 @@ class SteamEngineCycleTest {
                 new SteamEngineState(81, Long.MAX_VALUE, 73, 100, true)}) {
             var result = SteamEngineCycle.step(state, LIMITS, 20_000, true);
             assertSame(state, result.state());
+            assertEquals(!state.enabled() ? SteamEngineCycle.Status.PAUSED
+                    : state.waterDroplets() < 81 ? SteamEngineCycle.Status.ADD_WATER
+                    : state.waterDroplets() > LIMITS.waterCapacity() ? SteamEngineCycle.Status.DRAIN_WATER
+                    : SteamEngineCycle.Status.POWER_FULL, result.status());
             assertFalse(result.generated());
             assertFalse(result.consumeFuel());
         }
@@ -39,8 +43,12 @@ class SteamEngineCycleTest {
 
     @Test void remainderSpaceMattersOnlyWhenAnotherFuelItemWouldBeConsumed() {
         var before = new SteamEngineState(162, 0, 0, 0, true);
-        assertSame(before, SteamEngineCycle.step(before, LIMITS, 20_000, false).state());
-        assertSame(before, SteamEngineCycle.step(before, LIMITS, 0, true).state());
+        var blocked = SteamEngineCycle.step(before, LIMITS, 20_000, false);
+        var empty = SteamEngineCycle.step(before, LIMITS, 0, true);
+        assertSame(before, blocked.state());
+        assertSame(before, empty.state());
+        assertEquals(SteamEngineCycle.Status.CLEAR_OUTPUT, blocked.status());
+        assertEquals(SteamEngineCycle.Status.ADD_FUEL, empty.status());
         var burning = new SteamEngineState(162, 0, 1, 20_000, true);
         var result = SteamEngineCycle.step(burning, LIMITS, 0, false);
         assertTrue(result.generated());

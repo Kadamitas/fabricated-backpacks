@@ -15,6 +15,10 @@ public final class BackpackIconButton extends Button {
         TRANSFER_UP("....#..../...###.../..#####../.#######./...###.../...###.../...###.../...###.../........."),
         TRANSFER_DOWN("........./...###.../...###.../...###.../...###.../.#######./..#####../...###.../....#...."),
         SORT_ORDER("..#####../.##...##./.##...##./.#######./.##...##./.##...##./.##...##./.##...##./........."),
+        HELP("..#####../.##...##./......##./.....##../....##.../....#..../........./....#..../....#...."),
+        DROP("....#..../...###.../...###.../..#####../.###..##./.####.##./.#######./..#####../...###..."),
+        BOOK("####.####/#..###..#/#...#...#/#...#...#/#...#...#/#...#...#/#...#...#/####.####/....#...."),
+        BAG("...###.../..#...#../.#######./.#.....#./##.###.##/##.....##/##.###.##/##.....##/.#######."),
         PLUS("........./...###.../...###.../.#######./.#######./.#######./...###.../...###.../........."),
         MINUS("........./........./........./.#######./.#######./.#######./........./........./........."),
         POWER("....#..../..#.#.#../.##.#.##./##..#..##/##..#..##/##.....##/.##...##./..#####../...###..."),
@@ -49,6 +53,12 @@ public final class BackpackIconButton extends Button {
         IGNORE_COMPONENTS(componentsGlyph(true));
         private final int[][] spans;
         private final int[][] coloredSpans;
+        int size() { return coloredSpans == null ? 9 : 14; }
+        public void paint(GuiGraphicsExtractor g, int x, int y, int tint) {
+            for (int[] span : coloredSpans == null ? spans : coloredSpans)
+                g.fill(x + span[0], y + span[1], x + span[0] + span[2], y + span[1] + 1,
+                        coloredSpans == null ? tint : span[3]);
+        }
         Icon(int[] pixels) {
             spans = new int[0][];
             coloredSpans = colorRuns(pixels);
@@ -85,10 +95,9 @@ public final class BackpackIconButton extends Button {
     }
     public BackpackIconButton setSelected(boolean value) { selected = value; return this; }
     public BackpackIconButton setEmbedded(boolean value) { embedded = value; return this; }
-    public boolean isSelected() { return selected; }
-    public boolean isAutomaticTooltip() { return automaticTooltip; }
     public BackpackIconButton setIcon(Icon value) { icon = Objects.requireNonNull(value); return this; }
     public Icon getIcon() { return icon; }
+    public boolean usesAutomaticTooltip() { return automaticTooltip; }
     /** Keep the accessible message while allowing a screen to own contextual tooltip visibility. */
     public BackpackIconButton setAutomaticTooltip(boolean value) {
         automaticTooltip = value;
@@ -100,9 +109,9 @@ public final class BackpackIconButton extends Button {
         super.setMessage(label);
         if (automaticTooltip) setTooltip(Tooltip.create(label));
     }
-    @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override protected void extractContents(GuiGraphicsExtractor g) {
         if (alpha <= 0 || getWidth() <= 2 || getHeight() <= 2) return;
-        boolean hot = active && isHoveredOrFocused();
+        boolean hot = active && (isHovered() || isFocused());
         int fill, light, dark, edge;
         if (!active) {
             fill = 0xFF6F6256; light = 0xFF968773; dark = 0xFF493D33; edge = 0xFF33291F;
@@ -170,7 +179,7 @@ public final class BackpackIconButton extends Button {
         };
         int light = fade(active ? color : 0xFFAA9783), shadow = fade(0xFF3C2418);
         for (int[] span : icon.spans) g.fill(x + span[0] + 1, y + span[1] + 1, x + span[0] + span[2] + 1, y + span[1] + 2, shadow);
-        for (int[] span : icon.spans) g.fill(x + span[0], y + span[1], x + span[0] + span[2], y + span[1] + 1, light);
+        icon.paint(g, x, y, light);
     }
     // Original fourteen-pixel symbols, assembled once into horizontal color runs.
     private static int[] filterBadge(boolean allow) {

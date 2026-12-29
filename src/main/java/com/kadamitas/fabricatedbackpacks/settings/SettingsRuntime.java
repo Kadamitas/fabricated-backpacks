@@ -1,9 +1,7 @@
 package com.kadamitas.fabricatedbackpacks.settings;
 
-import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
+import com.kadamitas.fabricatedbackpacks.platform.attachment.Attachments;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -14,6 +12,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -31,40 +30,62 @@ import java.util.WeakHashMap;
 
 /** Private per-player settings and bounded, permission-checked settings-pack export. */
 public final class SettingsRuntime {
-    public static final AttachmentType<CustomData> PLAYER_SETTINGS = AttachmentRegistry.create(BackpackRegistry.id("player_settings"),
-            builder -> builder.initializer(() -> CustomData.EMPTY).persistent(CustomData.CODEC).copyOnDeath());
     private static final Set<String> PREFERENCES = Set.of("memory_components", "keep_tab", "keep_search", "shift_into_tab", "share_access", "sort_order");
     private static final int MAX_TEMPLATES = 32;
     private static final int MAX_BYTES = 128 * 1024;
+    // Each write replaces the immutable attachment. Keep large template bodies out of hot preference reads.
+    private record Preferences(CustomData source, CompoundTag defaults, List<String> names) {}
+    private static final Map<ServerPlayer, Preferences> PREFERENCES_BY_PLAYER = new WeakHashMap<>();
+    private static final Map<ResourceManager, List<String>> PACK_NAMES = new WeakHashMap<>();
     private static final Map<ServerPlayer, Preview> PREVIEWS = new WeakHashMap<>();
     private record Preview(String bagIdentity, String name, SettingsTemplate template) {}
     private SettingsRuntime() {}
-    public static void initialize() {}
 
     public static boolean validName(String name) { return name != null && name.matches("[A-Za-z0-9][A-Za-z0-9 _-]{0,47}"); }
-    private static CompoundTag playerData(ServerPlayer player) { return player.getAttachedOrElse(PLAYER_SETTINGS, CustomData.EMPTY).copyTag(); }
+    private static CompoundTag playerData(ServerPlayer player) { return Attachments.getSettings(player).copyTag(); }
+
+    private static Preferences preferences(ServerPlayer player) {
+        var source = Attachments.getSettings(player);
+        var cached = PREFERENCES_BY_PLAYER.get(player);
+        if (cached == null || cached.source() != source) {
+            var data = source.copyTag();
+            cached = new Preferences(source, data.getCompoundOrEmpty("defaults"),
+                    data.getCompoundOrEmpty("templates").keySet().stream().sorted().toList());
+            PREFERENCES_BY_PLAYER.put(player, cached);
+        }
+        return cached;
+    }
 
     public static CompoundTag effective(BagInventory bag, ServerPlayer player) {
-        CompoundTag result = playerData(player).getCompoundOrEmpty("defaults").copy();
-        bag.settings().entrySet().forEach(entry -> result.put(entry.getKey(), entry.getValue().copy()));
+        var result = preferences(player).defaults().copy();
+        bag.settings().entrySet().forEach(entry -> result.put(entry.getKey(), entry.getValue()));
         return result;
     }
     public static CustomData view(BagInventory bag, ServerPlayer player) {
         CompoundTag result = effective(bag, player);
+        boolean defaultShare = preferences(player).defaults().getBooleanOr("share_access", false);
+        result.putBoolean("ui_default_share", defaultShare);
+        result.putBoolean("ui_export", player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
         ListTag names = new ListTag();
         names(player).forEach(name -> names.add(StringTag.valueOf(name)));
         result.put("template_names", names);
+        var name = bag.stack().get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        result.putString("ui_name", name == null ? "" : name.getString(256));
         Preview preview = PREVIEWS.get(player);
         if (preview != null && preview.bagIdentity().equals(bag.identity())) {
+            result.putBoolean("ui_preview_share", preview.template().main().copyTag().getBooleanOr("share_access", defaultShare));
             result.putString("template_preview", preview.name() + ": " + preview.template().memory().entries().size()
-                    + " memory slots, " + preview.template().upgrades().size() + " upgrade settings");
+                    + " saved spots, " + preview.template().upgrades().size() + " upgrade settings");
         }
         return CustomData.of(result);
     }
     public static List<String> names(ServerPlayer player) {
-        List<String> names = new ArrayList<>(playerData(player).getCompoundOrEmpty("templates").keySet().stream().sorted().toList());
-        player.level().getServer().getResourceManager().listResources("backpack_settings", id -> id.getPath().endsWith(".snbt")).keySet().stream()
-                .sorted().map(id -> id.getNamespace() + ":" + id.getPath().substring("backpack_settings/".length(), id.getPath().length() - 5)).forEach(names::add);
+        List<String> names = new ArrayList<>(preferences(player).names());
+        // A data-pack reload replaces this manager, so new packs are visible without a scan per click.
+        names.addAll(PACK_NAMES.computeIfAbsent(player.level().getServer().getResourceManager(), resources ->
+                resources.listResources("backpack_settings", id -> id.getPath().endsWith(".snbt")).keySet().stream()
+                        .sorted().map(id -> id.getNamespace() + ":" + id.getPath().substring("backpack_settings/".length(), id.getPath().length() - 5))
+                        .toList()));
         return List.copyOf(names);
     }
     public static boolean action(BagInventory bag, ServerPlayer player, String action, int value, String text) {
@@ -94,7 +115,7 @@ public final class SettingsRuntime {
                 case "defaults_save" -> {
                     CompoundTag data = playerData(player);
                     data.put("defaults", SettingsTemplate.select(effective(bag, player), PREFERENCES));
-                    player.setAttached(PLAYER_SETTINGS, CustomData.of(data));
+                    Attachments.setSettings(player, CustomData.of(data));
                     tell(player, "Saved your backpack defaults.");
                 }
                 case "defaults_use" -> bag.updateSettings(tag -> PREFERENCES.forEach(tag::remove));
@@ -104,8 +125,9 @@ public final class SettingsRuntime {
                     if (!templates.contains(text) && templates.size() >= MAX_TEMPLATES) { tell(player, "At most 32 personal templates are allowed."); return false; }
                     var encoded = SettingsTemplate.CODEC.encodeStart(RegistryOps.create(NbtOps.INSTANCE, player.registryAccess()), SettingsTemplate.capture(bag)).getOrThrow();
                     if (encoded.sizeInBytes() > MAX_BYTES) { tell(player, "Template is too large."); return false; }
+                    PREVIEWS.remove(player);
                     templates.put(text, encoded); data.put("templates", templates);
-                    player.setAttached(PLAYER_SETTINGS, CustomData.of(data));
+                    Attachments.setSettings(player, CustomData.of(data));
                     tell(player, "Saved settings template: " + text);
                 }
                 case "template_load" -> {
@@ -122,8 +144,9 @@ public final class SettingsRuntime {
                 case "template_delete" -> {
                     if (!validName(text)) return false;
                     CompoundTag data = playerData(player), templates = data.getCompoundOrEmpty("templates");
+                    PREVIEWS.remove(player);
                     templates.remove(text); data.put("templates", templates);
-                    player.setAttached(PLAYER_SETTINGS, CustomData.of(data));
+                    Attachments.setSettings(player, CustomData.of(data));
                     tell(player, "Removed personal template: " + text);
                 }
                 case "template_export" -> {
@@ -137,7 +160,7 @@ public final class SettingsRuntime {
             return true;
         } catch (RuntimeException | IOException exception) {
             com.kadamitas.fabricatedbackpacks.FabricatedBackpacks.LOGGER.warn("Settings operation {} failed: {}", action, exception.getMessage());
-            tell(player, "Settings operation failed; existing data was not replaced.");
+            tell(player, "Could not finish that settings change.");
             return false;
         }
     }
@@ -155,7 +178,7 @@ public final class SettingsRuntime {
         if (resource.isEmpty()) return null;
         try (var stream = resource.get().open()) {
             byte[] bytes = stream.readNBytes(MAX_BYTES + 1);
-            if (bytes.length > MAX_BYTES) throw new IOException("Template exceeds128KiB");
+            if (bytes.length > MAX_BYTES) throw new IOException("Template exceeds 128 KiB");
             return SettingsTemplate.CODEC.parse(ops, TagParser.parseCompoundFully(new String(bytes, StandardCharsets.UTF_8))).getOrThrow();
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException exception) { throw new IOException("Invalid template SNBT", exception); }
     }
@@ -166,7 +189,7 @@ public final class SettingsRuntime {
         if (!pack.startsWith(root) || Files.exists(pack)) throw new IOException("Export pack already exists; choose a new name");
         for (Path ancestor = root; ancestor != null; ancestor = ancestor.getParent()) if (Files.isSymbolicLink(ancestor)) throw new IOException("Symbolic-link export paths are not supported");
         String encoded = SettingsTemplate.CODEC.encodeStart(RegistryOps.create(NbtOps.INSTANCE, player.registryAccess()), template).getOrThrow().toString();
-        if (encoded.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw new IOException("Template exceeds128KiB");
+        if (encoded.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw new IOException("Template exceeds 128 KiB");
         Path content = pack.resolve("data/fabricated_backpacks/backpack_settings");
         Files.createDirectories(content);
         var format = net.minecraft.SharedConstants.getCurrentVersion().packVersion(net.minecraft.server.packs.PackType.SERVER_DATA);

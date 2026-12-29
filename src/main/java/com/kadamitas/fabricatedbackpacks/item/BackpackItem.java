@@ -61,9 +61,8 @@ public final class BackpackItem extends BlockItem {
             }
             return InteractionResult.SUCCESS;
         }
-        var target = player instanceof ServerPlayer && player.isShiftKeyDown()
-                ? BackpackBlockEntity.interactionTarget(context.getLevel().getBlockEntity(context.getClickedPos()), player) : null;
-        if (player instanceof ServerPlayer serverPlayer && player.isShiftKeyDown() && target != null
+        if (player instanceof ServerPlayer serverPlayer && player.isShiftKeyDown()
+                && context.getLevel().getBlockEntity(context.getClickedPos()) instanceof net.minecraft.world.Container target
                 && target.stillValid(player) && context.getLevel().mayInteract(player, context.getClickedPos())
                 && !com.kadamitas.fabricatedbackpacks.config.RuleMatchers.block(clicked,
                         com.kadamitas.fabricatedbackpacks.config.BackpackConfig.get().storage().blockedInteractions())) {
@@ -80,6 +79,8 @@ public final class BackpackItem extends BlockItem {
         return use(context.getLevel(), player, context.getHand());
     }
     @Override protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
+        // Vanilla now applies raw block-entity data after placement. Only our typed components may restore state.
+        if (context.getItemInHand().has(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA)) return false;
         boolean placed = super.placeBlock(context, state);
         if (placed && context.getLevel().getBlockEntity(context.getClickedPos()) instanceof BackpackBlockEntity backpack) {
             ItemStack placedStack = context.getItemInHand().copyWithCount(1);
@@ -88,17 +89,6 @@ public final class BackpackItem extends BlockItem {
             backpack.setStack(placedStack);
         }
         return placed;
-    }
-    @Override public InteractionResult place(BlockPlaceContext context) {
-        // 26.3 applies block-entity data through a static method, so remove that
-        // component during placement instead of allowing it to replace live storage.
-        ItemStack stack = context.getItemInHand();
-        var data = stack.remove(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);
-        try {
-            return super.place(context);
-        } finally {
-            if (data != null) stack.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, data);
-        }
     }
     @Override public java.util.Optional<net.minecraft.world.inventory.tooltip.TooltipComponent> getTooltipImage(ItemStack stack) {
         return java.util.Optional.of(BackpackTooltip.from(stack));

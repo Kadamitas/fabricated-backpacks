@@ -17,8 +17,9 @@ abstract class ConduitMiningPredictionMixin {
 
     // Keep the BE until the server confirms its new lanes or final removal. Deleting it predictively
     // can discard the authoritative lane packet before the normal block-change acknowledgement arrives.
+    // All loaders look up the replacement fluid immediately before removing the block.
     @Inject(method = "destroyBlock", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"),
+            target = "Lnet/minecraft/world/level/Level;getFluidState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/FluidState;"),
             cancellable = true)
     private void fabricatedBackpacks$retainConduitUntilConfirmed(BlockPos position, CallbackInfoReturnable<Boolean> result) {
         if (minecraft.level != null && minecraft.level.getBlockState(position).getBlock() instanceof ConduitBundleBlock)

@@ -1,11 +1,11 @@
 package com.kadamitas.fabricatedbackpacks.client.render;
 
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.equipment.BackpackEquipment;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockTintsFactory;
 import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRenderEvents;
@@ -29,6 +29,10 @@ public final class BackpackRendering {
 
     private BackpackRendering() {}
 
+    public static BlockEntityRendererProvider<BackpackBlockEntity, BackpackBlockRenderer.State> renderer() {
+        return BackpackBlockRenderer::new;
+    }
+
     public static void initialize() {
         if (initialized) return;
         initialized = true;
@@ -39,7 +43,6 @@ public final class BackpackRendering {
             colors.add(BackpackVisualState.color(stack, 0));
             colors.add(BackpackVisualState.color(stack, 1));
         }, blocks);
-        BlockEntityRendererRegistry.register(BackpackRegistry.BLOCK_ENTITY, BackpackBlockRenderer::new);
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, registration, context) -> {
             if (renderer instanceof AvatarRenderer<?> avatar) {
                 registration.register(new BackpackRenderLayer(avatar, NativeBackpackModel.load(context.getResourceManager())));
@@ -47,8 +50,15 @@ public final class BackpackRendering {
         });
         // A cape intersects the pack's straps and rear shell; show it again as
         // soon as the independent backpack slot is empty.
-        LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(state ->
-                !((FabricRenderState) state).getDataOrDefault(WORN, BackpackVisualState.EMPTY).present());
+        LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(state -> !visual(state).present());
+    }
+
+    static BackpackVisualState visual(AvatarRenderState state) {
+        return ((FabricRenderState) state).getDataOrDefault(WORN, BackpackVisualState.EMPTY);
+    }
+
+    static BackpackDisplayState display(AvatarRenderState state) {
+        return ((FabricRenderState) state).getData(DISPLAY);
     }
 
     public static void capture(Avatar avatar, AvatarRenderState state) {

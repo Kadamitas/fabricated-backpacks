@@ -31,8 +31,8 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
-import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
@@ -90,6 +90,7 @@ public final class ResourceGameTests {
     private static Block energyReceiver;
     private record Endpoint(Level level, BlockPos position) {}
     private static final Map<Endpoint, Receiver> RECEIVERS = new HashMap<>();
+    private static final Set<Endpoint> REPLACED_DURING_PERMISSION = new HashSet<>();
 
     private ResourceGameTests() {}
 
@@ -115,7 +116,11 @@ public final class ResourceGameTests {
             receiver.queried.add(direction);
             return direction == receiver.face ? receiver.storage : null;
         }, energyReceiver);
-        PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, entity) -> !PROTECTED_POSITIONS.contains(position));
+        PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, entity) -> {
+            if (REPLACED_DURING_PERMISSION.remove(new Endpoint(level, position)))
+                level.setBlock(position, Blocks.STONE.defaultBlockState(), 3);
+            return !PROTECTED_POSITIONS.contains(position);
+        });
     }
 
     private static final class TestEnergyCell extends Item implements SimpleEnergyItem {
@@ -286,41 +291,37 @@ public final class ResourceGameTests {
     }
 
     private static void indexedVoidAdmission(GameTestHelper helper) {
-        BlockPos position = helper.absolutePos(new BlockPos(4, 2, 2));
-        BagInventory seed = BackpackTestSupport.bag(BackpackTier.LEATHER, UpgradeKind.VOID);
+        var position = helper.absolutePos(new BlockPos(4, 2, 2));
+        var seed = BackpackTestSupport.bag(BackpackTier.LEATHER, UpgradeKind.VOID);
         var upgrade = BackpackTestSupport.upgrade(seed, 0);
         seed.setFilter(upgrade, 0, new ItemStack(Items.DIRT));
         seed.updateSettings(upgrade, state -> state.putString("void_mode", "ALWAYS"));
-        BackpackBlockEntity entity = place(helper, position, seed);
-        BagInventory bag = entity.inventory();
-        Storage<ItemVariant> lookup = ItemStorage.SIDED.find(helper.getLevel(), position, Direction.NORTH);
-        helper.assertTrue(lookup instanceof SlottedStorage<?>, "The placed backpack exposes the real slotted item API");
-        SlottedStorage<ItemVariant> handler = (SlottedStorage<ItemVariant>) lookup;
+        var bag = place(helper, position, seed).inventory();
+        var lookup = ItemStorage.SIDED.find(helper.getLevel(), position, Direction.NORTH);
+        helper.assertTrue(lookup instanceof SlottedStorage<?>, "A placed bag exposes slotted item storage");
+        var handler = (SlottedStorage<ItemVariant>) lookup;
+        var dirt = ItemVariant.of(Items.DIRT);
         try (Transaction transaction = Transaction.openOuter()) {
-            helper.assertValueEqual(handler.getSlot(0).insert(ItemVariant.of(Items.DIRT), 7, transaction), 7L,
-                    "Indexed item insertion honors ALWAYS void admission");
+            helper.assertValueEqual(handler.getSlot(0).insert(dirt, 7, transaction), 7L,
+                    "Indexed insertion accepts matching items in ALWAYS mode");
             transaction.commit();
         }
-        helper.assertValueEqual(BackpackTestSupport.count(bag, Items.DIRT), 0,
-                "ALWAYS void does not leak the discarded item into the selected physical slot");
+        helper.assertValueEqual(BackpackTestSupport.count(bag, Items.DIRT), 0, "ALWAYS discards the accepted items");
         bag.updateSettings(BackpackTestSupport.upgrade(bag, 0), state -> state.putString("void_mode", "STORAGE_OVERFLOW"));
         bag.setItem(0, new ItemStack(Items.STONE, 64));
         try (Transaction transaction = Transaction.openOuter()) {
-            helper.assertValueEqual(handler.getSlot(0).insert(ItemVariant.of(Items.DIRT), 7, transaction), 0L,
-                    "A blocked indexed slot cannot void items while another physical slot has room");
-            helper.assertValueEqual(handler.getSlots().get(1).insert(ItemVariant.of(Items.DIRT), 7, transaction), 7L,
-                    "The requested empty slot accepts overflow-mode input normally");
+            helper.assertValueEqual(handler.getSlot(0).insert(dirt, 7, transaction), 0L,
+                    "A blocked slot cannot void items that fit elsewhere");
+            helper.assertValueEqual(handler.getSlots().get(1).insert(dirt, 7, transaction), 7L,
+                    "The requested empty slot accepts the items");
         }
-        helper.assertValueEqual(BackpackTestSupport.count(bag, Items.DIRT), 0,
-                "Aborted indexed admission and capacity probes leave all physical slots unchanged");
+        helper.assertValueEqual(BackpackTestSupport.count(bag, Items.DIRT), 0, "Aborting restores every slot");
         try (Transaction transaction = Transaction.openOuter()) {
-            helper.assertValueEqual(handler.getSlot(1).insert(ItemVariant.of(Items.DIRT), 7, transaction), 7L,
-                    "The empty physical slot accepts all seven items");
+            helper.assertValueEqual(handler.getSlot(1).insert(dirt, 7, transaction), 7L, "The empty slot still accepts seven items");
             transaction.commit();
         }
-        helper.assertTrue(bag.getItem(1).is(Items.DIRT), "Committed indexed insertion keeps its physical slot identity");
-        helper.assertValueEqual(bag.getItem(1).getCount(), 7, "Committed indexed insertion conserves the accepted count");
-        helper.assertValueEqual(bag.getItem(0).getCount(), 64, "Indexed admission never rewrites the unrelated full slot");
+        BackpackTestSupport.assertStack(helper, bag.getItem(1), Items.DIRT, 7, "The selected slot retains the committed items");
+        BackpackTestSupport.assertStack(helper, bag.getItem(0), Items.STONE, 64, "The blocked slot stays unchanged");
     }
 
     public static void sharedItemAndEquipmentApis(GameTestHelper helper) {
@@ -947,8 +948,10 @@ public final class ResourceGameTests {
             }
             ServerPlayer player = BackpackTestSupport.player(helper);
             int notifications = receivers.stream().mapToInt(value -> value.neighborUpdates).sum();
+            receivers.forEach(receiver -> receiver.queried.clear());
             helper.assertTrue(UpgradeEngine.action(entity.inventory(), 0, "external_output", player), "The battery's server action switches automatic output off");
             tickPlaced(helper, entity);
+            helper.assertTrue(receivers.stream().allMatch(receiver -> receiver.queried.isEmpty()), "Input-only batteries skip receiver lookups");
             helper.assertTrue(receivers.stream().mapToInt(value -> value.neighborUpdates).sum() > notifications, "Changed support notifies neighboring cable/machine blocks");
             helper.assertTrue(retained.supportsInsertion() && !retained.supportsExtraction(), "A retained port becomes input-only without changing the inventory identity");
             helper.assertValueEqual(ResourceRuntime.batteryStored(entity.inventory(), 0), 800L, "Switching output off leaves stored energy untouched");
@@ -957,6 +960,7 @@ public final class ResourceGameTests {
             notifications = receivers.stream().mapToInt(value -> value.neighborUpdates).sum();
             tickPlaced(helper, entity);
             helper.assertFalse(retained.supportsInsertion() || retained.supportsExtraction(), "Removing the last battery invalidates an existing port's capabilities");
+            helper.assertTrue(receivers.stream().allMatch(receiver -> receiver.queried.isEmpty()), "A bag without batteries skips receiver lookups");
             helper.assertTrue(receivers.stream().mapToInt(value -> value.neighborUpdates).sum() > notifications, "Capability removal also notifies neighboring blocks");
             entity.inventory().upgrades().setItem(0, detached);
             tickPlaced(helper, entity);
@@ -1052,13 +1056,25 @@ public final class ResourceGameTests {
         helper.assertValueEqual(tank(pumping).getAmount(), 0L, "Output mode returns the bucket to the adjacent handler");
 
         ServerPlayer player = BackpackTestSupport.player(helper);
+        checkPumpFilters(helper, player, position, placed);
         BagInventory handPump = bag(UpgradeKind.TANK, UpgradeKind.ADVANCED_PUMP);
         handPump.updateSettings(upgrade(handPump, 1), state -> state.putBoolean("handlers", false));
-        handPump.setFilter(upgrade(handPump, 1), 0, new ItemStack(Items.LAVA_BUCKET));
+        handPump.setFilter(upgrade(handPump, 1), 0, new ItemStack(Items.DIRT));
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
         ResourceRuntime.tick(handPump, helper.getLevel(), position, player);
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "A non-fluid ghost cannot turn off the pump filter");
+        handPump.setFilter(upgrade(handPump, 1), 1, new ItemStack(Items.LAVA_BUCKET));
+        resetPump(handPump);
+        ResourceRuntime.tick(handPump, helper.getLevel(), position, player);
         helper.assertValueEqual(tank(handPump).getAmount(), 0L, "Advanced fluid filters reject a different held fluid");
-        handPump.setFilter(upgrade(handPump, 1), 0, new ItemStack(Items.WATER_BUCKET));
+        handPump.setFilter(upgrade(handPump, 1), 1, new ItemStack(Items.WATER_BUCKET));
+        UpgradeEngine.action(handPump, 1, "filter_mode", player);
+        resetPump(handPump);
+        ResourceRuntime.tick(handPump, helper.getLevel(), position, player);
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET) && tank(handPump).getAmount() == 0,
+                "Skip these rejects the selected held liquid before any item exchange");
+        UpgradeEngine.action(handPump, 1, "filter_mode", player);
+        UpgradeEngine.action(handPump, 1, "filter_mode", player);
         resetPump(handPump);
         ResourceRuntime.tick(handPump, helper.getLevel(), position, player);
         helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "Advanced pump exchanges the actual held bucket");
@@ -1069,6 +1085,62 @@ public final class ResourceGameTests {
         helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "Advanced output fills the player's actual hand");
         helper.assertValueEqual(tank(handPump).getAmount(), 0L, "Held round trip conserves its bucket");
         helper.succeed();
+    }
+
+    private static void checkPumpFilters(GameTestHelper helper, ServerPlayer player, BlockPos position, BackpackBlockEntity placed) {
+        BagInventory pump = bag(UpgradeKind.TANK, UpgradeKind.ADVANCED_PUMP);
+        var selected = upgrade(pump, 1);
+        pump.updateSettings(selected, state -> state.putBoolean("hands", false));
+        pump.setFilter(selected, 0, new ItemStack(Items.LAVA_BUCKET));
+        ResourceRuntime.tick(pump, helper.getLevel(), position, player);
+        helper.assertValueEqual(tank(pump).getAmount(), 0L, "Water does not match lava by liquid type");
+        UpgradeEngine.action(pump, 1, "filter_match", player);
+        resetPump(pump);
+        ResourceRuntime.tick(pump, helper.getLevel(), position, player);
+        helper.assertValueEqual(tank(pump).getAmount(), FluidConstants.BUCKET, "Same mod accepts water and lava from Minecraft");
+        UpgradeEngine.action(pump, 1, "filter_match", player);
+        UpgradeEngine.action(pump, 1, "tag:minecraft:water", player);
+        UpgradeEngine.action(pump, 1, "tag:minecraft:lava", player);
+        UpgradeEngine.action(pump, 1, "tag_match", player);
+        resetPump(pump);
+        ResourceRuntime.tick(pump, helper.getLevel(), position, player);
+        helper.assertValueEqual(tank(pump).getAmount(), FluidConstants.BUCKET, "Requiring both liquid tags stops the second transfer");
+        UpgradeEngine.action(pump, 1, "tag_match", player);
+        resetPump(pump);
+        ResourceRuntime.tick(pump, helper.getLevel(), position, player);
+        helper.assertValueEqual(tank(pump).getAmount(), 2 * FluidConstants.BUCKET, "Either fluid tag allows the remaining water");
+        helper.assertValueEqual(tank(placed.inventory()).getAmount(), 0L, "Tag matching removes exactly what arrived");
+
+        UpgradeEngine.action(pump, 1, "filter_mode", player);
+        UpgradeEngine.action(pump, 1, "filter_mode", player);
+        ResourceRuntime.action(pump, 1, "direction", player);
+        resetPump(pump);
+        ResourceRuntime.tick(pump, helper.getLevel(), position, player);
+        helper.assertValueEqual(tank(placed.inventory()).getAmount(), FluidConstants.BUCKET, "Match tanks sends only an existing liquid");
+        var strict = bag(UpgradeKind.TANK, UpgradeKind.ADVANCED_PUMP);
+        var filter = upgrade(strict, 1);
+        strict.updateSettings(filter, state -> state.putBoolean("hands", false));
+        strict.setFilter(filter, 0, new ItemStack(Items.WATER_BUCKET));
+        var named = FluidVariant.of(Fluids.WATER, DataComponentPatch.builder()
+                .set(DataComponents.CUSTOM_NAME, Component.literal("Spring water")).build());
+        helper.assertTrue(ResourceRuntime.setFluidFilter(strict, 1, 0, named) && strict.ghost(filter, 0).isEmpty(),
+                "A liquid choice replaces the container in the same pump cell");
+        var copied = bag(UpgradeKind.TANK, UpgradeKind.ADVANCED_PUMP);
+        com.kadamitas.fabricatedbackpacks.settings.SettingsTemplate.capture(strict).apply(copied);
+        helper.assertTrue(ResourceRuntime.fluidFilter(copied, 1, 0).equals(named), "Saved pump filters keep liquid details");
+        strict.setFilter(filter, 0, new ItemStack(Items.WATER_BUCKET));
+        helper.assertTrue(ResourceRuntime.fluidFilter(strict, 1, 0).isBlank(), "A new container replaces the pump liquid choice");
+        ResourceRuntime.setFluidFilter(strict, 1, 0, WATER);
+        var custom = bag(UpgradeKind.TANK);
+        fill(tank(custom), named, FluidConstants.BUCKET);
+        placed.setStack(custom.stack());
+        ResourceRuntime.tick(strict, helper.getLevel(), position, player);
+        helper.assertValueEqual(tank(strict).getAmount(), 0L, "A fresh pump compares liquid components");
+        UpgradeEngine.action(strict, 1, "match_components", player);
+        resetPump(strict);
+        ResourceRuntime.tick(strict, helper.getLevel(), position, player);
+        helper.assertTrue(tank(strict).getResource().equals(named) && tank(strict).getAmount() == FluidConstants.BUCKET,
+                "Relaxing the comparison allows the transfer without stripping components");
     }
 
     public static void pumpWorld(GameTestHelper helper) {
@@ -1083,11 +1155,27 @@ public final class ResourceGameTests {
             state.putBoolean("handlers", false);
             state.putBoolean("world", true);
         });
+        bag.setFilter(upgrade(bag, 1), 0, new ItemStack(Items.WATER_BUCKET));
+        UpgradeEngine.action(bag, 1, "filter_mode", player);
+        ResourceRuntime.tick(bag, helper.getLevel(), position, player);
+        helper.assertTrue(helper.getLevel().getFluidState(source).isSource() && tank(bag).getAmount() == 0,
+                "A blocked world source is left in place");
+        UpgradeEngine.action(bag, 1, "filter_mode", player);
+        UpgradeEngine.action(bag, 1, "filter_mode", player);
+        resetPump(bag);
         PROTECTED_POSITIONS.add(source);
         try { ResourceRuntime.tick(bag, helper.getLevel(), position, player); }
         finally { PROTECTED_POSITIONS.remove(source); }
         helper.assertTrue(helper.getLevel().getFluidState(source).isSource(), "Protection event veto leaves world source untouched");
         helper.assertValueEqual(tank(bag).getAmount(), 0L, "Protection veto cannot copy source fluid into a tank");
+        Endpoint replaced = new Endpoint(helper.getLevel(), source);
+        REPLACED_DURING_PERMISSION.add(replaced);
+        resetPump(bag);
+        try { ResourceRuntime.tick(bag, helper.getLevel(), position, player); }
+        finally { REPLACED_DURING_PERMISSION.remove(replaced); }
+        helper.assertTrue(helper.getLevel().getBlockState(source).is(Blocks.STONE), "Pump preserves a replacement made by a protection callback");
+        helper.assertValueEqual(tank(bag).getAmount(), 0L, "A replaced source cannot supply a bucket");
+        helper.getLevel().setBlock(source, Blocks.WATER.defaultBlockState(), 3);
         fill(tank(bag), WATER, FluidAmount.dropletsForMb(39_500));
         resetPump(bag);
         ResourceRuntime.tick(bag, helper.getLevel(), position, player);

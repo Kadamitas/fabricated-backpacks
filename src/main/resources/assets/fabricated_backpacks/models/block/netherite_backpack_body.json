@@ -953,7 +953,7 @@
             16,
             16
           ],
-          "texture": "#body",
+          "texture": "#pocket",
           "tintindex": 0
         },
         "up": {
@@ -1312,7 +1312,7 @@
             16,
             16
           ],
-          "texture": "#body",
+          "texture": "#pocket",
           "tintindex": 0
         },
         "west": {

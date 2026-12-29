@@ -4,7 +4,7 @@ import com.kadamitas.fabricatedbackpacks.domain.Playlist;
 import com.kadamitas.fabricatedbackpacks.network.JukeboxAudio;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
-import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -46,7 +46,6 @@ public final class JukeboxRuntime {
     private record Key(MinecraftServer server, String bag, int slot) { }
     private static final Map<Key, Session> SESSIONS = new HashMap<>();
     private static SoundBridge sound;
-    private static boolean trackingHooksRegistered;
 
     private static final class Session {
         final String soundIdentity;
@@ -89,11 +88,6 @@ public final class JukeboxRuntime {
 
     public static void setSoundBridge(SoundBridge bridge) {
         sound = Objects.requireNonNull(bridge);
-        if (!trackingHooksRegistered) {
-            EntityTrackingEvents.STOP_TRACKING.register((entity, listener) -> trackingChanged(entity, listener, true));
-            EntityTrackingEvents.START_TRACKING.register((entity, listener) -> trackingChanged(entity, listener, false));
-            trackingHooksRegistered = true;
-        }
     }
     public static boolean isDisc(ItemStack item) { return !item.isEmpty() && JukeboxSong.fromStack(item).isPresent(); }
 
@@ -172,7 +166,9 @@ public final class JukeboxRuntime {
     }
 
     private static void refreshDiscs(Session session) {
-        List<ItemStack> current = discSnapshot(session.bag.upgradeInventory(session.upgrade));
+        Container inventory = session.bag.upgradeInventory(session.upgrade);
+        if (sameDiscs(inventory, session.discs)) return;
+        List<ItemStack> current = discSnapshot(inventory);
         Set<Integer> changed = new HashSet<>();
         for (int slot = 0; slot < current.size(); slot++) {
             if (slot >= session.discs.size() || !ItemStack.matches(current.get(slot), session.discs.get(slot))) changed.add(slot);
@@ -182,6 +178,14 @@ public final class JukeboxRuntime {
         session.playlist = session.playlist.updateSlots(current.size(), occupied(current), changed, session.random);
         session.discs = current;
         if (playing && !session.playlist.playing()) stop(session);
+    }
+
+    private static boolean sameDiscs(Container inventory, List<ItemStack> discs) {
+        if (inventory.getContainerSize() != discs.size()) return false;
+        for (int slot = 0; slot < discs.size(); slot++) {
+            if (!ItemStack.matches(inventory.getItem(slot), discs.get(slot))) return false;
+        }
+        return true;
     }
 
     private static List<ItemStack> discSnapshot(Container inventory) {
@@ -230,14 +234,14 @@ public final class JukeboxRuntime {
         Set<ServerPlayer> candidates = new HashSet<>();
         var carrier = entityId < 0 ? null : level.getEntity(entityId);
         if (carrier != null) {
-            candidates.addAll(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(carrier));
+            candidates.addAll(PlayerLookup.tracking(carrier));
             if (carrier instanceof ServerPlayer owner) candidates.add(owner);
-        } else if (entityId < 0) candidates.addAll(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(level, position));
+        } else if (entityId < 0) candidates.addAll(PlayerLookup.tracking(level, position));
         return candidates.stream().filter(player -> player.level() == level
                 && player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(position)) <= 128 * 128).toList();
     }
 
-    private static void trackingChanged(Entity entity, ServerPlayer listener, boolean stopped) {
+    public static void trackingChanged(Entity entity, ServerPlayer listener, boolean stopped) {
         for (Session session : SESSIONS.values()) {
             if (session.level != entity.level() || session.entityId != entity.getId() || !session.playlist.playing()) continue;
             // A client discards a moving sound when its carrier is removed. Even a
@@ -302,10 +306,10 @@ public final class JukeboxRuntime {
     public static void stopUpgrade(BagInventory bag, int slot, MinecraftServer server) {
         Session removed = SESSIONS.remove(new Key(server, bag.identity(), slot));
         if (removed != null) {
-            InstalledUpgrade current = bag.installedUpgrades().stream().filter(upgrade -> upgrade.slot() == slot
-                    && bag.settings(upgrade).getStringOr("jukebox_identity", "").equals(removed.upgradeIdentity)).findFirst().orElse(null);
-            if (current != null) { removed.bag = bag; removed.upgrade = current; }
-            stop(removed, current != null);
+            InstalledUpgrade current = bag.upgradeAt(slot);
+            boolean same = current != null && bag.settings(current).getStringOr("jukebox_identity", "").equals(removed.upgradeIdentity);
+            if (same) { removed.bag = bag; removed.upgrade = current; }
+            stop(removed, same);
         }
     }
 

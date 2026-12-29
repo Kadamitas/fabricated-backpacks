@@ -1,5 +1,11 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "dial_pivot": [
+    5.6,
+    12.48,
+    5.86
+  ],
+  "dial_rest": -0.7853981633974483,
   "coordinate_system": "model pixels; +Y up; engine front -Z; wheel axis +Z",
   "atlas_size": [
     64,
@@ -14,12 +20,14 @@
   "rod_length": 5.0,
   "rod_z": 3.0,
   "phase_units": "radians",
-  "animation": "client ACTIVE ticks only; hold phase while stopped",
+  "animation": "ACTIVE drives the crank, dial, fire and exhaust. The crank holds its last angle at rest.",
   "material_textures": {
     "iron": "fabricated_backpacks:entity/automation/engine_iron",
     "brass": "fabricated_backpacks:entity/automation/engine_brass",
     "dark": "fabricated_backpacks:entity/automation/engine_dark",
-    "firebox": "fabricated_backpacks:entity/automation/engine_firebox"
+    "firebox": "fabricated_backpacks:entity/automation/engine_firebox",
+    "paint": "fabricated_backpacks:entity/automation/engine_paint",
+    "embers": "fabricated_backpacks:entity/automation/engine_embers"
   },
   "groups": {
     "body": [
@@ -96,12 +104,12 @@
       {
         "name": "boiler_vertical",
         "from": [
-          1.5,
+          1.53,
           4.25,
           9.007359
         ],
         "to": [
-          8.25,
+          8.22,
           10.25,
           11.492641
         ],
@@ -110,12 +118,12 @@
       {
         "name": "boiler_chamfer_0",
         "from": [
-          1.5,
+          1.56,
           8.31066,
           10.68934
         ],
         "to": [
-          8.25,
+          8.19,
           9.553301,
           13.174621
         ],
@@ -134,12 +142,12 @@
       {
         "name": "boiler_chamfer_1",
         "from": [
-          1.5,
+          1.56,
           8.31066,
           7.325379
         ],
         "to": [
-          8.25,
+          8.19,
           9.553301,
           9.81066
         ],
@@ -158,12 +166,12 @@
       {
         "name": "boiler_chamfer_2",
         "from": [
-          1.5,
+          1.56,
           4.946699,
           10.68934
         ],
         "to": [
-          8.25,
+          8.19,
           6.18934,
           13.174621
         ],
@@ -182,12 +190,12 @@
       {
         "name": "boiler_chamfer_3",
         "from": [
-          1.5,
+          1.56,
           4.946699,
           7.325379
         ],
         "to": [
-          8.25,
+          8.19,
           6.18934,
           9.81066
         ],
@@ -220,12 +228,12 @@
       {
         "name": "rear_band_1",
         "from": [
-          1.55,
+          1.565,
           7.960126,
           12.00061
         ],
         "to": [
-          2.25,
+          2.235,
           10.641093,
           12.60061
         ],
@@ -258,12 +266,12 @@
       {
         "name": "rear_band_3",
         "from": [
-          1.55,
+          1.565,
           4.89939,
           10.960126
         ],
         "to": [
-          2.25,
+          2.235,
           5.49939,
           13.641093
         ],
@@ -296,12 +304,12 @@
       {
         "name": "rear_band_5",
         "from": [
-          1.55,
+          1.565,
           3.858907,
           7.89939
         ],
         "to": [
-          2.25,
+          2.235,
           6.539874,
           8.49939
         ],
@@ -334,12 +342,12 @@
       {
         "name": "rear_band_7",
         "from": [
-          1.55,
+          1.565,
           9.00061,
           6.858907
         ],
         "to": [
-          2.25,
+          2.235,
           9.60061,
           9.539874
         ],
@@ -372,12 +380,12 @@
       {
         "name": "front_band_1",
         "from": [
-          7.5,
+          7.515,
           7.960126,
           12.00061
         ],
         "to": [
-          8.2,
+          8.185,
           10.641093,
           12.60061
         ],
@@ -410,12 +418,12 @@
       {
         "name": "front_band_3",
         "from": [
-          7.5,
+          7.515,
           4.89939,
           10.960126
         ],
         "to": [
-          8.2,
+          8.185,
           5.49939,
           13.641093
         ],
@@ -448,12 +456,12 @@
       {
         "name": "front_band_5",
         "from": [
-          7.5,
+          7.515,
           3.858907,
           7.89939
         ],
         "to": [
-          8.2,
+          8.185,
           6.539874,
           8.49939
         ],
@@ -486,12 +494,12 @@
       {
         "name": "front_band_7",
         "from": [
-          7.5,
+          7.515,
           9.00061,
           6.858907
         ],
         "to": [
-          8.2,
+          8.185,
           9.60061,
           9.539874
         ],
@@ -732,6 +740,76 @@
         "texture": "brass"
       },
       {
+        "name": "gauge_stem",
+        "from": [
+          5.2,
+          10.8,
+          6.15
+        ],
+        "to": [
+          6,
+          11.65,
+          6.65
+        ],
+        "texture": "dark"
+      },
+      {
+        "name": "gauge_case",
+        "from": [
+          4.1,
+          11.15,
+          6
+        ],
+        "to": [
+          7.1,
+          14.15,
+          6.85
+        ],
+        "texture": "gauge"
+      },
+      {
+        "name": "fuel_duct",
+        "from": [
+          6,
+          1.74,
+          2.1
+        ],
+        "to": [
+          12,
+          2.36,
+          9.25
+        ],
+        "texture": "dark"
+      },
+      {
+        "name": "grate_frame",
+        "from": [
+          9.5,
+          1.74,
+          1.5
+        ],
+        "to": [
+          12.5,
+          3.9,
+          2.75
+        ],
+        "texture": "brass"
+      },
+      {
+        "name": "grate",
+        "from": [
+          9.72,
+          1.93,
+          1.42
+        ],
+        "to": [
+          12.28,
+          3.7,
+          1.6
+        ],
+        "texture": "firebox"
+      },
+      {
         "name": "cylinder_mount",
         "from": [
           1.5,
@@ -934,12 +1012,12 @@
         "from": [
           0.97373,
           2.387006,
-          -0.4
+          -0.385
         ],
         "to": [
           4.400281,
           2.987006,
-          0.4
+          0.385
         ],
         "texture": "brass",
         "rotation": {
@@ -972,12 +1050,12 @@
         "from": [
           -2.987006,
           0.97373,
-          -0.4
+          -0.385
         ],
         "to": [
           -2.387006,
           4.400281,
-          0.4
+          0.385
         ],
         "texture": "brass",
         "rotation": {
@@ -1010,12 +1088,12 @@
         "from": [
           -4.400281,
           -2.987006,
-          -0.4
+          -0.385
         ],
         "to": [
           -0.97373,
           -2.387006,
-          0.4
+          0.385
         ],
         "texture": "brass",
         "rotation": {
@@ -1048,12 +1126,12 @@
         "from": [
           2.387006,
           -4.400281,
-          -0.4
+          -0.385
         ],
         "to": [
           2.987006,
           -0.97373,
-          0.4
+          0.385
         ],
         "texture": "brass",
         "rotation": {
@@ -1272,6 +1350,80 @@
           0.4
         ],
         "texture": "dark"
+      }
+    ],
+    "needle": [
+      {
+        "name": "indicator_hand",
+        "from": [
+          -0.095,
+          -0.15,
+          -0.025
+        ],
+        "to": [
+          0.095,
+          1.04,
+          0.09
+        ],
+        "texture": "paint"
+      },
+      {
+        "name": "indicator_pin",
+        "from": [
+          -0.17,
+          -0.17,
+          -0.09
+        ],
+        "to": [
+          0.17,
+          0.17,
+          0.14
+        ],
+        "texture": "dark"
+      }
+    ],
+    "coals": [
+      {
+        "name": "fire_slit_0",
+        "from": [
+          10.1,
+          2.35,
+          1.385
+        ],
+        "to": [
+          11.9,
+          2.5,
+          1.43
+        ],
+        "texture": "embers"
+      },
+      {
+        "name": "fire_slit_1",
+        "from": [
+          10.1,
+          2.77,
+          1.385
+        ],
+        "to": [
+          11.9,
+          2.92,
+          1.43
+        ],
+        "texture": "embers"
+      },
+      {
+        "name": "fire_slit_2",
+        "from": [
+          10.1,
+          3.19,
+          1.385
+        ],
+        "to": [
+          11.9,
+          3.34,
+          1.43
+        ],
+        "texture": "embers"
       }
     ]
   }

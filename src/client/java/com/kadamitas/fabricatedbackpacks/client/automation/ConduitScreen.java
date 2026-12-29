@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.client.automation;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.automation.AutomationRegistry;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitKind;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitMenu;
@@ -8,7 +9,10 @@ import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitFilterAction;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitFilterMode;
 import com.kadamitas.fabricatedbackpacks.client.browser.FluidPresentation;
 import com.kadamitas.fabricatedbackpacks.client.browser.RecipeBrowserClient;
-import com.kadamitas.fabricatedbackpacks.client.screen.BackpackIconButton;
+import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitMode;
+import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitRedstone;
+import com.kadamitas.fabricatedbackpacks.client.screen.BagButton;
+import com.kadamitas.fabricatedbackpacks.client.screen.BagButton.Tone;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackIconButton.Icon;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackStyle;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -17,7 +21,6 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -31,7 +34,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -40,84 +42,130 @@ import java.util.Map;
 import java.util.Optional;
 
 /** Settings for the physically clicked interface only; filter ghosts never hold actual resources. */
-public final class ConduitScreen extends AbstractContainerScreen<ConduitMenu> {
+public final class ConduitScreen extends AutomationScreen<ConduitMenu> {
     public record FilterTarget(ConduitKind kind, int slot, ScreenRectangle bounds) {}
-    private static final int MAIN_WIDTH = 176, FILTER_WIDTH = 76, FILTER_HEIGHT = 90;
-    private final Map<ConduitKind, BackpackIconButton> modes = new EnumMap<>(ConduitKind.class);
-    private final Map<ConduitKind, BackpackIconButton> redstone = new EnumMap<>(ConduitKind.class);
-    private final Map<ConduitKind, BackpackIconButton> filters = new EnumMap<>(ConduitKind.class);
+    private static final int MAIN_WIDTH = 216, FILTER_WIDTH = 104, FILTER_HEIGHT = 160;
+    private final Map<ConduitKind, LaneControls> lanes = new EnumMap<>(ConduitKind.class);
     private final List<GhostButton> ghosts = new ArrayList<>();
     private ConduitKind selectedFilter;
-    private BackpackIconButton filterMode;
+    private BagButton filterMode;
+    private ConduitFilter shownFilter;
+    private Direction shownFace;
 
-    public ConduitScreen(ConduitMenu menu, Inventory inventory, Component title) { super(menu, inventory, title, 176, 140); }
+    public ConduitScreen(ConduitMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, MAIN_WIDTH, 184);
+    }
+
+    private static int row(ConduitKind kind) { return 44 + kind.ordinal() * 45; }
+
     @Override protected void init() {
         super.init();
         leftPos = (width - MAIN_WIDTH - (selectedFilter == null ? 0 : FILTER_WIDTH - 2)) / 2;
-        modes.clear(); redstone.clear(); filters.clear(); ghosts.clear(); filterMode = null;
-        for (ConduitKind kind : ConduitKind.values()) {
-            int y = topPos + 58 + kind.ordinal() * 26;
-            modes.put(kind, addRenderableWidget(new BackpackIconButton(leftPos + 111, y, 16, 16,
-                    modeLabel(kind), Icon.DIRECTION, () -> click(10 + kind.ordinal()))));
-            redstone.put(kind, addRenderableWidget(new BackpackIconButton(leftPos + 143, y, 16, 16,
-                    redstoneLabel(kind), Icon.POWER, () -> click(20 + kind.ordinal()))));
-            if (kind != ConduitKind.ENERGY) filters.put(kind, addRenderableWidget(new BackpackIconButton(leftPos + 79, y, 16, 16,
-                    text("filter.open", kindName(kind), faceName(menu.selectedFace())), Icon.FILTER, () -> {
-                        selectedFilter = selectedFilter == kind ? null : kind;
-                        rebuildWidgets();
-                    })));
-        }
+        lanes.clear();
+        ghosts.clear();
+        shownFilter = null;
+        for (ConduitKind kind : RESOURCES) lanes.put(kind, new LaneControls(kind));
         if (selectedFilter != null) {
-            filterMode = addRenderableWidget(new BackpackIconButton(filterX() + 48, filterY() + 7, 16, 16,
-                    filterModeLabel(), Icon.POWER, this::cycleFilterMode));
+            int x = filterX() - leftPos, y = filterY() - topPos;
+            filterMode = action(x + 7, y + 22, 90, this::cycleFilterMode);
             for (int slot = 0; slot < ConduitFilter.SLOT_COUNT; slot++)
-                ghosts.add(addRenderableWidget(new GhostButton(filterX() + 11 + slot % 3 * 18,
-                        filterY() + 29 + slot / 3 * 18, slot)));
+                ghosts.add(addRenderableWidget(new GhostButton(filterX() + 26 + slot % 3 * 18,
+                        filterY() + 50 + slot / 3 * 18, slot)));
+            var done = action(x + 7, y + 134, 90, () -> showFilter(null));
+            done.describe(text("done"), text("done"), text("filter.close"), Icon.PREVIOUS, Tone.DARK);
         }
         updateControls();
     }
-    private void click(int action) {
-        if (minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action);
+
+    private void showFilter(ConduitKind kind) {
+        selectedFilter = kind;
+        rebuildWidgets();
     }
+
     @Override protected void containerTick() {
         super.containerTick();
-        if (selectedFilter != null && !menu.installed(selectedFilter)) {
-            selectedFilter = null;
-            rebuildWidgets();
-        }
-        updateControls();
+        if (selectedFilter != null && !menu.installed(selectedFilter)) showFilter(null);
+        else updateControls();
     }
-    private void updateControls() {
-        for (ConduitKind kind : ConduitKind.values()) {
-            var mode = modes.get(kind); var red = redstone.get(kind);
-            if (mode == null || red == null) continue;
-            mode.active = red.active = menu.installed(kind);
-            mode.setMessage(modeLabel(kind)); red.setMessage(redstoneLabel(kind));
-            mode.setIcon(switch (menu.mode(kind, menu.selectedFace())) {
-                case EXTRACT -> Icon.TRANSFER_UP; case INSERT -> Icon.TRANSFER_DOWN;
-                case BOTH -> Icon.DIRECTION; case DISABLED -> Icon.STOP;
-            });
-            red.setIcon(switch (menu.redstone(kind, menu.selectedFace())) {
-                case ALWAYS -> Icon.REPEAT; case HIGH -> Icon.POWER; case LOW -> Icon.STOP;
-            });
-            var filter = filters.get(kind);
+
+    private final class LaneControls {
+        final ConduitKind kind;
+        final BagButton direction, redstone, filter;
+        final ItemStack item;
+        Direction face;
+        ConduitMode mode;
+        ConduitRedstone signal;
+
+        LaneControls(ConduitKind kind) {
+            this.kind = kind;
+            item = AutomationRegistry.conduit(kind).getDefaultInstance();
+            int y = row(kind) + 20;
+            boolean energy = kind == ConduitKind.ENERGY;
+            direction = action(10, y, energy ? 121 : 69, () -> click(10 + kind.ordinal()));
+            filter = energy ? null : action(81, y, 50, () -> showFilter(selectedFilter == kind ? null : kind));
+            redstone = action(133, y, 73, () -> click(20 + kind.ordinal()));
+        }
+
+        void update(Direction side) {
+            boolean installed = menu.installed(kind);
+            var nextMode = menu.mode(kind, side);
+            var nextSignal = menu.redstone(kind, side);
+            if (side == face && nextMode == mode && nextSignal == signal && direction.active == installed) return;
+            face = side;
+            mode = nextMode;
+            signal = nextSignal;
+            direction.active = redstone.active = installed;
             if (filter != null) {
-                filter.active = menu.installed(kind);
-                filter.setSelected(kind == selectedFilter);
-                filter.setMessage(text("filter.open", kindName(kind), faceName(menu.selectedFace())));
+                filter.active = installed;
+                filter.describe(text("filter.button"), text("filter.open", kindName(kind), faceName(side)),
+                        text("filter.choose"), Icon.FILTER, selectedFilter == kind ? Tone.GOLD : Tone.PAPER);
             }
+            Icon arrow = switch (mode) {
+                case EXTRACT -> Icon.TRANSFER_UP;
+                case INSERT -> Icon.TRANSFER_DOWN;
+                case BOTH -> Icon.DIRECTION;
+                case DISABLED -> Icon.STOP;
+            };
+            String flow = "flow." + mode.name().toLowerCase(Locale.ROOT);
+            Component label = modeLabel(kind);
+            direction.describe(installed ? text(flow) : text("missing"), label,
+                    label.copy().append("\n").append(text(flow + ".help")), arrow,
+                    mode == ConduitMode.DISABLED ? Tone.DARK : Tone.TEAL);
+            Icon power = switch (signal) {
+                case ALWAYS -> Icon.REPEAT;
+                case HIGH -> Icon.POWER;
+                case LOW -> Icon.STOP;
+            };
+            String rule = "signal." + signal.name().toLowerCase(Locale.ROOT);
+            var name = redstoneLabel(kind);
+            redstone.describe(text(rule), name, name.copy().append("\n").append(text(rule + ".help")),
+                    power, signal == ConduitRedstone.ALWAYS ? Tone.PAPER : Tone.GOLD);
         }
-        if (filterMode != null && selectedFilter != null) {
-            filterMode.active = menu.installed(selectedFilter);
-            filterMode.setMessage(filterModeLabel());
-            filterMode.setIcon(switch (menu.filter(selectedFilter).mode()) {
-                case OFF -> Icon.POWER; case ALLOW -> Icon.FILTER_ALLOW; case BLOCK -> Icon.FILTER_BLOCK;
-            });
-            filterMode.setSelected(menu.filter(selectedFilter).mode() != ConduitFilterMode.OFF);
-            filterMode.setTooltip(Tooltip.create(filterModeLabel().copy().append("\n").append(text(
-                    "filter.help." + menu.filter(selectedFilter).mode().name().toLowerCase(Locale.ROOT)))));
-            ghosts.forEach(GhostButton::refresh);
-        }
+    }
+
+    private void updateControls() {
+        Direction face = menu.selectedFace();
+        for (var lane : lanes.values()) lane.update(face);
+        if (selectedFilter == null) return;
+        ConduitFilter filter = menu.filter(selectedFilter);
+        if (shownFilter == filter && face == shownFace) return;
+        shownFilter = filter;
+        shownFace = face;
+        filterMode.active = menu.installed(selectedFilter);
+        String key = filter.mode().name().toLowerCase(Locale.ROOT);
+        Icon icon = switch (filter.mode()) {
+            case OFF -> Icon.POWER;
+            case ALLOW -> Icon.FILTER_ALLOW;
+            case BLOCK -> Icon.FILTER_BLOCK;
+        };
+        var label = filterModeLabel();
+        filterMode.describe(text("filter.action." + key), label,
+                label.copy().append("\n").append(text("filter.help." + key)), icon, switch (filter.mode()) {
+                    case OFF -> Tone.PAPER;
+                    case ALLOW -> Tone.TEAL;
+                    case BLOCK -> Tone.DANGER;
+                });
+        ghosts.forEach(GhostButton::refresh);
     }
 
     public Optional<ConduitKind> selectedFilterKind() { return Optional.ofNullable(selectedFilter); }
@@ -178,12 +226,12 @@ public final class ConduitScreen extends AbstractContainerScreen<ConduitMenu> {
     }
 
     private int filterX() { return leftPos + MAIN_WIDTH - 2; }
-    private int filterY() { return topPos + 44; }
+    private int filterY() { return topPos + 20; }
 
-    @Override protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
+    @Override protected boolean hasClickedOutside(double mouseX, double mouseY) {
         boolean overFilter = selectedFilter != null && mouseX >= filterX() && mouseX < filterX() + FILTER_WIDTH
                 && mouseY >= filterY() && mouseY < filterY() + FILTER_HEIGHT;
-        return !overFilter && super.hasClickedOutside(mouseX, mouseY, left, top);
+        return !overFilter && super.hasClickedOutside(mouseX, mouseY);
     }
 
     private Component filterModeLabel() {
@@ -198,39 +246,51 @@ public final class ConduitScreen extends AbstractContainerScreen<ConduitMenu> {
         return text("lane_redstone", kindName(kind), faceName(menu.selectedFace()),
                 text("redstone." + menu.redstone(kind, menu.selectedFace()).name().toLowerCase(Locale.ROOT)));
     }
-    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        super.extractBackground(g, mouseX, mouseY, delta);
-        BackpackStyle.frame(g, leftPos, topPos, MAIN_WIDTH, imageHeight, BackpackStyle.Surface.BODY);
-        BackpackStyle.frame(g, leftPos + 3, topPos + 3, MAIN_WIDTH - 6, 13, BackpackStyle.Surface.TITLE);
-        // A descriptive badge, not a button: another face requires another physical interface hit.
-        BackpackStyle.frame(g, leftPos + 78, topPos + 25, 20, 20, BackpackStyle.Surface.PANEL);
-        ConduitFaceButton.paintGlyph(g, leftPos + 78, topPos + 25, menu.selectedFace());
-        if (isHovering(78, 25, 20, 20, mouseX, mouseY))
+    @Override public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
+        super.extractBackground(g);
+        // The plate the player touched owns the side. The compass is a label.
+        BackpackStyle.frame(g, leftPos + 7, topPos + 20, 20, 20, BackpackStyle.Surface.PANEL);
+        ConduitFaceButton.paintGlyph(g, leftPos + 7, topPos + 20, menu.selectedFace());
+        g.text(font, BackpackStyle.fit(text("plate", faceName(menu.selectedFace())), font, MAIN_WIDTH - 40),
+                leftPos + 32, topPos + 26, 0xFFFFF2D4, false);
+        if (isHovering(7, 20, 200, 20, mouseX, mouseY))
             setWrappedTooltip(g, text("face", faceName(menu.selectedFace())), mouseX, mouseY);
-        for (ConduitKind kind : ConduitKind.values()) {
-            int y = 54 + kind.ordinal() * 26;
-            BackpackStyle.frame(g, leftPos + 9, topPos + y, MAIN_WIDTH - 18, 24, BackpackStyle.Surface.PANEL);
-            g.fakeItem(AutomationRegistry.conduit(kind).getDefaultInstance(), leftPos + 15, topPos + y + 4);
-            String count = menu.installed(kind) ? Integer.toString(menu.networkSize(kind)) : "-";
+        for (ConduitKind kind : RESOURCES) {
+            int y = row(kind);
+            BackpackStyle.frame(g, leftPos + 6, topPos + y, MAIN_WIDTH - 12, 43, BackpackStyle.Surface.PANEL);
+            g.fakeItem(lanes.get(kind).item, leftPos + 10, topPos + y + 3);
+            int count = menu.networkSize(kind);
+            Component summary = !menu.installed(kind) ? text("absent") : menu.oversized(kind) ? text("too_large")
+                    : count == 0 ? text("finding") : text(count == 1 ? "pipe" : "pipes", count);
+            var line = text("connections", resource(kind), summary);
             int color = menu.oversized(kind) ? 0xFF9B251D : BackpackStyle.PANEL_TEXT;
-            g.text(font, count, leftPos + 39, topPos + y + 8, color, false);
-            if (isHovering(12, y + 2, kind == ConduitKind.ENERGY ? 94 : 60, 20, mouseX, mouseY)) {
-                Component label = !menu.installed(kind) ? text("lane_mode", kindName(kind), faceName(menu.selectedFace()), text("absent"))
-                        : menu.oversized(kind) ? text("oversized", kindName(kind))
-                        : text("network", kindName(kind), menu.networkSize(kind));
+            g.text(font, BackpackStyle.fit(line, font, 104), leftPos + 28, topPos + y + 7, color, false);
+            centered(g, text("signal.label"), 169, y + 7, 72);
+            if (isHovering(8, y + 2, 124, 17, mouseX, mouseY)) {
+                Component label = !menu.installed(kind) ? text("absent") : menu.oversized(kind)
+                        ? text("oversized", kindName(kind)) : text("network", kindName(kind), count);
                 setWrappedTooltip(g, label, mouseX, mouseY);
             }
         }
         if (selectedFilter != null) {
+            int x = filterX() - leftPos + FILTER_WIDTH / 2;
             BackpackStyle.frame(g, filterX(), filterY(), FILTER_WIDTH, FILTER_HEIGHT, BackpackStyle.Surface.PANEL);
-            BackpackStyle.frame(g, filterX() + 3, filterY() + 3, FILTER_WIDTH - 6, 20, BackpackStyle.Surface.TITLE);
-            g.fakeItem(AutomationRegistry.conduit(selectedFilter).getDefaultInstance(), filterX() + 11, filterY() + 6);
+            BackpackStyle.frame(g, filterX() + 3, filterY() + 3, FILTER_WIDTH - 6, 15, BackpackStyle.Surface.TITLE);
+            centered(g, text(selectedFilter == ConduitKind.ITEM ? "filter.items" : "filter.liquids"), x, 27, 92);
+            var current = menu.filter(selectedFilter);
+            boolean empty = current.entries().isEmpty();
+            String policy = switch (current.mode()) {
+                case OFF -> "all";
+                case ALLOW -> empty ? "none" : "only";
+                case BLOCK -> empty ? "all" : "skip";
+            };
+            centered(g, text("filter.result." + policy), x, 130, 96);
+            centered(g, text(empty ? "filter.add" : "filter.remove"), x, 142, 96);
         }
-        if (isHovering(3, 3, MAIN_WIDTH - 6, 13, mouseX, mouseY)) setWrappedTooltip(g, text("conduit_help"), mouseX, mouseY);
     }
-    @Override protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.text(font, title, 8, 6, BackpackStyle.TITLE_TEXT, false);
-    }
+
+    @Override protected Component headerTooltip() { return text("conduit_help"); }
 
     private final class GhostButton extends AbstractButton {
         private final int slot;
@@ -238,7 +298,6 @@ public final class ConduitScreen extends AbstractContainerScreen<ConduitMenu> {
         GhostButton(int x, int y, int slot) {
             super(x, y, 16, 16, Component.empty());
             this.slot = slot;
-            refresh();
         }
 
         void refresh() {
@@ -255,24 +314,24 @@ public final class ConduitScreen extends AbstractContainerScreen<ConduitMenu> {
         }
 
         @Override protected boolean isValidClickButton(MouseButtonInfo button) {
-            return button.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT || button.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+            return button.button() == InputConstants.MOUSE_BUTTON_LEFT || button.button() == InputConstants.MOUSE_BUTTON_RIGHT;
         }
 
         @Override public void onPress(InputWithModifiers input) {
-            if (input instanceof MouseButtonEvent mouse && mouse.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT)
+            if (input instanceof MouseButtonEvent mouse && mouse.button() == InputConstants.MOUSE_BUTTON_RIGHT)
                 send(ConduitFilterAction.Operation.CLEAR_ENTRY, slot, Optional.empty());
             else openPicker(slot);
         }
 
         @Override public boolean keyPressed(KeyEvent event) {
-            if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_DELETE || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE) {
+            if (event.key() == InputConstants.KEY_DELETE || event.key() == InputConstants.KEY_BACKSPACE) {
                 send(ConduitFilterAction.Operation.CLEAR_ENTRY, slot, Optional.empty());
                 return true;
             }
             return super.keyPressed(event);
         }
 
-        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        @Override protected void extractContents(GuiGraphicsExtractor g) {
             BackpackStyle.slot(g, getX(), getY(), true);
             var id = selectedFilter == null ? Optional.<Identifier>empty() : menu.filter(selectedFilter).entry(slot);
             g.enableScissor(getX(), getY(), getRight(), getBottom());
@@ -286,19 +345,12 @@ public final class ConduitScreen extends AbstractContainerScreen<ConduitMenu> {
                     g.fill(getX() + 4, getY() + 7, getX() + 12, getY() + 9, 0xFFC9B990);
                 }
             } finally { g.disableScissor(); }
-            if (isHoveredOrFocused()) g.outline(getX() - 1, getY() - 1, 18, 18, 0xFFFFD375);
+            if ((isHovered() || isFocused())) g.outline(getX() - 1, getY() - 1, 18, 18, 0xFFFFD375);
         }
 
         @Override protected void updateWidgetNarration(NarrationElementOutput narration) { defaultButtonNarrationText(narration); }
     }
-    private static Component text(String key, Object... arguments) { return SteamEngineScreen.text(key, arguments); }
     private static Component kindName(ConduitKind kind) {
         return Component.translatable("item.fabricated_backpacks." + kind.name().toLowerCase(Locale.ROOT) + "_conduit");
-    }
-    private static Component faceName(Direction face) { return text("face." + face.getName()); }
-
-    private void setWrappedTooltip(GuiGraphicsExtractor graphics, Component message, int mouseX, int mouseY) {
-        int maxWidth = Math.max(1, Math.min(260, width - 24));
-        graphics.setTooltipForNextFrame(font, font.split(message, maxWidth), mouseX, mouseY);
     }
 }

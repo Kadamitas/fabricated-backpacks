@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackScreen;
 import com.kadamitas.fabricatedbackpacks.client.screen.SlotRulesScreen;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
@@ -15,7 +16,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.block.Blocks;
-
 
 import static com.kadamitas.fabricatedbackpacks.gametest.BackpackClientGameTests.*;
 import static com.kadamitas.fabricatedbackpacks.gametest.BackpackTestSupport.*;
@@ -34,44 +34,43 @@ final class RulesClientAcceptance {
         world.getConnection().waitForClientboundPackets();
         BrowserClientAcceptance.openHovered(context, 6);
         selectUpgrade(context, 0);
-        findRules(context);
+        clickButton(context, "Options");
+        clickButton(context, "When to drink");
         context.waitForScreen(SlotRulesScreen.class);
         clickButton(context, "+");
         world.getServer().waitFor(server -> rules(world).settings(upgrade(rules(world), 0)).getIntOr("alchemy_health_0", 75) == 80);
         clickButton(context, "−");
         world.getServer().waitFor(server -> rules(world).settings(upgrade(rules(world), 0)).getIntOr("alchemy_health_0", 75) == 75);
-        clickButton(context, "1: hurt");
+        clickButton(context, "1. Health below 75%");
         world.getServer().waitFor(server -> rules(world).settings(upgrade(rules(world), 0)).getStringOr("alchemy_condition_0", "").equals("NEGATIVE_EFFECT"));
         context.waitFor(client -> client.gui.screen().children().stream().filter(AbstractWidget.class::isInstance)
-                .map(AbstractWidget.class::cast).anyMatch(widget -> widget.getMessage().getString().equals("1: negative effect")));
+                .map(AbstractWidget.class::cast).anyMatch(widget -> widget.getMessage().getString().equals("1. With a harmful effect")));
         check(context.computeOnClient(client -> client.gui.screen().children().stream()
                 .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
                 .filter(widget -> widget.getMessage().getString().equals("+")).noneMatch(widget -> widget.active)),
                 "Health threshold buttons are inactive for non-health conditions");
         context.takeScreenshot("alchemy-per-filter-rules");
         clickButton(context, "Back");
+        clickButton(context, "Back to bag");
         selectUpgrade(context, 1);
         context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == 1);
-        findRules(context);
+        clickButton(context, "Options");
+        clickButton(context, "Where to refill");
         context.waitForScreen(SlotRulesScreen.class);
-        clickButton(context, "1: any");
+        clickButton(context, "1. Any free spot");
         world.getServer().waitFor(server -> rules(world).settings(upgrade(rules(world), 1)).getStringOr("refill_target_0", "").equals("MAIN_HAND"));
         context.takeScreenshot("refill-per-filter-targets");
         clickButton(context, "Back");
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        clickButton(context, "Pick items to filter");
+        clickButton(context, "1. Add  •  Diamond");
+        world.getServer().waitFor(server -> rules(world).settings(upgrade(rules(world), 1)).getIntArray("filter_rows").map(rows -> rows.length == 1 && rows[0] == 0).orElse(false));
+        context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+        clickButton(context, "1. On list  •  Diamond");
+        clickButton(context, "Back");
+        clickButton(context, "Back to bag");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
         contextualTransfer(context, world);
-    }
-
-    private static void findRules(ClientGameTestContext context) {
-        for (int page = 0; page < 10; page++) {
-            var labels = context.computeOnClient(client -> client.gui.screen().children().stream()
-                    .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                    .filter(widget -> widget.visible && widget.active).map(widget -> widget.getMessage().getString()).toList());
-            if (labels.contains("Slot rules")) { clickButton(context, "Slot rules"); return; }
-            clickButton(context, labels.stream().filter(label -> label.startsWith("More ")).findFirst().orElseThrow());
-        }
-        throw new AssertionError("No slot rules page");
     }
 
     private static void contextualTransfer(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -87,7 +86,7 @@ final class RulesClientAcceptance {
             world.getConnection().waitForClientboundPackets();
             context.getInput().lookAt(chestPos);
             context.waitTicks(3);
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_C);
+            context.getInput().pressKey(InputConstants.KEY_C);
             world.getServer().waitFor(server -> count((Container) server.overworld().getBlockEntity(chestPos), Items.AMETHYST_SHARD) == 23);
             check(world.getServer().computeOnServer(server -> BagInventory.of(com.kadamitas.fabricatedbackpacks.equipment.BackpackEquipment.get(player(world))).isEmpty()),
                     "A real C keypress deposits the equipped bag's items exactly once");

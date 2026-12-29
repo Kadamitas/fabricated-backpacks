@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.equipment.BackpackEquipment;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -182,10 +183,10 @@ final class ClientAcceptanceFiles {
                     BackpackClientGameTests.check(ItemStack.matches(player.getInventory().getItem(0), bag), "Every main-backpack component survives a full JVM restart");
                     BackpackClientGameTests.check(ItemStack.matches(BackpackEquipment.get(player), equipment), "Every independent equipment component survives a full JVM restart");
                 });
-                context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+                context.getInput().pressKey(InputConstants.KEY_B);
                 context.waitForScreen(com.kadamitas.fabricatedbackpacks.client.screen.BackpackScreen.class);
                 context.takeScreenshot("restart-equipped-backpack");
-                BackpackClientGameTests.clickButton(context, "Items");
+                BackpackClientGameTests.clickButton(context, "Recipes");
                 BackpackClientGameTests.waitBrowser(context);
                 BackpackClientGameTests.searchBrowser(context, "@minecraft \"crafting table\"");
                 context.waitTicks(30);

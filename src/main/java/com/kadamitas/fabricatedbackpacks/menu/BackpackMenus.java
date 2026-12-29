@@ -4,33 +4,32 @@ import com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity;
 import com.kadamitas.fabricatedbackpacks.equipment.BackpackEquipment;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
-import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
-import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
 public final class BackpackMenus {
-    public static final ExtendedMenuType<BackpackMenu, BagOpeningData> BACKPACK = Registry.register(BuiltInRegistries.MENU,
-            BackpackRegistry.id("backpack"), new ExtendedMenuType<>(BackpackMenu::new, BagOpeningData.STREAM_CODEC));
-    public static final ExtendedMenuType<EquipmentMenu, Boolean> EQUIPMENT = Registry.register(BuiltInRegistries.MENU,
-            BackpackRegistry.id("equipment"), new ExtendedMenuType<>((id, inventory, ignored) -> new EquipmentMenu(id, inventory), ByteBufCodecs.BOOL));
+    public static final MenuBinding<BackpackMenu, BagOpeningData> BACKPACK = MenuBinding.define(
+            "backpack", BackpackMenu::new, BagOpeningData.STREAM_CODEC);
+    public static final MenuBinding<EquipmentMenu, Boolean> EQUIPMENT = MenuBinding.define(
+            "equipment", (id, inventory, ignored) -> new EquipmentMenu(id, inventory), ByteBufCodecs.BOOL);
     private BackpackMenus() {}
-    public static void initialize() {
-        net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && player instanceof ServerPlayer viewer
-                    && entity instanceof ServerPlayer wearer && viewer != wearer && openShared(viewer, wearer))
-                return net.minecraft.world.InteractionResult.SUCCESS;
-            return net.minecraft.world.InteractionResult.PASS;
-        });
+    public static void register() {
+        BACKPACK.register();
+        EQUIPMENT.register();
+    }
+
+
+    public static boolean useEntity(Player player, InteractionHand hand, Entity target) {
+        return hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && player instanceof ServerPlayer viewer
+                && target instanceof ServerPlayer wearer && viewer != wearer && openShared(viewer, wearer);
     }
 
     public static void openHeld(ServerPlayer player, InteractionHand hand) {
@@ -65,13 +64,8 @@ public final class BackpackMenus {
         if (player.isSpectator()) return;
         com.kadamitas.fabricatedbackpacks.world.MobLoot.materialize(bag, player.level(), placed == null ? player.blockPosition() : placed.getBlockPos(), player);
         com.kadamitas.fabricatedbackpacks.admin.BackpackArchives.record(player.level(), bag, player);
-        player.openMenu(new ExtendedMenuProvider<BagOpeningData>() {
-            @Override public BagOpeningData getScreenOpeningData(ServerPlayer viewer) { return data; }
-            @Override public Component getDisplayName() { return bag.stack().getHoverName(); }
-            @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player viewer) {
-                return new BackpackMenu(id, inventory, data, bag, placed, lease);
-            }
-        });
+        BACKPACK.open(player, data, bag.stack().getHoverName(),
+                (id, inventory, viewer) -> new BackpackMenu(id, inventory, data, bag, placed, lease));
         if (player.containerMenu instanceof BackpackMenu menu) com.kadamitas.fabricatedbackpacks.network.BackpackNetworking.sendSettings(player, menu);
     }
     public static boolean openSlot(ServerPlayer player, int index) {
@@ -111,10 +105,7 @@ public final class BackpackMenus {
     }
     public static void openEquipment(ServerPlayer player) {
         if (player.isSpectator()) return;
-        player.openMenu(new ExtendedMenuProvider<Boolean>() {
-            @Override public Boolean getScreenOpeningData(ServerPlayer viewer) { return false; }
-            @Override public Component getDisplayName() { return Component.translatable("screen.fabricated_backpacks.equipment"); }
-            @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player viewer) { return new EquipmentMenu(id, inventory); }
-        });
+        EQUIPMENT.open(player, false, Component.translatable("screen.fabricated_backpacks.equipment"),
+                (id, inventory, viewer) -> new EquipmentMenu(id, inventory));
     }
 }

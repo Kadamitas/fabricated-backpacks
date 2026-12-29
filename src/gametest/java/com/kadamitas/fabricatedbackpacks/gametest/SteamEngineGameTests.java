@@ -86,6 +86,8 @@ import static com.kadamitas.fabricatedbackpacks.gametest.BackpackTestSupport.*;
 /** Real registered blocks, native fuel and Transfer/Energy APIs; the network peer is an EmbeddedChannel fixture. */
 public final class SteamEngineGameTests {
     private static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
+    private static final int COAL_TICKS = 1_600;
+    private static final int LAVA_BUCKET_TICKS = 20_000;
     private static final Map<Endpoint, Receiver> RECEIVERS = new HashMap<>();
     private static Block receiverBlock;
     private record Endpoint(Level level, BlockPos position) { }
@@ -112,10 +114,9 @@ public final class SteamEngineGameTests {
         long quantum = mb(rules.waterMbPerTick());
         var running = place(helper, new BlockPos(1, 1, 1), new SteamEngineState(quantum * 2, 0, 0, 0, true));
         running.setItem(SteamEngineBlockEntity.FUEL, new ItemStack(Items.COAL, 2));
-        int duration = com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.burnDuration(level, new ItemStack(Items.COAL), running);
         tick(running, level);
         helper.assertTrue(running.active(), "ACTIVE starts only on an actual productive boiler tick");
-        helper.assertValueEqual(running.snapshot(), new SteamEngineState(quantum, rules.energyPerTick(), duration - 1, duration, true),
+        helper.assertValueEqual(running.snapshot(), new SteamEngineState(quantum, rules.energyPerTick(), COAL_TICKS - 1, COAL_TICKS, true),
                 "One vanilla coal starts one finite burn and consumes exactly one water quantum");
         assertStack(helper, running.getItem(0), Items.COAL, 1, "Starting a burn consumes one fuel item");
         var first = running.dropStack();
@@ -152,7 +153,7 @@ public final class SteamEngineGameTests {
             helper.runAfterDelay(3, () -> {
                 helper.assertValueEqual(running.snapshot().energy(), rules.energyPerTick() * 2, "Resuming uses the remaining water exactly once");
                 helper.assertValueEqual(running.snapshot().waterDroplets(), 0L, "Resuming does not create or round away water");
-                helper.assertValueEqual(running.snapshot().burnRemaining(), duration - 2, "Dry ticks after resuming preserve unfinished fuel");
+                helper.assertValueEqual(running.snapshot().burnRemaining(), COAL_TICKS - 2, "Dry ticks after resuming preserve unfinished fuel");
                 helper.assertFalse(running.active(), "The naturally ticking boiler becomes inactive after its last water quantum");
                 assertStack(helper, running.getItem(0), Items.COAL, 1, "Pause/resume never charges another fuel item");
                 helper.succeed();
@@ -170,7 +171,7 @@ public final class SteamEngineGameTests {
         helper.assertValueEqual(engine.snapshot().waterDroplets(), FluidConstants.BUCKET - mb(rules.waterMbPerTick()),
                 "The vanilla water bucket empties through the real item fluid API");
         helper.assertValueEqual(engine.snapshot().energy(), rules.energyPerTick(), "The accepted water powers one engine tick");
-        helper.assertValueEqual(engine.snapshot().burnRemaining(), com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.burnDuration(level, new ItemStack(Items.LAVA_BUCKET), engine) - 1,
+        helper.assertValueEqual(engine.snapshot().burnRemaining(), LAVA_BUCKET_TICKS - 1,
                 "The lava bucket uses the loaded vanilla fuel duration");
         helper.assertTrue(engine.getItem(0).isEmpty() && engine.getItem(1).isEmpty(), "Both consumed containers leave their input slots");
         assertStack(helper, engine.getItem(2), Items.BUCKET, 1, "Fuel keeps its vanilla bucket remainder");
@@ -483,7 +484,7 @@ public final class SteamEngineGameTests {
             helper.assertValueEqual(fields.size(), SteamEngineMenu.DATA_COUNT, "The actual menu sends every counter word through vanilla data packets");
             helper.assertValueEqual(mirror.waterDroplets(), engine.snapshot().waterDroplets(), "Signed short packet words preserve fractional water");
             helper.assertValueEqual(mirror.waterCapacityDroplets(), mb(custom.waterCapacityMb()), "Large water capacity survives native synchronization");
-            helper.assertValueEqual(mirror.energy(), engine.snapshot().energy(), "Energy beyond signed32-bit survives actual packet codec round trips");
+            helper.assertValueEqual(mirror.energy(), engine.snapshot().energy(), "Energy beyond signed 32-bit survives actual packet codec round trips");
             helper.assertValueEqual(mirror.energyCapacity(), custom.energyCapacity(), "Configured long FE capacity survives actual packet codec round trips");
             helper.assertValueEqual(mirror.burnRemaining(), 70_001, "Fuel work beyond a signed short survives synchronization");
             helper.assertValueEqual(mirror.burnDuration(), 80_003, "Full fuel duration survives synchronization");
@@ -664,7 +665,7 @@ public final class SteamEngineGameTests {
         helper.assertValueEqual(internal.snapshot().waterDroplets(), FluidConstants.BUCKET - mb(rules.waterMbPerTick()),
                 "Closed external ports do not block the engine's own water-container operation");
         helper.assertValueEqual(internal.snapshot().energy(), rules.energyPerTick(), "Closed energy ports still allow internal finite generation");
-        helper.assertValueEqual(internal.snapshot().burnRemaining(), com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.burnDuration(level, new ItemStack(Items.COAL), internal) - 1,
+        helper.assertValueEqual(internal.snapshot().burnRemaining(), COAL_TICKS - 1,
                 "Closed item ports still use exactly one unit of vanilla fuel work");
         helper.assertTrue(internal.getItem(0).isEmpty() && internal.getItem(1).isEmpty(), "Internal work consumes only the actual input items");
         assertStack(helper, internal.getItem(3), Items.BUCKET, 1, "Internal water work preserves its real bucket remainder");

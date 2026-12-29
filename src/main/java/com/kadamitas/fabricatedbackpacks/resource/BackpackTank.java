@@ -32,39 +32,38 @@ public final class BackpackTank extends SnapshotParticipant<BackpackTank.Snapsho
         this(bag, upgrade, rateLimited, bag::save);
     }
 
-    private boolean attached() {
-        return upgrade.slot() >= 0 && upgrade.slot() < bag.upgrades().getContainerSize()
-                && bag.upgrades().getItem(upgrade.slot()) == upgrade.stack()
-                && upgrade.stack().getCount() == 1;
-    }
-
-    @Override public boolean supportsInsertion() { return attached(); }
-    @Override public boolean supportsExtraction() { return attached(); }
+    @Override public boolean supportsInsertion() { return upgrade.attachedTo(bag); }
+    @Override public boolean supportsExtraction() { return upgrade.attachedTo(bag); }
 
     @Override public long getAmount() {
-        if (!attached()) return 0;
+        if (!upgrade.attachedTo(bag)) return 0;
         CompoundTag tag = bag.settings(upgrade);
         return new FluidAmount(tag.getLongOr("amount", 0),
                 Math.toIntExact(tag.getLongOr("amount_droplets", 0))).droplets();
     }
 
     @Override public FluidVariant getResource() {
-        return getAmount() == 0 ? FluidVariant.blank()
-                : upgrade.stack().getOrDefault(ResourceComponents.TANK_FLUID, FluidVariant.blank());
+        return getAmount() == 0 ? FluidVariant.blank() : storedFluid();
+    }
+
+    private FluidVariant storedFluid() {
+        return upgrade.stack().getOrDefault(ResourceComponents.TANK_FLUID, FluidVariant.blank());
     }
 
     @Override public boolean isResourceBlank() { return getResource().isBlank(); }
 
     @Override public long getCapacity() {
-        return attached() ? FluidAmount.dropletsForMb(BackpackConfig.get().upgrades().tank().capacity(bag.rows(), bag.multiplier())) : 0;
+        return upgrade.attachedTo(bag) ? FluidAmount.dropletsForMb(BackpackConfig.get().upgrades().tank().capacity(bag.rows(), bag.multiplier())) : 0;
     }
 
     @Override public long insert(FluidVariant resource, long maximum, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maximum);
-        if (!attached() || maximum == 0) return 0;
+        if (maximum == 0) return 0;
         long stored = getAmount();
-        if (stored > 0 && !resource.equals(getResource())) return 0;
-        long accepted = Math.min(operationLimit(maximum), Math.max(0, getCapacity() - stored));
+        if (stored > 0 && !resource.equals(storedFluid())) return 0;
+        long room = getCapacity() - stored;
+        if (room <= 0) return 0;
+        long accepted = Math.min(operationLimit(maximum), room);
         if (accepted == 0) return 0;
         updateSnapshots(transaction);
         write(resource, stored + accepted);
@@ -73,8 +72,8 @@ public final class BackpackTank extends SnapshotParticipant<BackpackTank.Snapsho
 
     @Override public long extract(FluidVariant resource, long maximum, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maximum);
-        if (!attached() || !resource.equals(getResource())) return 0;
         long stored = getAmount();
+        if (stored == 0 || !resource.equals(storedFluid())) return 0;
         long extracted = Math.min(operationLimit(maximum), stored);
         if (extracted == 0) return 0;
         updateSnapshots(transaction);

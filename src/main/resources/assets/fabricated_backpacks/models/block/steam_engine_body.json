@@ -5,6 +5,9 @@
     "brass": "fabricated_backpacks:block/automation/engine_brass",
     "dark": "fabricated_backpacks:block/automation/engine_dark",
     "firebox": "fabricated_backpacks:block/automation/engine_firebox",
+    "paint": "fabricated_backpacks:block/automation/engine_paint",
+    "embers": "fabricated_backpacks:block/automation/engine_embers",
+    "gauge": "fabricated_backpacks:block/automation/engine_gauge",
     "particle": "fabricated_backpacks:block/automation/engine_iron"
   },
   "display": {
@@ -399,12 +402,12 @@
     {
       "name": "boiler_vertical",
       "from": [
-        1.5,
+        1.53,
         4.25,
         9.007359
       ],
       "to": [
-        8.25,
+        8.22,
         10.25,
         11.492641
       ],
@@ -468,12 +471,12 @@
     {
       "name": "boiler_chamfer_0",
       "from": [
-        1.5,
+        1.56,
         8.31066,
         10.68934
       ],
       "to": [
-        8.25,
+        8.19,
         9.553301,
         13.174621
       ],
@@ -547,12 +550,12 @@
     {
       "name": "boiler_chamfer_1",
       "from": [
-        1.5,
+        1.56,
         8.31066,
         7.325379
       ],
       "to": [
-        8.25,
+        8.19,
         9.553301,
         9.81066
       ],
@@ -626,12 +629,12 @@
     {
       "name": "boiler_chamfer_2",
       "from": [
-        1.5,
+        1.56,
         4.946699,
         10.68934
       ],
       "to": [
-        8.25,
+        8.19,
         6.18934,
         13.174621
       ],
@@ -705,12 +708,12 @@
     {
       "name": "boiler_chamfer_3",
       "from": [
-        1.5,
+        1.56,
         4.946699,
         7.325379
       ],
       "to": [
-        8.25,
+        8.19,
         6.18934,
         9.81066
       ],
@@ -853,12 +856,12 @@
     {
       "name": "rear_band_1",
       "from": [
-        1.55,
+        1.565,
         7.960126,
         12.00061
       ],
       "to": [
-        2.25,
+        2.235,
         10.641093,
         12.60061
       ],
@@ -1001,12 +1004,12 @@
     {
       "name": "rear_band_3",
       "from": [
-        1.55,
+        1.565,
         4.89939,
         10.960126
       ],
       "to": [
-        2.25,
+        2.235,
         5.49939,
         13.641093
       ],
@@ -1149,12 +1152,12 @@
     {
       "name": "rear_band_5",
       "from": [
-        1.55,
+        1.565,
         3.858907,
         7.89939
       ],
       "to": [
-        2.25,
+        2.235,
         6.539874,
         8.49939
       ],
@@ -1297,12 +1300,12 @@
     {
       "name": "rear_band_7",
       "from": [
-        1.55,
+        1.565,
         9.00061,
         6.858907
       ],
       "to": [
-        2.25,
+        2.235,
         9.60061,
         9.539874
       ],
@@ -1445,12 +1448,12 @@
     {
       "name": "front_band_1",
       "from": [
-        7.5,
+        7.515,
         7.960126,
         12.00061
       ],
       "to": [
-        8.2,
+        8.185,
         10.641093,
         12.60061
       ],
@@ -1593,12 +1596,12 @@
     {
       "name": "front_band_3",
       "from": [
-        7.5,
+        7.515,
         4.89939,
         10.960126
       ],
       "to": [
-        8.2,
+        8.185,
         5.49939,
         13.641093
       ],
@@ -1741,12 +1744,12 @@
     {
       "name": "front_band_5",
       "from": [
-        7.5,
+        7.515,
         3.858907,
         7.89939
       ],
       "to": [
-        8.2,
+        8.185,
         6.539874,
         8.49939
       ],
@@ -1889,12 +1892,12 @@
     {
       "name": "front_band_7",
       "from": [
-        7.5,
+        7.515,
         9.00061,
         6.858907
       ],
       "to": [
-        8.2,
+        8.185,
         9.60061,
         9.539874
       ],
@@ -3066,6 +3069,351 @@
             16
           ],
           "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "gauge_stem",
+      "from": [
+        5.2,
+        10.8,
+        6.15
+      ],
+      "to": [
+        6,
+        11.65,
+        6.65
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "name": "gauge_case",
+      "from": [
+        4.1,
+        11.15,
+        6
+      ],
+      "to": [
+        7.1,
+        14.15,
+        6.85
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gauge"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "fuel_duct",
+      "from": [
+        6,
+        1.74,
+        2.1
+      ],
+      "to": [
+        12,
+        2.36,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "name": "grate_frame",
+      "from": [
+        9.5,
+        1.74,
+        1.5
+      ],
+      "to": [
+        12.5,
+        3.9,
+        2.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "grate",
+      "from": [
+        9.72,
+        1.93,
+        1.42
+      ],
+      "to": [
+        12.28,
+        3.7,
+        1.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#firebox"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#firebox"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#firebox"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#firebox"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#firebox"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#firebox"
         }
       }
     },

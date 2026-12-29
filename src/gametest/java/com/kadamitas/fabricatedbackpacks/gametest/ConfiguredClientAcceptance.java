@@ -2,6 +2,7 @@ package com.kadamitas.fabricatedbackpacks.gametest;
 
 import com.google.gson.JsonParser;
 import com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity;
+import com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackIconButton;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackScreen;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
@@ -32,6 +33,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.narration.ScreenNarrationCollector;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.item.MissingItemModel;
@@ -49,14 +51,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
 import static com.kadamitas.fabricatedbackpacks.gametest.BackpackClientGameTests.*;
 import static com.kadamitas.fabricatedbackpacks.gametest.BackpackTestSupport.*;
@@ -76,7 +75,7 @@ final class ConfiguredClientAcceptance {
                 world.getServer().waitFor(server -> player(world).containerMenu instanceof BackpackMenu menu && menu.visibleRows() == rows);
                 checkCompactFrame(context, scale == 2);
                 check(context.computeOnClient(client -> client.gui.screen().children().stream()
-                                .filter(EditBox.class::isInstance).map(EditBox.class::cast).noneMatch(box -> box.visible)),
+                                .filter(EditBox.class::isInstance).map(EditBox.class::cast).noneMatch(box -> box.isVisible())),
                         "An empty storage search stays collapsed until its icon is used");
                 check(context.computeOnClient(client -> {
                     var menu = ((BackpackScreen) client.gui.screen()).getMenu();
@@ -94,37 +93,37 @@ final class ConfiguredClientAcceptance {
     }
 
     private static void narrowJukebox(ClientGameTestContext context, TestSingleplayerContext world) {
-        context.getInput().resizeWindow(684, 480);
+        context.getInput().resizeWindow(640, 480);
         resizeLayout(context, 2);
         context.runOnClient(client -> {
             var screen = (BackpackScreen) client.gui.screen();
-            check(screen.width == 342 && screen.height == 240, "Narrow acceptance uses the actual 342 by 240 GUI viewport");
+            check(screen.width == 320 && screen.height == 240, "Narrow acceptance uses the actual 320 by 240 GUI viewport");
             var panel = screen.upgradePanelBounds().orElseThrow();
-            check(panel.width() < screen.getMenu().panelWidth() && inside(panel, screen.width, screen.height),
+            check(!screen.getMenu().getSlot(screen.getMenu().auxiliaryStart() + 11).isActive() && inside(panel, screen.width, screen.height),
                     "The side panel reflows to fewer columns when its ordinary width would clip");
-            var origin = UiInspection.container(screen);
+            var origin = (ContainerScreenAccess) (Object) screen;
             for (var slot : screen.getMenu().slots) if (slot.isActive())
-                check(inside(new ScreenRectangle(origin.left() + slot.x,
-                                origin.top() + slot.y, 16, 16), screen.width, screen.height),
+                check(inside(new ScreenRectangle(origin.fabricatedBackpacks$left() + slot.x,
+                                origin.fabricatedBackpacks$top() + slot.y, 16, 16), screen.width, screen.height),
                         "The narrow viewport keeps every active slot reachable");
-            for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.visible)
+            for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.isVisible())
                 check(inside(new ScreenRectangle(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()), screen.width, screen.height),
                         "The narrow viewport keeps every visible control reachable");
+            checkControls(screen);
             checkHeadingRenderOutput(screen);
         });
-        String nextSlots = context.computeOnClient(client -> client.gui.screen().children().stream()
-                .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .map(widget -> widget.getMessage().getString()).filter(label -> label.startsWith("Next slots 1/"))
-                .findFirst().orElseThrow());
-        clickButton(context, nextSlots);
         int finalRecord = context.computeOnClient(client -> ((BackpackScreen) client.gui.screen()).getMenu().auxiliaryStart() + 11);
+        // Reach the last filled record even when it fits on page one at this GUI scale.
+        for (int n = 0; n < 24 && !context.computeOnClient(client -> client.player.containerMenu.getSlot(finalRecord).isActive()); n++)
+            clickButton(context, currentPageButton(context, "Next slots "));
+        check(context.computeOnClient(client -> client.player.containerMenu.getSlot(finalRecord).isActive()), "The last disc is reachable at this scale");
         String before = auxiliaryClickState(context, world, finalRecord);
-        context.takeScreenshot("ui-narrow342-before-record-pickup");
+        context.takeScreenshot("ui-narrow320-before-record-pickup");
         clickSlot(context, finalRecord);
         context.waitTicks(5);
         world.getConnection().waitForServerboundPackets();
         world.getConnection().waitForClientboundPackets();
-        context.takeScreenshot("ui-narrow342-after-record-pickup");
+        context.takeScreenshot("ui-narrow320-after-record-pickup");
         String after = auxiliaryClickState(context, world, finalRecord);
         check(world.getServer().computeOnServer(server -> player(world).containerMenu.getCarried().is(Items.MUSIC_DISC_WAIT)
                         && player(world).containerMenu.getCarried().getCount() == 1 && player(world).containerMenu.getSlot(finalRecord).getItem().isEmpty())
@@ -135,22 +134,23 @@ final class ConfiguredClientAcceptance {
         world.getServer().waitFor(server -> player(world).containerMenu.getCarried().isEmpty()
                 && ((BackpackMenu) player(world).containerMenu).bag().upgradeInventory(
                         ((BackpackMenu) player(world).containerMenu).selected().orElseThrow()).getItem(11).is(Items.MUSIC_DISC_WAIT));
-        context.takeScreenshot("ui-narrow342-jukebox-page-two");
+        context.takeScreenshot("ui-narrow320-jukebox-page-two");
     }
 
     private static String auxiliaryClickState(ClientGameTestContext context, TestSingleplayerContext world, int index) {
         String clientState = context.computeOnClient(client -> {
             var screen = (BackpackScreen) client.gui.screen();
             var menu = screen.getMenu();
-            var origin = UiInspection.container(screen);
+            var origin = (ContainerScreenAccess) (Object) screen;
             var slot = menu.getSlot(index);
-            var hovered = origin.hoveredSlot();
-            int x = origin.left() + slot.x + 8, y = origin.top() + slot.y + 8;
+            var widgetUnderCursor = origin.fabricatedBackpacks$hoveredWidget();
+            var hovered = widgetUnderCursor == null ? null : widgetUnderCursor.slot();
+            int x = origin.fabricatedBackpacks$left() + slot.x + 8, y = origin.fabricatedBackpacks$top() + slot.y + 8;
             var widgets = screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                    .filter(widget -> widget.visible && widget.isMouseOver(x, y)).map(widget -> widget.getMessage().getString()).toList();
+                    .filter(widget -> widget.isVisible() && widget.isMouseOver(x, y)).map(widget -> widget.getMessage().getString()).toList();
             return "client[id=" + menu.containerId + ",selected=" + menu.selectedSlot() + ",slot=" + index + ":" + slot.getItem()
                     + ",active=" + slot.isActive() + ",cursor=" + menu.getCarried() + ",click=" + x + "," + y
-                    + ",slotXY=" + slot.x + "," + slot.y + ",origin=" + origin.left() + "," + origin.top()
+                    + ",slotXY=" + slot.x + "," + slot.y + ",origin=" + origin.fabricatedBackpacks$left() + "," + origin.fabricatedBackpacks$top()
                     + ",gui=" + screen.width + "x" + screen.height + ",window=" + client.getWindow().getScreenWidth() + "x" + client.getWindow().getScreenHeight()
                     + ",hovered=" + (hovered == null ? "none" : menu.slots.indexOf(hovered) + ":" + hovered.getItem())
                     + ",slotComponents=" + slot.getItem().getComponents() + ",cursorComponents=" + menu.getCarried().getComponents()
@@ -271,13 +271,13 @@ final class ConfiguredClientAcceptance {
                 return bag.ghost(upgrade(bag, 1), 63).is(Items.DIAMOND);
             });
             clickPlayerSlot(context, 32);
-            clickButton(context, ">");
-            context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().page() == 1);
+            clickButton(context, "Previous page");
+            context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().getSlot(143).isActive());
             clickPlayerSlot(context, 31);
             clickSlot(context, 143);
             world.getServer().waitFor(server -> BagInventory.of(player(world).getInventory().getItem(4)).getItem(143).getCount() == 37);
             check(context.computeOnClient(client -> client.gui.screen().children().stream().filter(AbstractWidget.class::isInstance)
-                    .map(AbstractWidget.class::cast).filter(widget -> widget.visible).allMatch(widget -> widget.getX() >= 0 && widget.getY() >= 0
+                    .map(AbstractWidget.class::cast).filter(widget -> widget.isVisible()).allMatch(widget -> widget.getX() >= 0 && widget.getY() >= 0
                             && widget.getRight() <= client.gui.screen().width && widget.getBottom() <= client.gui.screen().height)),
                     "Every visible control fits the small configured GUI viewport");
             context.takeScreenshot("configured-filter64-storage144-small-gui");
@@ -287,14 +287,14 @@ final class ConfiguredClientAcceptance {
                     "The larger viewport exposes the configured final physical row without paging");
             context.takeScreenshot("ui-configured144-full-rows-scale-2");
             resizeLayout(context, 3);
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
-            mappedInput(context, com.mojang.blaze3d.platform.InputConstants.KEY_H, -1);
-            mappedInput(context, -1, com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_4);
+            mappedInput(context, InputConstants.KEY_H, -1);
+            mappedInput(context, -1, InputConstants.MOUSE_BUTTON_4);
         } catch (Exception exception) { throw new AssertionError("Configured client acceptance failed", exception); }
         finally {
             context.runOnClient(client -> {
-                KeyMapping.get("key.fabricated_backpacks.open").setKey(InputConstants.Type.KEYBOARD.getOrCreate(com.mojang.blaze3d.platform.InputConstants.KEY_B));
+                KeyMapping.get("key.fabricated_backpacks.open").setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_B));
                 KeyMapping.resetMapping();
                 client.options.guiScale().set(2);
                 client.resizeGui();
@@ -393,7 +393,7 @@ final class ConfiguredClientAcceptance {
         try {
             world.getServer().runOnServer(server -> {
                 var basic = bag(BackpackTier.LEATHER);
-                check(basic.getContainerSize() == 27 && basic.isEmpty(), "The basic reference fixture is a real empty27 backpack");
+                check(basic.getContainerSize() == 27 && basic.isEmpty(), "The basic reference fixture is a real empty 27-slot backpack");
                 player(world).getInventory().setItem(7, basic.stack());
                 player(world).inventoryMenu.broadcastChanges();
             });
@@ -409,7 +409,7 @@ final class ConfiguredClientAcceptance {
                 checkCompactFrame(context, true);
                 context.takeScreenshot("ui-basic27-empty-scale-" + scale);
             }
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
         } finally {
             world.getServer().runOnServer(server -> {
@@ -429,7 +429,7 @@ final class ConfiguredClientAcceptance {
             ItemStack previousLoose = player.getInventory().getItem(9).copy();
             ItemStack previousSmall = player.getInventory().getItem(10).copy();
             var bag = bag(BackpackTier.NETHERITE, UpgradeKind.TANK, UpgradeKind.TANK);
-            // Slot2 stays empty for the retained-jukebox installation below. The charged
+            // Slot 2 stays empty for the retained-jukebox installation below. The charged
             // battery has no container inputs or external receiver, so ticking cannot drain it.
             bag.upgrades().setItem(3, new ItemStack(BackpackRegistry.item(UpgradeKind.BATTERY)));
             bag.updateSettings(upgrade(bag, 3), settings -> settings.putLong("amount", 12_345));
@@ -489,7 +489,8 @@ final class ConfiguredClientAcceptance {
             selectUpgrade(context, 3);
             ItemStack batteryCursor = context.computeOnClient(client -> clientMenu.getCarried().copy());
             for (boolean enabled : new boolean[]{false, true}) {
-                clickButton(context, "External energy output: " + (enabled ? "Off" : "On"));
+                clickButton(context, "Options");
+                clickButton(context, "Power nearby machines  •  " + (enabled ? "Off" : "On"));
                 world.getServer().waitFor(server -> {
                     var bag = ((BackpackMenu) player(world).containerMenu).bag();
                     return bag.settings(upgrade(bag, 3)).getBooleanOr("external_output", true) == enabled;
@@ -499,10 +500,10 @@ final class ConfiguredClientAcceptance {
                     return ResourceRuntime.batteryStored(menu.bag(), 3) == 12_345 && ItemStack.matches(menu.getCarried(), batteryCursor);
                 }), "The real battery output toggle preserves every stored energy unit and the server cursor");
                 world.getConnection().waitForClientboundPackets();
-                context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen
-                        && screen.getMenu().bag().settings(upgrade(screen.getMenu().bag(), 3)).getBooleanOr("external_output", true) == enabled
-                        && screen.children().stream().anyMatch(child -> child instanceof BackpackIconButton button
-                        && button.getMessage().getString().equals("External energy output: " + (enabled ? "On" : "Off"))));
+                context.waitFor(client -> clientMenu.bag().settings(upgrade(clientMenu.bag(), 3)).getBooleanOr("external_output", true) == enabled
+                        && client.gui.screen().children().stream().anyMatch(child -> child instanceof Button button
+                        && button.getMessage().getString().equals("Power nearby machines  •  " + (enabled ? "On" : "Off"))));
+                clickButton(context, "Back to bag");
                 check(context.computeOnClient(client -> ResourceRuntime.batteryStored(clientMenu.bag(), 3) == 12_345
                                 && ItemStack.matches(clientMenu.getCarried(), batteryCursor)),
                         "Battery output settings synchronize without consuming charge or cursor items on the actual client");
@@ -511,7 +512,7 @@ final class ConfiguredClientAcceptance {
             context.takeScreenshot("ui-battery-external-output-restored");
 
             // First install into the empty physical slot of this already-open menu. Then replace
-            // the selected empty24 with retained200 using a real swap, without another tab action.
+            // the selected empty 24-slot with retained 200-slot using a real swap, without another tab action.
             clickPlayerSlot(context, 10);
             clickSlot(context, context.computeOnClient(client -> clientMenu.upgradeSlotStart() + 2));
             world.getServer().waitFor(server -> player(world).containerMenu.getCarried().isEmpty()
@@ -519,7 +520,7 @@ final class ConfiguredClientAcceptance {
             selectUpgrade(context, 2);
             check(context.computeOnClient(client -> clientMenu.bag().inventorySlots(upgrade(clientMenu.bag(), 2)) == 24
                             && clientMenu.bag().upgradeInventory(upgrade(clientMenu.bag(), 2)).isEmpty()),
-                    "The same-kind swap begins with the selected real empty24 inventory");
+                    "The same-kind swap begins with the selected real empty 24-slot inventory");
             var previousPages = context.computeOnClient(client -> slotPageLabels((BackpackScreen) client.gui.screen()));
             context.takeScreenshot("ui-selected24-before-retained200-swap");
             clickPlayerSlot(context, 9);
@@ -541,18 +542,18 @@ final class ConfiguredClientAcceptance {
                     "The saved larger jukebox swaps into the same selected slot of the same already-open client and server menu");
             check(context.computeOnClient(client -> emptyTwentyFourRecordUpgrade(client.player.getInventory().getItem(9))
                             && clientMenu.getCarried().isEmpty()),
-                    "The real same-kind swap returns exactly the displaced empty24 upgrade to its vacated source slot");
+                    "The real same-kind swap returns exactly the displaced empty 24-slot upgrade to its vacated source slot");
             check(context.computeOnClient(client -> snapshotMatches(clientMenu.bag().upgradeInventory(upgrade(clientMenu.bag(), 2)), fixture.records())),
-                    "Installing a retained200 inventory delivers every saved record and its exact component data");
+                    "Installing a retained 200-slot inventory delivers every saved record and its exact component data");
             var seenPages = new java.util.HashSet<String>();
             while (!context.computeOnClient(client -> clientMenu.getSlot(auxiliary + 199).isActive())) {
                 String page = context.computeOnClient(client -> client.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                        .filter(button -> button.visible && button.active && button.getMessage().getString().startsWith("Next slots "))
+                        .filter(button -> button.isVisible() && button.active && button.getMessage().getString().startsWith("Next slots "))
                         .map(button -> button.getMessage().getString()).findFirst().orElseThrow());
-                check(seenPages.add(page) && seenPages.size() <= 200, "Real slot-page controls must reach physical199 without cycling: " + seenPages);
+                check(seenPages.add(page) && seenPages.size() <= 200, "Real slot-page controls must reach physical slot 199 without cycling: " + seenPages);
                 clickButton(context, page);
             }
-            check(!seenPages.isEmpty(), "The retained200 fixture really exercises auxiliary paging");
+            check(!seenPages.isEmpty(), "The retained 200-slot fixture really exercises auxiliary paging");
             context.takeScreenshot("ui-retained200-jukebox-final-page");
             ItemStack finalDisc = fixture.records().entries().stream().filter(entry -> entry.slot() == 199).findFirst().orElseThrow().create();
             String beforePickup = auxiliaryClickState(context, world, auxiliary + 199);
@@ -567,7 +568,7 @@ final class ConfiguredClientAcceptance {
                             && world.getServer().computeOnServer(server -> ItemStack.matches(player(world).containerMenu.getCarried(), finalDisc)
                             && snapshotMatches(((BackpackMenu) player(world).containerMenu).bag()
                             .upgradeInventory(upgrade(((BackpackMenu) player(world).containerMenu).bag(), 2)), withoutSlot(fixture.records(), 199))),
-                    "A real click picks up physical record199 exactly once, leaving the other retained records unchanged. Before: "
+                    "A real click picks up physical record 199 exactly once, leaving the other retained records unchanged. Before: "
                             + beforePickup + "; after: " + afterPickup);
             // These are two separate clicks, not vanilla's same-slot double-click collection.
             // Accelerated test ticks do not establish the native MouseHandler wall-clock threshold.
@@ -592,7 +593,7 @@ final class ConfiguredClientAcceptance {
                             .upgradeInventory(upgrade(((BackpackMenu) player(world).containerMenu).bag(), 2)), fixture.records())),
                     "Returning the retained final record preserves all 200 physical addresses, counts and names on both sides");
             context.takeScreenshot("ui-retained200-jukebox-record-returned");
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
         } finally {
             world.getServer().runOnServer(server -> {
@@ -654,7 +655,7 @@ final class ConfiguredClientAcceptance {
 
     private static java.util.List<String> slotPageLabels(BackpackScreen screen) {
         return screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                .filter(button -> button.visible && button.active && button.getMessage().getString().startsWith("Next slots "))
+                .filter(button -> button.isVisible() && button.active && button.getMessage().getString().startsWith("Next slots "))
                 .map(button -> button.getMessage().getString()).toList();
     }
 
@@ -667,7 +668,7 @@ final class ConfiguredClientAcceptance {
     private static String currentPageButton(ClientGameTestContext context, String prefix) {
         return context.computeOnClient(client -> client.gui.screen().children().stream()
                 .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .filter(widget -> widget.visible && widget.active && widget.getMessage().getString().startsWith(prefix))
+                .filter(widget -> widget.isVisible() && widget.active && widget.getMessage().getString().startsWith(prefix))
                 .map(widget -> widget.getMessage().getString()).findFirst().orElseThrow());
     }
 
@@ -699,31 +700,41 @@ final class ConfiguredClientAcceptance {
             var screen = (BackpackScreen) client.gui.screen();
             var menu = screen.getMenu();
             var layout = menu.layout();
-            var origin = UiInspection.container(screen);
-            int left = origin.left();
-            int top = origin.top();
+            var origin = (ContainerScreenAccess) (Object) screen;
+            int left = origin.fabricatedBackpacks$left();
+            int top = origin.fabricatedBackpacks$top();
             var panel = screen.upgradePanelBounds();
-            var visibleUpgrades = menu.bag().installedUpgrades().stream()
-                    .filter(upgrade -> screen.upgradeTabBounds(upgrade.slot()).isPresent()).toList();
-            int contentWidth = panel.map(bounds -> bounds.right() - left).orElse(layout.tabX() + 22);
-            int contentHeight = Math.max(menu.imageHeight(), 35 + visibleUpgrades.size() * 20);
-            check(left == (screen.width - contentWidth) / 2 && top == (screen.height - contentHeight) / 2
-                            && left >= 0 && top >= 0 && left + contentWidth <= screen.width && top + contentHeight <= screen.height,
-                    "The complete visible backpack body, settings and selected panel are centered and fit the scaled viewport");
-            check(layout.storagePanelX() == 21 && layout.storageX() == 29 && layout.storageY() == 18,
-                    "Storage starts inside the main body, separate from the left physical upgrade rail");
+            var toolbar = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                    .filter(button -> button.isVisible() && button.getY() < top + BackpackLayout.TOOLBAR_HEIGHT).toList();
+            check(toolbar.stream().map(button -> button.getMessage().getString()).toList()
+                            .equals(List.of("Find", "Sort", "Recipes", "Settings", "Help")), "Everyday tasks are visible in reading order");
+            int right = toolbar.getLast().getRight() + 2;
+            check(Math.abs(screen.width - right - left) <= 1 && left >= 0 && top >= 0
+                            && top + menu.imageHeight() <= screen.height, "The task bar and bag fit the scaled viewport");
+            check(layout.storageX() > layout.upgradeSlotX() + 16 && layout.storageY() >= BackpackLayout.TOOLBAR_HEIGHT + 16,
+                    "Storage starts below the toolbar and beside the upgrade slots");
             if (fullRows) check(menu.visibleRows() == menu.bag().rows(), "Every physical storage row is visible when the viewport has room");
             else check(menu.visibleRows() < menu.bag().rows(), "The smaller viewport uses actual paging without squeezing slot hit targets");
             for (int index = 0; index < layout.visibleUpgradeSlots(); index++) {
                 var slot = menu.getSlot(menu.upgradeSlotStart() + index);
-                check(slot.x == 6 && slot.y == 6 + index * 16 && slot.x + 16 < layout.storageX(),
+                check(slot.x == layout.upgradeSlotX() && slot.y == layout.upgradeSlotY(index) && slot.x + 16 < layout.storageX(),
                         "Physical upgrade slot " + index + " remains on the left at the specified spacing");
                 if (slot.isActive()) {
-                    for (int edge : new int[]{0, 15}) {
-                        int mouseX = left + slot.x + 8, mouseY = top + slot.y + edge;
-                        screen.extractRenderState(new GuiGraphicsExtractor(client, new GuiRenderState(), mouseX, mouseY), mouseX, mouseY, 0);
-                        check(origin.hoveredSlot() == slot,
-                                "The native hit test selects the correct compact upgrade slot at both vertical edges: " + index);
+                    var window = client.getWindow();
+                    var mouse = client.mouseHandler;
+                    double scaleX = (double) window.getScreenWidth() / window.getGuiScaledWidth();
+                    double scaleY = (double) window.getScreenHeight() / window.getGuiScaledHeight();
+                    double oldX = mouse.getScaledXPos(window) * scaleX, oldY = mouse.getScaledYPos(window) * scaleY;
+                    try {
+                        for (int edge : new int[]{0, 15}) {
+                            // Native hover reads the live cursor, independently of the extracted frame.
+                            mouse.onMove(window.handle(), (left + slot.x + 8) * scaleX, (top + slot.y + edge + 0.5) * scaleY, 0, 0);
+                            var hovered = origin.fabricatedBackpacks$hoveredWidget();
+                            check(hovered != null && hovered.slot() == slot,
+                                    "Native hit test at both edges of compact upgrade slot " + index + ", edge " + edge);
+                        }
+                    } finally {
+                        mouse.onMove(window.handle(), oldX, oldY, 0, 0);
                     }
                 }
             }
@@ -731,7 +742,7 @@ final class ConfiguredClientAcceptance {
                     && slot.getContainerSlot() == 9).findFirst().orElseThrow();
             check(playerStart.x == layout.inventoryX() && playerStart.y == layout.inventoryY()
                             && layout.inventoryX() + 80 == layout.storagePanelX() + layout.storageWidth() / 2,
-                    "The176-pixel player inventory frame is centered below storage");
+                    "The 176-pixel player inventory frame is centered below storage");
             for (var slot : menu.slots) if (slot.isActive()) {
                 check(inside(new ScreenRectangle(left + slot.x, top + slot.y, 16, 16), screen.width, screen.height),
                         "Every active physical slot fits the viewport: " + slot.index);
@@ -742,65 +753,16 @@ final class ConfiguredClientAcceptance {
                             "Actual storage hit targets use the body grid and current visible row count: " + slot.index);
                 }
             }
-            for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.visible) {
-                check(inside(new ScreenRectangle(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()), screen.width, screen.height),
-                        "Every visible control fits the viewport: " + widget.getMessage().getString());
-                if (widget instanceof Button button) {
-                    check(button instanceof BackpackIconButton && button.getWidth() <= 22 && button.getHeight() <= 22,
-                            "Backpack controls are compact icon buttons, not wide text buttons: " + button.getMessage().getString());
-                    String tooltip = switch (button.getMessage().getString()) {
-                        case ">" -> "Page " + (menu.page() + 1) + "/" + menu.pages();
-                        case "Mode" -> switch (menu.editMode()) {
-                            case 1 -> "Memory slots: click a storage slot to remember its item";
-                            case 2 -> "No-sort slots: click a storage slot to exclude it from sorting";
-                            default -> "Slot editing: off — click to edit memory slots";
-                        };
-                        default -> button.getMessage().getString();
-                    };
-                    checkIcon(button, false, tooltip);
-                }
-            }
-            var settings = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                    .filter(button -> button.getMessage().getString().equals("Prefs")).findFirst().orElseThrow();
-            check(settings.getX() == left + layout.tabX() && settings.getY() == top + 4
-                            && settings.getWidth() == 22 && settings.getHeight() == 22,
-                    "The separate22-pixel Settings tab starts at the upper-right body edge");
-            check(panel.isPresent() == menu.selected().isPresent(), "Only a selected installed upgrade owns an expanded panel");
-            boolean compactTabs = panel.isPresent()
-                    ? panel.orElseThrow().left() == left + layout.tabX() + 22
-                    : 29 + Math.max(0, visibleUpgrades.size() - 1) * 25 + 22 > contentHeight;
-            if (panel.isPresent()) {
-                var bounds = panel.orElseThrow();
-                if (visibleUpgrades.stream().noneMatch(upgrade -> upgrade.slot() == menu.selectedSlot())) {
-                    check(compactTabs, "A selected upgrade outside the visible rail page keeps its panel beside the compact tabs");
-                }
-                int expectedX = layout.tabX() + (compactTabs ? 22 : 0);
-                int available = screen.width - 8 - expectedX;
-                int expectedWidth = available >= layout.panelWidth() ? layout.panelWidth() : Math.max(1, (available - 12) / 18) * 18 + 12;
-                check(bounds.left() == left + expectedX && bounds.width() == expectedWidth && inside(bounds, screen.width, screen.height),
-                        "A selected panel uses either the normal body-edge position or the exact22-pixel compact-tab offset");
-                int earlier = (int) visibleUpgrades.stream().filter(upgrade -> upgrade.slot() < menu.selectedSlot()).count();
-                int expectedY = compactTabs ? Math.clamp(29 + earlier * 20, 29, Math.max(29, contentHeight - bounds.height() - 6)) : 29 + earlier * 25;
-                check(bounds.top() == top + expectedY, "The panel follows its selected tab, with only the documented compact-layout clamp");
-            }
-            int tabY = 29;
-            for (var upgrade : visibleUpgrades) {
-                var bounds = screen.upgradeTabBounds(upgrade.slot()).orElseThrow();
-                boolean embedded = !compactTabs && upgrade.slot() == menu.selectedSlot();
-                check(bounds.left() == left + layout.tabX() + (embedded ? 3 : 0)
-                                && bounds.top() == top + tabY + (embedded ? 3 : 0)
-                                && bounds.width() == (embedded ? 20 : 22) && bounds.height() == (embedded || compactTabs ? 20 : 22),
-                        "Each upgrade icon follows the exact normal25-pitch expanded chain or compact20-pitch tab geometry");
-                if (embedded) check(bounds.left() == panel.orElseThrow().left() + 3 && bounds.top() == panel.orElseThrow().top() + 3,
-                        "The selected20-pixel icon is embedded in the normal expanded panel");
-                tabY += embedded ? panel.orElseThrow().height() + 3 : compactTabs ? 20 : 25;
-                String label = "Upgrade " + (upgrade.slot() + 1) + ": " + upgrade.stack().getHoverName().getString();
-                var tab = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                        .filter(button -> button.getMessage().getString().equals(label)).findFirst().orElseThrow();
-                check(tab.visible && tab.active && tab.getX() == bounds.left() && tab.getY() == bounds.top()
-                                && tab.getWidth() == bounds.width() && tab.getHeight() == bounds.height(),
-                        "The accessible tab names and hit bounds describe the real clickable upgrade icon");
-                checkIcon(tab, true, label);
+            checkControls(screen);
+            check(panel.isPresent() == menu.selected().isPresent(), "An installed upgrade owns the open panel");
+            panel.ifPresent(bounds -> check(inside(bounds, screen.width, screen.height) && bounds.left() >= left + layout.tabX()
+                    && bounds.top() >= top + BackpackLayout.TOOLBAR_HEIGHT && bounds.right() == right,
+                    "The upgrade panel stays beside the bag without covering the toolbar"));
+            for (var upgrade : menu.bag().installedUpgrades()) {
+                screen.upgradeTabBounds(upgrade.slot()).ifPresent(bounds ->
+                        check(inside(bounds, screen.width, screen.height) && bounds.left() >= left + layout.tabX()
+                                && panel.map(area -> area.intersection(bounds) == null).orElse(true),
+                                "Each upgrade shortcut has its own visible position"));
             }
             var resources = menu.bag().installedUpgrades().stream().filter(upgrade -> upgrade.kind() == UpgradeKind.TANK
                     || upgrade.kind() == UpgradeKind.BATTERY).toList();
@@ -813,89 +775,48 @@ final class ConfiguredClientAcceptance {
                     check(bounds.left() == left + menu.storageX() + footprint * 18 + 9 && bounds.top() == top + menu.storageY()
                                     && bounds.width() == 16 && bounds.height() == menu.visibleRows() * 18 - 2
                                     && inside(bounds, screen.width, screen.height),
-                            "The slim16-pixel resource gauge stays at offset9 inside its reserved two-column footprint");
+                            "The slim 16-pixel resource gauge stays at offset 9 inside its reserved two-column footprint");
                 }
             }
-            checkInventoryStrip(screen);
             checkHeadingRenderOutput(screen);
         });
-        // Contextual controls intentionally hide their help until Shift. Test
-        // both transitions on the actual widgets, in addition to their geometry.
-        context.getInput().holdShift();
-        try {
-            context.waitTicks(2);
-            checkContextualIconHelp(context);
-        } finally {
-            context.getInput().releaseShift();
-        }
-        context.waitTicks(2);
-        checkContextualIconHelp(context);
     }
 
-    private static void checkContextualIconHelp(ClientGameTestContext context) {
-        context.runOnClient(client -> {
-            for (var child : client.gui.screen().children()) {
-                if (child instanceof BackpackIconButton button && button.visible
-                        && !((BackpackIconButton) button).isAutomaticTooltip()) {
-                    checkIcon(button, false, button.getMessage().getString());
-                }
-            }
-        });
-    }
-
-    private static void checkInventoryStrip(BackpackScreen screen) {
+    /** Inspect the real render output so a clickable but clipped or invisible label cannot pass. */
+    static void checkControls(net.minecraft.client.gui.screens.Screen screen) {
         var client = net.minecraft.client.Minecraft.getInstance();
-        var origin = UiInspection.container(screen);
-        var layout = screen.getMenu().layout();
-        var expected = new ScreenRectangle(origin.left() + layout.storagePanelX() + 3,
-                origin.top() + layout.inventoryTitleY(), layout.storageWidth() - 6, 12);
         var state = new GuiRenderState();
-        screen.extractBackground(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
-        int[] bars = {0};
-        state.forEachElement(element -> {
-            if (element instanceof ColoredRectangleRenderState rectangle && expected.equals(rectangle.bounds())) bars[0]++;
-        }, GuiRenderState.TraverseRange.ALL);
-        check(bars[0] == 1, "The actual background draws one full-body-width12-pixel Inventory strip: " + expected);
+        screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
+        var runs = new ArrayList<GuiTextRenderState>();
+        state.forEachText(runs::add);
+        var controls = new ArrayList<ScreenRectangle>();
+        for (var child : screen.children()) {
+            if (!(child instanceof AbstractWidget widget) || !widget.isVisible()
+                    || !(widget instanceof net.minecraft.client.gui.components.AbstractButton || widget instanceof EditBox)) continue;
+            var area = new ScreenRectangle(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
+            String label = widget instanceof com.kadamitas.fabricatedbackpacks.client.screen.BagButton action
+                    ? action.caption().getString() : widget.getMessage().getString();
+            check(inside(area, screen.width, screen.height), "Every control fits the window: " + label);
+            check(controls.stream().noneMatch(other -> area.intersection(other) != null),
+                    "Controls have separate click targets: " + label + " at " + area);
+            controls.add(area);
+            if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> container) {
+                var origin = (ContainerScreenAccess) (Object) screen;
+                for (var slot : container.getMenu().slots) if (slot.isActive())
+                    check(area.intersection(new ScreenRectangle(origin.fabricatedBackpacks$left() + slot.x,
+                            origin.fabricatedBackpacks$top() + slot.y, 16, 16)) == null,
+                            "A control cannot intercept an item click: " + label + " and " + slot.index);
+            }
+            if (widget instanceof Button && !(widget instanceof BackpackIconButton)) {
+                var text = runs.stream().filter(run -> run.bounds() != null && run.bounds().intersection(area) != null)
+                        .map(run -> plain(nativeText(run))).toList();
+                check(!label.isBlank() && text.contains(label), "Read the full button label without hovering: " + label + " rendered as " + text);
+            }
+        }
     }
 
     private static boolean inside(ScreenRectangle bounds, int width, int height) {
         return bounds.left() >= 0 && bounds.top() >= 0 && bounds.right() <= width && bounds.bottom() <= height;
-    }
-
-    private static void checkIcon(Button button, boolean requireItem, String expectedTooltip) {
-        // Called on the client thread: inspect the native render output without replacing input or rendering.
-        var client = net.minecraft.client.Minecraft.getInstance();
-        var state = new GuiRenderState();
-        button.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
-        var text = new ArrayList<GuiTextRenderState>();
-        state.forEachText(text::add);
-        check(text.isEmpty(), "An icon control never paints its accessible label as on-screen text: " + button.getMessage().getString());
-        String label = button.getMessage().getString();
-        check(!label.isBlank(), "Icon-only controls retain a complete accessible label");
-        var tooltip = UiInspection.tooltip(button);
-        boolean contextual = button instanceof BackpackIconButton
-                && !((BackpackIconButton) button).isAutomaticTooltip();
-        if (contextual && !client.hasShiftDown()) {
-            check(tooltip == null, "Contextual icon help stays hidden without Shift: " + label);
-        } else if (contextual) {
-            String help = tooltip == null ? "" : tooltip.toCharSequence(client).stream().map(ConfiguredClientAcceptance::plain)
-                    .collect(java.util.stream.Collectors.joining(" ")).strip();
-            check(help.length() > label.length() + 12 && !help.equalsIgnoreCase(label),
-                    "Shift exposes an explanation, not just a repeated icon label: " + label + " -> " + help);
-        } else {
-            check(tooltip != null && tooltip.toCharSequence(client).stream().map(ConfiguredClientAcceptance::plain)
-                            .collect(java.util.stream.Collectors.joining()).replaceAll("\\s", "").contains(expectedTooltip.replaceAll("\\s", "")),
-                    "The complete icon label or current-state explanation remains available on hover: " + label);
-        }
-        if (requireItem) {
-            var items = new ArrayList<GuiItemRenderState>();
-            state.forEachItem(items::add);
-            check(items.size() == 1, "An upgrade tab draws its actual item icon instead of a numeric text placeholder");
-            var bounds = items.getFirst().bounds();
-            check(bounds != null && bounds.left() >= button.getX() && bounds.top() >= button.getY()
-                            && bounds.right() <= button.getRight() && bounds.bottom() <= button.getBottom(),
-                    "The actual upgrade item icon stays inside its clickable tab");
-        }
     }
 
     private static void cookingPanel(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -929,17 +850,16 @@ final class ConfiguredClientAcceptance {
             });
             CookingGuard guard = world.getServer().computeOnServer(server -> cookingGuard(
                     BagInventory.of(player(world).getInventory().getItem(7)), player(world)));
-            Map<BackpackIconButton.Icon, List<Integer>> glyphs = new EnumMap<>(BackpackIconButton.Icon.class);
             for (int scale : new int[]{2, 3}) {
                 resizeLayout(context, scale);
                 checkCompactFrame(context, scale == 2);
                 checkCookingFilterGeometry(context);
-                cookingControlStates(context, world, guard, glyphs, scale);
+                cookingControlStates(context, world, guard, scale);
                 context.takeScreenshot("ui-auto-smelting-paused-scale-" + scale);
             }
-            check(glyphs.size() == 10, "Real clicks exercise all ten cooking filter glyph states, not just their enum names");
-            clickButton(context, "More 1/2");
-            clickButton(context, "Enabled: Off");
+            clickButton(context, "Options");
+            clickButton(context, "Auto-smelt  •  Off");
+            clickButton(context, "Back to bag");
             context.waitFor(client -> {
                 var menu = ((BackpackScreen) client.gui.screen()).getMenu();
                 var state = menu.bag().settings(menu.selected().orElseThrow());
@@ -947,14 +867,18 @@ final class ConfiguredClientAcceptance {
             });
             checkCompactFrame(context, false);
             checkCookingFilterGeometry(context);
-            clickButton(context, "More 2/2");
             context.takeScreenshot("ui-auto-smelting-running");
             world.getServer().waitFor(server -> {
                 var bag = BagInventory.of(player(world).getInventory().getItem(7));
                 return count(bag, Items.IRON_INGOT) + count(bag.upgradeInventory(upgrade(bag, 1)), Items.IRON_INGOT) == 2;
             }, 800);
-            clickButton(context, "More 1/2");
-            clickButton(context, "Enabled: On");
+            clickButton(context, "Options");
+            clickButton(context, "Auto-smelt  •  On");
+            clickButton(context, "Next page");
+            int before = world.getServer().computeOnServer(server -> player(world).totalExperience);
+            clickButton(context, "Collect cooking XP  •  1");
+            world.getServer().waitFor(server -> player(world).totalExperience == before + 1);
+            clickButton(context, "Back to bag");
             world.getServer().waitFor(server -> {
                 var bag = BagInventory.of(player(world).getInventory().getItem(7));
                 return !bag.settings(upgrade(bag, 1)).getBooleanOr("enabled", true);
@@ -967,7 +891,7 @@ final class ConfiguredClientAcceptance {
                         && bag.settings(upgrade(bag, 1)).getIntOr("burn_total", 0) > 0
                         && player(world).containerMenu.getCarried().isEmpty();
             }), "Compact cooker slots and enable controls preserve two-item recipe output and one consumed fuel item");
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
         } finally {
             world.getServer().runOnServer(server -> {
@@ -984,24 +908,6 @@ final class ConfiguredClientAcceptance {
 
     private record CookingControls(String mode, String match, boolean damage, boolean components) {
         static CookingControls defaults() { return new CookingControls("ALLOW", "ITEM", false, false); }
-        String[] labels() {
-            return new String[]{"Input filter mode: " + mode, "Input filter match: " + match,
-                    "Input match damage: " + (damage ? "On" : "Off"), "Input match components: " + (components ? "On" : "Off")};
-        }
-        BackpackIconButton.Icon[] icons() {
-            return new BackpackIconButton.Icon[]{switch (mode) {
-                case "ALLOW" -> BackpackIconButton.Icon.FILTER_ALLOW;
-                case "BLOCK" -> BackpackIconButton.Icon.FILTER_BLOCK;
-                case "CONTENTS" -> BackpackIconButton.Icon.FILTER_CONTENTS;
-                default -> throw new AssertionError("Unknown tested filter mode: " + mode);
-            }, switch (match) {
-                case "ITEM" -> BackpackIconButton.Icon.MATCH_ITEM;
-                case "NAMESPACE" -> BackpackIconButton.Icon.MATCH_MOD;
-                case "TAGS" -> BackpackIconButton.Icon.MATCH_TAGS;
-                default -> throw new AssertionError("Unknown tested primary match: " + match);
-            }, damage ? BackpackIconButton.Icon.MATCH_DAMAGE : BackpackIconButton.Icon.IGNORE_DAMAGE,
-                    components ? BackpackIconButton.Icon.MATCH_COMPONENTS : BackpackIconButton.Icon.IGNORE_COMPONENTS};
-        }
         boolean matches(CompoundTag settings) {
             return settings.getStringOr("input_filter_mode", "ALLOW").equals(mode)
                     && settings.getStringOr("input_filter_match", "ITEM").equals(match)
@@ -1009,7 +915,7 @@ final class ConfiguredClientAcceptance {
                     && settings.getBooleanOr("input_match_components", false) == components;
         }
     }
-    private record CookingClick(String label, CookingControls result, String capture) {}
+    private record CookingClick(String label, CookingControls result) {}
     private record CookingGuard(String identity, InventorySnapshot storage, InventorySnapshot auxiliary,
                                 InventorySnapshot filters, InventorySnapshot player, ItemStack cursor, CompoundTag otherSettings) {}
 
@@ -1018,56 +924,50 @@ final class ConfiguredClientAcceptance {
             var bounds = ((BackpackScreen) client.gui.screen()).ghostBounds(index).orElseThrow();
             return new double[]{bounds.left() + 8, bounds.top() + 8};
         });
-        clickAt(context, position[0], position[1], com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        clickAt(context, position[0], position[1], InputConstants.MOUSE_BUTTON_LEFT);
     }
 
-    private static void cookingControlStates(ClientGameTestContext context, TestSingleplayerContext world, CookingGuard guard,
-                                             Map<BackpackIconButton.Icon, List<Integer>> glyphs, int scale) {
+    private static void cookingControlStates(ClientGameTestContext context, TestSingleplayerContext world, CookingGuard guard, int scale) {
         check(guard.filters().entries().size() == 2
                         && guard.filters().entries().stream().anyMatch(entry -> entry.slot() == 0 && entry.count() == 1 && entry.create().is(Items.RAW_IRON))
                         && guard.filters().entries().stream().anyMatch(entry -> entry.slot() == 8 && entry.count() == 1 && entry.create().is(Items.COAL)),
                 "Real ghost clicks remember one input and one fuel without consuming the physical furnace stacks");
         checkCookingState(context, world, guard, CookingControls.defaults(), "ALLOW", "ANY");
-        checkCookingRow(context, CookingControls.defaults().labels(), CookingControls.defaults().icons(), glyphs, "More 1/2");
-        var clicks = List.of(
-                new CookingClick("Input filter mode: ALLOW", new CookingControls("BLOCK", "ITEM", false, false), "reference-block"),
-                new CookingClick("Input filter mode: BLOCK", new CookingControls("CONTENTS", "ITEM", false, false), null),
-                new CookingClick("Input filter mode: CONTENTS", CookingControls.defaults(), null),
-                new CookingClick("Input filter match: ITEM", new CookingControls("ALLOW", "NAMESPACE", false, false), null),
-                new CookingClick("Input match damage: Off", new CookingControls("ALLOW", "NAMESPACE", true, false), null),
-                new CookingClick("Input match components: Off", new CookingControls("ALLOW", "NAMESPACE", true, true), "alternate-match"),
-                new CookingClick("Input filter match: NAMESPACE", new CookingControls("ALLOW", "TAGS", true, true), null),
-                new CookingClick("Input filter match: TAGS", new CookingControls("ALLOW", "ITEM", true, true), null),
-                new CookingClick("Input match damage: On", new CookingControls("ALLOW", "ITEM", false, true), null),
-                new CookingClick("Input match components: On", CookingControls.defaults(), null));
-        for (var step : clicks) {
-            clickButton(context, step.label());
+        clickButton(context, "Options");
+        context.runOnClient(client -> checkControls(client.gui.screen()));
+        context.takeScreenshot("ui-smelting-options-scale-" + scale);
+        var byMod = new CookingControls("ALLOW", "NAMESPACE", false, false);
+        for (var step : List.of(
+                new CookingClick("Use  •  Only these", new CookingControls("BLOCK", "ITEM", false, false)),
+                new CookingClick("Use  •  Skip these", new CookingControls("CONTENTS", "ITEM", false, false)),
+                new CookingClick("Use  •  Match the bag", CookingControls.defaults()),
+                new CookingClick("Match by  •  Same item", byMod),
+                new CookingClick("Check wear  •  Off", new CookingControls("ALLOW", "NAMESPACE", true, false)),
+                new CookingClick("Check wear  •  On", byMod),
+                new CookingClick("Match by  •  Same mod", new CookingControls("ALLOW", "TAGS", false, false)),
+                new CookingClick("Match by  •  Item groups", CookingControls.defaults()))) {
+            clickButton(context, "Food and ore  •  " + step.label());
             checkCookingState(context, world, guard, step.result(), "ALLOW", "ANY");
-            checkCookingRow(context, step.result().labels(), step.result().icons(), glyphs, "More 1/2");
-            if (step.capture() != null) context.takeScreenshot("ui-auto-smelting-controls-" + step.capture() + "-scale-" + scale);
         }
-        if (scale == 3) {
-            clickButton(context, "More 1/2");
-            checkCookingExtras(context, "ALLOW", "ANY");
-            clickButton(context, "Input tag match: ANY");
-            checkCookingState(context, world, guard, CookingControls.defaults(), "ALLOW", "ALL");
-            checkCookingExtras(context, "ALLOW", "ALL");
-            clickButton(context, "Input tag match: ALL");
-            checkCookingState(context, world, guard, CookingControls.defaults(), "ALLOW", "ANY");
-            for (String[] modes : new String[][]{{"ALLOW", "BLOCK"}, {"BLOCK", "CONTENTS"}, {"CONTENTS", "ALLOW"}}) {
-                clickButton(context, "Fuel filter mode: " + modes[0]);
-                checkCookingState(context, world, guard, CookingControls.defaults(), modes[1], "ANY");
-                checkCookingExtras(context, modes[1], "ANY");
-            }
-            clickButton(context, "Input tags");
-            context.waitFor(client -> client.gui.screen() instanceof com.kadamitas.fabricatedbackpacks.client.screen.FilterTagsScreen);
-            clickButton(context, "Back");
-            context.waitFor(client -> client.gui.screen() instanceof BackpackScreen);
-            checkCookingState(context, world, guard, CookingControls.defaults(), "ALLOW", "ANY");
-            checkCookingExtras(context, "ALLOW", "ANY");
-            clickButton(context, "More 2/2");
-            checkCookingRow(context, CookingControls.defaults().labels(), CookingControls.defaults().icons(), glyphs, "More 1/2");
+        for (var pair : List.of(new String[]{"Only these", "BLOCK"}, new String[]{"Skip these", "CONTENTS"},
+                new String[]{"Match the bag", "ALLOW"})) {
+            clickButton(context, "Fuel  •  Use  •  " + pair[0]);
+            checkCookingState(context, world, guard, CookingControls.defaults(), pair[1], "ANY");
         }
+        clickButton(context, "Next page");
+        context.runOnClient(client -> checkControls(client.gui.screen()));
+        clickButton(context, "Food and ore  •  Check item details  •  Off");
+        checkCookingState(context, world, guard, new CookingControls("ALLOW", "ITEM", false, true), "ALLOW", "ANY");
+        clickButton(context, "Food and ore  •  Check item details  •  On");
+        checkCookingState(context, world, guard, CookingControls.defaults(), "ALLOW", "ANY");
+        clickButton(context, "Food and ore  •  Require  •  Any group");
+        checkCookingState(context, world, guard, CookingControls.defaults(), "ALLOW", "ALL");
+        clickButton(context, "Food and ore  •  Require  •  All groups");
+        clickButton(context, "Food and ore  •  Choose item groups");
+        context.runOnClient(client -> checkControls(client.gui.screen()));
+        clickButton(context, "Back");
+        clickButton(context, "Back to bag");
+        checkCookingState(context, world, guard, CookingControls.defaults(), "ALLOW", "ANY");
     }
 
     private static CookingGuard cookingGuard(BagInventory bag, net.minecraft.world.entity.player.Player player) {
@@ -1092,10 +992,10 @@ final class ConfiguredClientAcceptance {
         world.getServer().runOnServer(server -> checkCookingGuard(guard,
                 cookingGuard(BagInventory.of(player(world).getInventory().getItem(7)), player(world)), "server"));
         world.getConnection().waitForClientboundPackets();
-        context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen
-                && cookingStateMatches(screen.getMenu().bag(), controls, fuelMode, tagMatch));
+        context.waitFor(client -> client.player.containerMenu instanceof BackpackMenu menu
+                && cookingStateMatches(menu.bag(), controls, fuelMode, tagMatch));
         context.runOnClient(client -> checkCookingGuard(guard,
-                cookingGuard(((BackpackScreen) client.gui.screen()).getMenu().bag(), client.player), "client"));
+                cookingGuard(((BackpackMenu) client.player.containerMenu).bag(), client.player), "client"));
     }
 
     private static void checkCookingGuard(CookingGuard expected, CookingGuard actual, String side) {
@@ -1106,134 +1006,32 @@ final class ConfiguredClientAcceptance {
                 "Cooking control clicks change only their intended settings, preserving identity, every ghost/physical stack/cursor and unrelated state on " + side);
     }
 
-    private static void checkCookingExtras(ClientGameTestContext context, String fuelMode, String tagMatch) {
-        checkCookingRow(context, new String[]{"Enabled: Off", "Input tag match: " + tagMatch, "Input tags", "Fuel filter mode: " + fuelMode},
-                null, null, "More 2/2");
-    }
-
-    private static void checkCookingRow(ClientGameTestContext context, String[] labels, BackpackIconButton.Icon[] icons,
-                                        Map<BackpackIconButton.Icon, List<Integer>> glyphs, String moreLabel) {
-        context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen && Arrays.stream(labels).allMatch(label ->
-                screen.children().stream().anyMatch(child -> child instanceof BackpackIconButton button
-                        && button.visible && button.active && button.getMessage().getString().equals(label))));
-        context.runOnClient(client -> {
-            var screen = (BackpackScreen) client.gui.screen();
-            var panel = screen.upgradePanelBounds().orElseThrow();
-            var targets = new ArrayList<ScreenRectangle>();
-            for (int index = 0; index < labels.length; index++) {
-                var button = cookingButton(screen, labels[index]);
-                var expected = new ScreenRectangle(panel.left() + 6 + index * 18, panel.top() + 24, 16, 16);
-                check(expected.equals(new ScreenRectangle(button.getX(), button.getY(), button.getWidth(), button.getHeight())),
-                        "The four cooking actions occupy the reference16-pixel buttons in semantic order: " + labels[index]);
-                checkIcon(button, false, labels[index]);
-                var narrator = new ScreenNarrationCollector();
-                narrator.update(button::updateNarration, net.minecraft.client.gui.narration.NarrationTrigger.KEYBOARD);
-                check(narrator.collectNarrationText(true).contains(labels[index]), "Native button narration announces the action and current state: " + labels[index]);
-                targets.add(expected);
-                if (icons != null) {
-                    check(button.getIcon() == icons[index], "The current setting selects its semantic glyph: " + labels[index]);
-                    var painted = cookingGlyph(button);
-                    List<Integer> previous = glyphs.putIfAbsent(icons[index], painted);
-                    if (previous != null) check(previous.equals(painted), "A filter glyph is stable across real clicks and GUI scales: " + icons[index]);
-                    for (var other : glyphs.entrySet()) if (other.getKey() != icons[index])
-                        check(!painted.equals(other.getValue()), "Different cooking states paint different glyphs, not merely different borders: " + icons[index] + " vs " + other.getKey());
-                }
-            }
-            var more = cookingButton(screen, moreLabel);
-            var moreBounds = new ScreenRectangle(more.getX(), more.getY(), more.getWidth(), more.getHeight());
-            check(more.getIcon() == BackpackIconButton.Icon.GEAR
-                            && moreBounds.equals(new ScreenRectangle(panel.right() - 23, panel.top() + 124, 14, 14)),
-                    "The extras gear sits in the furnace's unused lower-right corner without replacing one of the four filters");
-            targets.add(moreBounds);
-            for (int index = 0; index < 12; index++) targets.add(screen.ghostBounds(index).orElseThrow());
-            var origin = UiInspection.container(screen);
-            for (int index = 0; index < 3; index++) {
-                var slot = screen.getMenu().getSlot(screen.getMenu().auxiliaryStart() + index);
-                targets.add(new ScreenRectangle(origin.left() + slot.x, origin.top() + slot.y, 16, 16));
-            }
-            for (int index = 0; index < targets.size(); index++) {
-                var bounds = targets.get(index);
-                check(bounds.equals(bounds.intersection(panel)), "Every cooking click target remains inside its panel");
-                for (int earlier = 0; earlier < index; earlier++) check(bounds.intersection(targets.get(earlier)) == null,
-                        "Cooking controls, ghosts and actual item slots must have disjoint native hit boxes");
-            }
-        });
-    }
-
-    private static BackpackIconButton cookingButton(BackpackScreen screen, String label) {
-        var matches = screen.children().stream().filter(BackpackIconButton.class::isInstance).map(BackpackIconButton.class::cast)
-                .filter(button -> button.visible && button.active && button.getMessage().getString().equals(label)).toList();
-        check(matches.size() == 1, "One actual visible button must expose the complete cooking label: " + label);
-        return matches.getFirst();
-    }
-
-    private static List<Integer> cookingGlyph(BackpackIconButton button) {
-        var client = net.minecraft.client.Minecraft.getInstance();
-        var state = new GuiRenderState();
-        button.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
-        int[] pixels = new int[button.getWidth() * button.getHeight()];
-        // The native button draws its bevel before entering the icon scissor. Inspect only
-        // its actual clipped glyph commands; hover/selection borders cannot satisfy this test.
-        state.forEachElement(element -> {
-            if (!(element instanceof ColoredRectangleRenderState rectangle) || rectangle.scissorArea() == null || rectangle.bounds() == null) return;
-            check(rectangle.col1() == rectangle.col2(), "Pixel glyph spans are solid colors");
-            var bounds = rectangle.bounds();
-            check(bounds.left() >= button.getX() && bounds.top() >= button.getY()
-                            && bounds.right() <= button.getRight() && bounds.bottom() <= button.getBottom(),
-                    "Native glyph spans stay inside their16-pixel input target");
-            for (int y = bounds.top(); y < bounds.bottom(); y++) for (int x = bounds.left(); x < bounds.right(); x++)
-                pixels[(y - button.getY()) * button.getWidth() + x - button.getX()] = rectangle.col1();
-        }, GuiRenderState.TraverseRange.ALL);
-        check(Arrays.stream(pixels).anyMatch(color -> color != 0), "The actual semantic button submits visible glyph pixels");
-        boolean requiresRed = switch (button.getIcon()) {
-            case FILTER_BLOCK, MATCH_ITEM, IGNORE_DAMAGE, IGNORE_COMPONENTS -> true;
-            default -> false;
-        };
-        if (requiresRed) check(Arrays.stream(pixels).anyMatch(color -> {
-            int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
-            return color >>> 24 != 0 && r >= 140 && r * 2 > g * 3 && r * 2 > b * 3;
-        }), "The block/apple/ignore symbol retains its red semantic detail: " + button.getIcon());
-        if (button.getIcon() == BackpackIconButton.Icon.FILTER_ALLOW) check(Arrays.stream(pixels).anyMatch(color -> {
-            int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
-            return color >>> 24 != 0 && g >= 100 && g * 5 > r * 6 && g * 5 > b * 6;
-        }), "The allow state paints a green check rather than the block state's red X");
-        return Arrays.stream(pixels).boxed().toList();
-    }
-
     private static void checkCookingFilterGeometry(ClientGameTestContext context) {
         context.runOnClient(client -> {
             var screen = (BackpackScreen) client.gui.screen();
             var menu = screen.getMenu();
             var upgrade = menu.selected().orElseThrow();
             var panel = screen.upgradePanelBounds().orElseThrow();
-            var origin = UiInspection.container(screen);
+            var origin = (ContainerScreenAccess) (Object) screen;
             check(upgrade.kind() == UpgradeKind.AUTO_SMELTING && menu.bag().cookingInputFilters(upgrade) == 8
                             && menu.bag().cookingFuelFilters(upgrade) == 4 && menu.bag().filterSlots(upgrade) == 12,
                     "The default auto-smelting fixture exposes eight input and four distinct fuel filter addresses");
-            check(panel.width() == 84 && panel.height() == 176,
-                    "The default cooking panel keeps its complete reference layout at both GUI scales: " + panel);
             var occupied = new ArrayList<ScreenRectangle>();
             for (int index = 0; index < 3; index++) {
                 var slot = menu.getSlot(menu.auxiliaryStart() + index);
-                var bounds = new ScreenRectangle(origin.left() + slot.x,
-                        origin.top() + slot.y, 16, 16);
-                int expectedX = panel.left() + (index == 2 ? panel.width() - 24 : 6);
-                int expectedY = panel.top() + (index == 0 ? 86 : index == 1 ? 122 : 104);
-                check(slot.isActive() && bounds.equals(new ScreenRectangle(expectedX, expectedY, 16, 16))
-                                && bounds.equals(bounds.intersection(panel)),
-                        "Each real furnace input/fuel/result slot stays inside its reference position: " + index + "=" + bounds);
+                var bounds = new ScreenRectangle(origin.fabricatedBackpacks$left() + slot.x,
+                        origin.fabricatedBackpacks$top() + slot.y, 16, 16);
+                check(slot.isActive() && bounds.equals(bounds.intersection(panel)),
+                        "The input, fuel and result slots stay inside the active panel");
                 for (var previous : occupied) check(bounds.intersection(previous) == null, "Real furnace slots must not overlap");
                 occupied.add(bounds);
             }
             for (int index = 0; index < 12; index++) {
                 var bounds = screen.ghostBounds(index).orElseThrow();
-                int local = index < 8 ? index : index - 8;
-                int expectedY = panel.top() + (index < 8 ? 46 + local / 4 * 18 : 148);
-                var expected = new ScreenRectangle(panel.left() + 6 + local % 4 * 18, expectedY, 16, 16);
-                check(bounds.equals(expected) && bounds.equals(bounds.intersection(panel)),
-                        "Each16-pixel ghost uses the exact two-row input grid or separate one-row fuel grid: " + index + "=" + bounds);
-                check(index < 8 ? bounds.bottom() <= panel.top() + 86 : bounds.top() >= panel.top() + 138,
-                        "Input ghosts stay above all real furnace slots and fuel ghosts below them: " + index);
+                check(bounds.width() == 16 && bounds.height() == 16 && bounds.equals(bounds.intersection(panel)),
+                        "Each input and fuel example has a complete clickable item square");
+                check(index < 8 ? bounds.bottom() <= occupied.getFirst().top() : bounds.top() >= occupied.getFirst().bottom(),
+                        "Place food above the furnace and fuel below it");
                 for (var previous : occupied) check(bounds.intersection(previous) == null,
                         "Cooking ghost hit targets must not overlap another ghost or a real slot: " + index);
                 occupied.add(bounds);
@@ -1269,7 +1067,7 @@ final class ConfiguredClientAcceptance {
             String heading = selected.has(DataComponents.CUSTOM_NAME) ? full : "Jukebox";
             var label = screen.children().stream().filter(StringWidget.class::isInstance).map(StringWidget.class::cast)
                     .filter(widget -> widget.getMessage().getString().equals(heading)).findFirst().orElseThrow();
-            int available = screen.upgradePanelBounds().orElseThrow().width() - 30;
+            int available = screen.upgradePanelBounds().orElseThrow().width() - 28;
             check(label.getWidth() == Math.min(client.font.width(label.getMessage()), available),
                     "The upgrade heading uses the configured panel width");
             String rendered = renderedText(label);
@@ -1283,7 +1081,8 @@ final class ConfiguredClientAcceptance {
             var title = screen.children().stream().filter(StringWidget.class::isInstance).map(StringWidget.class::cast)
                     .filter(widget -> widget.getMessage().getString().equals(screen.getTitle().getString())).findFirst().orElseThrow();
             check(renderedText(title).equals(screen.getTitle().getString()), "The short backpack title stays complete");
-            var actualTooltip = UiInspection.tooltip(label);
+            var actualTooltip = ((com.kadamitas.fabricatedbackpacks.gametest.mixin.TestWidgetTooltipAccess) (Object) label)
+                    .fabricatedBackpacksTests$tooltip().get();
             check(actualTooltip != null, "The heading exposes its full name in a tooltip");
             String tooltip = actualTooltip.toCharSequence(client).stream().map(ConfiguredClientAcceptance::plain)
                     .collect(java.util.stream.Collectors.joining());
@@ -1296,7 +1095,7 @@ final class ConfiguredClientAcceptance {
     private static String renderedText(StringWidget label) {
         var client = net.minecraft.client.Minecraft.getInstance();
         var state = new GuiRenderState();
-        label.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
+        label.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
         var text = new ArrayList<GuiTextRenderState>();
         state.forEachText(text::add);
         check(text.size() == 1, "A heading submits exactly one native text run: " + label.getMessage().getString() + "; runs=" + text.size());
@@ -1309,11 +1108,11 @@ final class ConfiguredClientAcceptance {
         // would be invisible to a widget-only test. No text/render state is replaced or injected.
         var client = net.minecraft.client.Minecraft.getInstance();
         var state = new GuiRenderState();
-        screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
+        screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
         var text = new ArrayList<GuiTextRenderState>();
         state.forEachText(text::add);
         var labels = screen.children().stream().filter(StringWidget.class::isInstance).map(StringWidget.class::cast)
-                .filter(label -> label.visible).toList();
+                .filter(label -> label.isVisible()).toList();
         check(!labels.isEmpty(), "The text regression observes visible native backpack headings");
         for (var label : labels) {
             String expected = renderedText(label);
@@ -1324,15 +1123,15 @@ final class ConfiguredClientAcceptance {
                             + "; actual=" + overlapping.stream().map(run -> plain(nativeText(run)) + "@" + run.bounds()).toList());
             checkNoTextShadow(overlapping.getFirst(), label.getMessage().getString());
         }
-        String inventory = Component.translatable("container.inventory").getString();
+        String inventory = "Your items";
         var inventoryRuns = text.stream().filter(run -> plain(nativeText(run)).equals(inventory)).toList();
         check(inventoryRuns.size() == 1, "The full screen paints the Inventory caption exactly once; runs=" + inventoryRuns.size());
         checkNoTextShadow(inventoryRuns.getFirst(), inventory);
         var captionOrigin = nativeTextOrigin(inventoryRuns.getFirst());
-        var screenOrigin = UiInspection.container(screen);
-        check(captionOrigin.x == screenOrigin.left() + screen.getMenu().inventoryX()
-                        && captionOrigin.y == screenOrigin.top() + screen.getMenu().layout().inventoryTitleY() + 2,
-                "The actual Inventory caption starts two pixels below the full-width strip's top: " + captionOrigin);
+        var screenOrigin = (ContainerScreenAccess) (Object) screen;
+        check(captionOrigin.x == screenOrigin.fabricatedBackpacks$left() + screen.getMenu().storageX()
+                        && captionOrigin.y == screenOrigin.fabricatedBackpacks$top() + screen.getMenu().layout().inventoryTitleY() + 8,
+                "The inventory caption is centered between the two item grids: " + captionOrigin);
     }
 
     static org.joml.Vector2f nativeTextOrigin(GuiTextRenderState state) {
@@ -1367,7 +1166,7 @@ final class ConfiguredClientAcceptance {
 
     private static void checkShadowColor(TextRenderable glyph, String label) {
         try {
-            // Exact26.2 prepared glyph/effect records expose the final color used by hasShadow().
+            // Prepared glyph/effect records expose the final color used by hasShadow().
             // Inspect that output: a style override can legitimately disable a true dropShadow flag.
             var getter = glyph.getClass().getDeclaredMethod("shadowColor");
             getter.setAccessible(true);
@@ -1387,14 +1186,14 @@ final class ConfiguredClientAcceptance {
                     .getOrCreate(keyboard >= 0 ? keyboard : mouse));
             KeyMapping.resetMapping();
         });
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_E);
+        context.getInput().pressKey(InputConstants.KEY_E);
         context.waitForScreen(InventoryScreen.class);
         hoverPlayerSlot(context, 4);
         if (keyboard >= 0) context.getInput().pressKey(keyboard); else context.getInput().pressMouse(mouse);
         context.waitTicks(4);
         check(context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen),
                 "A rebound " + (keyboard >= 0 ? "keyboard" : "mouse") + " shortcut is ignored while a menu is open");
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
         context.waitTicks(4);
         check(context.computeOnClient(client -> client.gui.screen() == null),
@@ -1403,7 +1202,7 @@ final class ConfiguredClientAcceptance {
         context.waitForScreen(BackpackScreen.class);
         check(context.computeOnClient(client -> client.gui.screen() instanceof BackpackScreen),
                 "The rebound " + (keyboard >= 0 ? "keyboard" : "mouse") + " shortcut still opens a backpack during gameplay");
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
     }
 }

@@ -67,15 +67,19 @@ public final class AlchemyRuntime {
 
     public static void tick(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level, BlockPos position, LivingEntity carrier) {
         Key key = new Key(level.getServer(), bag.identity(), upgrade.slot());
-        Container storage = BackpackTraversal.processingInventory(bag);
         Pending pending = PENDING.get(key);
         if (pending != null) {
+            Container storage = BackpackTraversal.processingInventory(bag);
             LivingEntity target = level.getEntity(pending.target()) instanceof LivingEntity living ? living : null;
             int source = BackpackTraversal.resolve(storage, pending.source());
             ItemStack current = source < 0 ? ItemStack.EMPTY : storage.getItem(source);
+            var settings = bag.settings(upgrade);
+            var ghost = bag.ghost(upgrade, pending.row());
             if (target == null || !target.isAlive() || !ItemStack.isSameItemSameComponents(current, pending.expected())
                     || current.isEmpty() || !storage.canTakeItem(null, source, current)
-                    || !filterMatches(current, bag.ghost(upgrade, pending.row()), bag.settings(upgrade), upgrade.kind().advanced())
+                    || !filterMatches(current, ghost, settings, upgrade.kind().advanced())
+                    || !UpgradeFilters.matcher(bag, upgrade, settings, null).test(current)
+                    || !targetAllowed(upgrade, settings, target) || !condition(settings, pending.row(), ghost, target)
                     || (carrier == null && !new AABB(position).inflate(BackpackConfig.get().upgrades().alchemy().range()).intersects(target.getBoundingBox()))
                     || (carrier != null && carrier != target)) {
                 PENDING.remove(key);
@@ -88,7 +92,7 @@ public final class AlchemyRuntime {
             if (consumable != null && consumable.shouldEmitParticlesAndSounds(elapsed)) consumable.emitParticlesAndSounds(level.getRandom(), target, current, 5);
             if (level.getGameTime() >= pending.finish()) {
                 PENDING.remove(key);
-                if (eligible(current, target, bag.settings(upgrade))) apply(bag, storage, source, level, target, carrier);
+                if (eligible(current, target, settings)) apply(bag, storage, source, level, target, carrier);
                 clearProgress(bag, upgrade);
             }
             return;
@@ -99,16 +103,19 @@ public final class AlchemyRuntime {
         CompoundTag settings = bag.settings(upgrade);
         List<LivingEntity> targets = carrier != null ? List.of(carrier)
                 : level.getEntitiesOfClass(LivingEntity.class, new AABB(position).inflate(rules.range()), target -> target.isAlive() && !target.isSpectator());
-        String selection = upgrade.kind().advanced() ? settings.getStringOr("alchemy_targets", "BOTH") : "BOTH";
+        if (targets.isEmpty()) return;
+        Container storage = BackpackTraversal.processingInventory(bag);
+        int rows = bag.filterSlots(upgrade);
+        var allowed = UpgradeFilters.matcher(bag, upgrade, settings, null);
         for (LivingEntity target : targets) {
-            if (target.isSpectator() || !target.isAlive() || (selection.equals("PLAYERS") && !(target instanceof ServerPlayer))
-                    || (selection.equals("NONPLAYERS") && target instanceof ServerPlayer)) continue;
-            for (int row = 0; row < bag.filterSlots(upgrade); row++) {
+            if (!targetAllowed(upgrade, settings, target)) continue;
+            for (int row = 0; row < rows; row++) {
                 ItemStack ghost = bag.ghost(upgrade, row);
                 if (!supported(ghost) || !condition(settings, row, ghost, target)) continue;
                 for (int slot = 0; slot < storage.getContainerSize(); slot++) {
                     ItemStack item = storage.getItem(slot);
-                    if (!storage.canTakeItem(null, slot, item) || !filterMatches(item, ghost, settings, upgrade.kind().advanced()) || !eligible(item, target, settings)) continue;
+                    if (!filterMatches(item, ghost, settings, upgrade.kind().advanced()) || !allowed.test(item)
+                            || !storage.canTakeItem(null, slot, item) || !eligible(item, target, settings)) continue;
                     if (item.is(Items.SPLASH_POTION) || (item.is(Items.GOLDEN_APPLE) && canConvert(target))) {
                         apply(bag, storage, slot, level, target, carrier);
                     } else {
@@ -125,9 +132,18 @@ public final class AlchemyRuntime {
         }
     }
 
+    private static boolean targetAllowed(InstalledUpgrade upgrade, CompoundTag settings, LivingEntity target) {
+        if (!target.isAlive() || target.isSpectator()) return false;
+        return !upgrade.kind().advanced() || switch (settings.getStringOr("alchemy_targets", "BOTH")) {
+            case "PLAYERS" -> target instanceof ServerPlayer;
+            case "NONPLAYERS" -> !(target instanceof ServerPlayer);
+            default -> true;
+        };
+    }
+
     private static boolean condition(CompoundTag settings, int row, ItemStack ghost, LivingEntity target) {
         Condition condition;
-        try { condition = Condition.valueOf(settings.getStringOr("alchemy_condition_" + row, defaultCondition(ghost).name())); }
+        try { condition = settings.getString("alchemy_condition_" + row).map(Condition::valueOf).orElseGet(() -> defaultCondition(ghost)); }
         catch (IllegalArgumentException invalid) { condition = Condition.NEVER; }
         return switch (condition) {
             case NEVER -> false;
@@ -157,7 +173,7 @@ public final class AlchemyRuntime {
     }
 
     private static boolean filterMatches(ItemStack item, ItemStack ghost, CompoundTag settings, boolean advanced) {
-        if (!supported(item) || !ItemStack.isSameItem(item, ghost)) return false;
+        if (!ItemStack.isSameItem(item, ghost) || !supported(item)) return false;
         boolean duration = !advanced || settings.getBooleanOr("alchemy_match_duration", true);
         boolean amplifier = !advanced || settings.getBooleanOr("alchemy_match_amplifier", true);
         boolean all = !advanced || settings.getBooleanOr("alchemy_match_all", true);
@@ -224,8 +240,8 @@ public final class AlchemyRuntime {
 
     public static void cancel(BagInventory bag, int slot, MinecraftServer server) {
         PENDING.remove(new Key(server, bag.identity(), slot));
-        bag.installedUpgrades().stream().filter(upgrade -> upgrade.slot() == slot && upgrade.kind().family().equals("alchemy"))
-                .findFirst().ifPresent(upgrade -> clearProgress(bag, upgrade));
+        InstalledUpgrade upgrade = bag.upgradeAt(slot);
+        if (upgrade != null && upgrade.kind().family().equals("alchemy")) clearProgress(bag, upgrade);
     }
     public static void endServerTick(MinecraftServer server) {
         PENDING.entrySet().removeIf(entry -> entry.getKey().server() == server && server.getTickCount() - entry.getValue().lastSeen() > 10);

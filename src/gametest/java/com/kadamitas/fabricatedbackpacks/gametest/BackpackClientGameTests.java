@@ -28,7 +28,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -54,7 +54,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import com.mojang.blaze3d.platform.InputConstants;
 
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -74,18 +73,39 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext context) {
         context.getInput().resizeWindow(1280, 800);
         context.runOnClient(client -> { client.options.guiScale().set(2); client.resizeGui(); });
-        switch (System.getProperty("fabricated.backpacks.clientScenario", "full")) {
+        String scenario = System.getProperty("fabricated.backpacks.clientScenario", "full");
+        switch (scenario) {
             case "restart" -> { ClientAcceptanceFiles.restart(context); return; }
             case "automation" -> { ClientAcceptanceFiles.automation(context); return; }
             case "automation_restart" -> { ClientAcceptanceFiles.restartAutomation(context); return; }
             case "automation_jei" -> { JeiConduitClientAcceptance.run(context); return; }
+            case "new_player", "fixtures" -> {
+                try (var world = context.worldBuilder().create()) {
+                    setup(world);
+                    world.getConnection().waitForChunksRender();
+                    if (scenario.equals("new_player")) StorageClientAcceptance.firstOpen(context, world);
+                    checkGeneratedFixtures(context, world);
+                }
+                if (scenario.equals("new_player")) System.out.println("FABRICATED_BACKPACKS_NEW_PLAYER_PASS");
+                return;
+            }
+            case "connections", "motion" -> {
+                try (var world = context.worldBuilder().create()) {
+                    setup(world);
+                    world.getConnection().waitForChunksRender();
+                    MachineGallery.connections(context, world, scenario.equals("motion"));
+                }
+                return;
+            }
             case "appearance" -> {
                 try (var world = context.worldBuilder().create()) {
                     setup(world);
                     world.getConnection().waitForChunksRender();
                     wornAppearance(context, world);
+                    System.out.println("FABRICATED_BACKPACKS_WORN_APPEARANCE_PASS");
+                    PlacedAppearanceAcceptance.run(context, world);
                 }
-                System.out.println("FABRICATED_BACKPACKS_WORN_APPEARANCE_PASS");
+                System.out.println("FABRICATED_BACKPACKS_PLACED_APPEARANCE_PASS");
                 return;
             }
             case "input" -> {
@@ -125,7 +145,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             identity = world.getServer().computeOnServer(server -> bag(world).identity());
             screenshot(context, "01-new-world-six-tiers");
 
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+            context.getInput().pressKey(InputConstants.KEY_B);
             context.waitForScreen(BackpackScreen.class);
             context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().bag().getItem(0).getCount() == 200_000);
             check(world.getServer().computeOnServer(server -> bag(world).getItem(0).getCount()) == 200_000, "Enlarged count must survive server/client menu synchronization");
@@ -135,7 +155,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             ConfiguredClientAcceptance.referenceLayout(context, world);
             operateJukebox(context, world);
             transferWaterWithMouse(context, world);
-            clickButton(context, "Items");
+            clickButton(context, "Recipes");
             waitBrowser(context);
             searchBrowser(context, "@fabricated_backpacks backpack");
             context.waitTicks(40);
@@ -146,7 +166,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             selectUpgrade(context, 1);
             context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == 1);
             context.waitTicks(2);
-            clickButton(context, "Open station");
+            clickButton(context, "Open");
             context.waitForScreen(CraftingScreen.class);
             check(world.getServer().computeOnServer(server -> player(world).containerMenu instanceof WorkstationMenus.PortableCrafting), "Crafting screen must use the real persistent portable menu");
             clickPlayerSlot(context, 22);
@@ -154,25 +174,25 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             world.getServer().waitFor(server -> !player(world).containerMenu.slots.get(0).getItem().isEmpty());
             check(world.getServer().computeOnServer(server -> player(world).containerMenu.slots.get(0).getItem().is(Items.OAK_PLANKS)), "Vanilla crafting recipe must produce oak planks");
             screenshot(context, "06-persistent-crafting");
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
             check(world.getServer().computeOnServer(server -> bag(world).upgradeInventory(BackpackTestSupport.upgrade(bag(world), 1)).getItem(0).is(Items.OAK_LOG)), "Closing the workstation must retain its grid");
 
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+            context.getInput().pressKey(InputConstants.KEY_G);
             context.waitForScreen(EquipmentScreen.class);
             clickPlayerSlot(context, 2);
             clickSlot(context, 0);
             world.getServer().waitFor(server -> BackpackRegistry.tier(BackpackEquipment.get(player(world))).orElse(null) == BackpackTier.GOLD);
             check(world.getServer().computeOnServer(server -> player(world).getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)), "Native backpack equipment must leave chest armor intact");
             screenshot(context, "07-native-equipment-with-armor");
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F5);
+            context.getInput().pressKey(InputConstants.KEY_F5);
             context.getInput().lookAt(0, 15);
             context.waitTicks(6);
             screenshot(context, "08-worn-backpack-with-armor");
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F5);
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F5);
+            context.getInput().pressKey(InputConstants.KEY_F5);
+            context.getInput().pressKey(InputConstants.KEY_F5);
             context.waitTicks(2);
             wornAppearance(context, world);
             BrowserClientAcceptance.run(context, world);
@@ -196,14 +216,14 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             check(reopened.getServer().computeOnServer(server -> ResourceRuntime.tankStoredMb(bag(reopened), 2)) == 1000, "Fluid must survive world save/reopen");
             check(reopened.getServer().computeOnServer(server -> bag(reopened).upgradeInventory(BackpackTestSupport.upgrade(bag(reopened), 1)).getItem(0).getCount()) == 3, "Crafting input must survive world save/reopen");
             check(reopened.getServer().computeOnServer(server -> BackpackRegistry.tier(BackpackEquipment.get(player(reopened))).orElse(null)) == BackpackTier.GOLD, "Independent equipment attachment must survive world save/reopen");
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+            context.getInput().pressKey(InputConstants.KEY_B);
             context.waitForScreen(BackpackScreen.class);
             check(context.computeOnClient(client -> ((BackpackScreen) client.gui.screen()).getMenu().bag().tier()) == BackpackTier.GOLD, "B must open the equipped backpack after reconnect");
             screenshot(context, "09-world-reopened-equipment");
-            evidence.add("Save/reopen: identity, 200000-count stack, all12records, 1000mB water, persistent crafting input, independent equipment");
+            evidence.add("Save/reopen: identity, 200000-count stack, all 12 records, 1000 mB water, persistent crafting input, independent equipment");
             evidence.add("Save/reopen: exact paused steam engine components, physical slots and every installed conduit lane/face mode.");
             evidence.add("Reload routing: the reconstructed conduit graph transfers a new physical item and the saved engine resumes natural generation.");
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
             expected = ClientAcceptanceFiles.snapshot(reopened);
         }
@@ -222,12 +242,12 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
     }
 
     private static void inputIsolation(ClientGameTestContext context, TestSingleplayerContext world) {
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+        context.getInput().pressKey(InputConstants.KEY_B);
         context.waitForScreen(BackpackScreen.class);
         context.runOnClient(client -> {
             var screen = (BackpackScreen) client.gui.screen();
             var state = new GuiRenderState();
-            screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
+            screen.extractRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
             var labels = new ArrayList<String>();
             state.forEachText(rendered -> labels.add(ConfiguredClientAcceptance.plain(
                     ConfiguredClientAcceptance.nativeText(rendered))));
@@ -236,100 +256,69 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         selectUpgrade(context, 0);
         context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == 0);
         checkUpgradeSettingTooltips(context);
-        clickButton(context, "Prefs");
+        clickButton(context, "Settings");
         context.waitForScreen(BackpackSettingsScreen.class);
         StorageClientAcceptance.checkSettingsTooltips(context);
-        clickButton(context, "Back to backpack");
+        clickButton(context, "Back to bag");
         context.waitForScreen(BackpackScreen.class);
         searchBrowser(context, "seed");
         int containerId = context.computeOnClient(client -> client.player.containerMenu.containerId);
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+        context.getInput().pressKey(InputConstants.KEY_B);
         context.getInput().typeChars("b");
         context.waitTicks(3);
         check(context.computeOnClient(client -> client.gui.screen() instanceof BackpackScreen screen
                         && screen.getMenu().containerId == containerId
                         && screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
-                        .anyMatch(box -> box.visible && box.active && box.isFocused() && box.getValue().equals("seedb"))),
+                        .anyMatch(box -> box.isVisible() && box.active && box.isFocused() && box.getValue().equals("seedb"))),
                 "Typing physical B into a backpack search field keeps the same menu focused and enters the letter");
+        searchBrowser(context, "");
+        world.getServer().waitFor(server -> player(world).containerMenu instanceof BackpackMenu menu && !menu.filtering());
 
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_E);
+        context.getInput().pressKey(InputConstants.KEY_E);
         context.waitForScreen(InventoryScreen.class);
-        for (int press = 0; press < 3; press++) context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+        for (int press = 0; press < 3; press++) context.getInput().pressKey(InputConstants.KEY_B);
         context.waitTicks(5);
         check(context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen),
                 "Repeated backpack key presses are ignored while an inventory menu is open");
         world.getServer().waitFor(server -> player(world).containerMenu == player(world).inventoryMenu);
         allBindingsIgnoreMenus(context, world);
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+        context.getInput().holdKey(InputConstants.KEY_B);
         try {
             context.waitTicks(3);
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
             context.waitTicks(5);
             world.getServer().waitFor(server -> player(world).containerMenu == player(world).inventoryMenu);
             check(context.computeOnClient(client -> client.gui.screen() == null),
                     "A held backpack key consumed by a menu does not queue an open after that menu closes");
         } finally {
-            context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+            context.getInput().releaseKey(InputConstants.KEY_B);
         }
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+        context.getInput().pressKey(InputConstants.KEY_B);
         context.waitForScreen(BackpackScreen.class);
-        // The search-entry scenario deliberately persisted "seedb". Clear it
-        // before the following storage-transfer scenario needs unfiltered slots.
-        searchBrowser(context, "");
-        context.waitFor(client -> !((BackpackScreen) client.gui.screen()).getMenu().filtering());
-        // Clearing text does not close a search field that the user opened.
-        // Exercise its real toggle and restore the collapsed state expected by
-        // the later reference-layout scenario.
-        clickButton(context, "Search");
-        check(context.computeOnClient(client -> client.gui.screen().children().stream()
-                        .filter(EditBox.class::isInstance).map(EditBox.class::cast).noneMatch(box -> box.visible)),
-                "The search icon collapses the cleared field without reopening it");
     }
 
     private static void checkUpgradeSettingTooltips(ClientGameTestContext context) {
-        context.waitTicks(2);
-        checkUpgradeSettingTooltips(context, false);
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
-        try {
-            context.waitTicks(2);
-            checkUpgradeSettingTooltips(context, true);
-        } finally {
-            context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
-        }
-        context.waitTicks(2);
-        checkUpgradeSettingTooltips(context, false);
-    }
-
-    private static void checkUpgradeSettingTooltips(ClientGameTestContext context, boolean expected) {
         context.runOnClient(client -> {
-            check(client.gui.screen() instanceof BackpackScreen, "Upgrade context-help checks run on the real backpack screen");
-            var names = java.util.Set.of("Play", "Stop", "Previous", "Next", "Shuffle", "Repeat");
-            List<BackpackIconButton> controls = client.gui.screen().children().stream()
-                    .filter(BackpackIconButton.class::isInstance).map(BackpackIconButton.class::cast)
-                    .filter(button -> names.contains(button.getMessage().getString().replaceFirst(":.*$", ""))).toList();
-            check(controls.size() == names.size(), "All six advanced-jukebox settings are covered by Shift-only context help: "
-                    + controls.stream().map(button -> button.getMessage().getString()).toList());
-            for (BackpackIconButton control : controls) {
-                String label = control.getMessage().getString();
-                var tooltip = UiInspection.tooltip(control);
-                if (!expected) {
-                    check(tooltip == null, "Upgrade context help stays hidden without Shift: " + label);
-                    continue;
-                }
-                check(tooltip != null, "Holding Shift attaches context help to upgrade setting: " + label);
-                String help = tooltip.toCharSequence(client).stream().map(ConfiguredClientAcceptance::plain)
-                        .collect(java.util.stream.Collectors.joining(" ")).replaceAll("\\s+", " ").strip();
-                check(help.length() > label.length() + 12 && !help.equalsIgnoreCase(label),
-                        "Upgrade help explains the setting instead of repeating its label: " + label + " -> " + help);
-                if (label.equals("Play")) check(help.contains("first occupied disc slot"),
-                        "Play help explains which physical record starts: " + help);
-                if (label.startsWith("Repeat")) check(help.contains("OFF, ALL, and ONE"),
-                        "Repeat help explains every available mode: " + help);
+            var screen = client.gui.screen();
+            ConfiguredClientAcceptance.checkControls(screen);
+            for (String name : List.of("Play", "Stop", "Prev", "Next", "Options")) {
+                var button = screen.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance)
+                        .map(net.minecraft.client.gui.components.Button.class::cast)
+                        .filter(widget -> widget.isVisible() && widget.getMessage().getString().equals(name)).findFirst().orElseThrow();
+                var tooltip = ((com.kadamitas.fabricatedbackpacks.gametest.mixin.TestWidgetTooltipAccess) (Object) button)
+                        .fabricatedBackpacksTests$tooltip().get();
+                check(tooltip != null && tooltip.toCharSequence(client).stream().map(ConfiguredClientAcceptance::plain)
+                        .anyMatch(line -> line.length() > name.length()), "Help works without Shift for " + name);
             }
         });
+        clickButton(context, "Options");
+        context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+        clickButton(context, "Next page");
+        context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+        clickButton(context, "Back to bag");
     }
 
     private static void allBindingsIgnoreMenus(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -343,39 +332,39 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         });
         try {
             for (String name : MOD_KEY_BINDINGS) {
-                bindOnly(context, name, InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_F10);
+                bindOnly(context, name, InputConstants.Type.KEYBOARD, InputConstants.KEY_F10);
                 boolean upgrade = name.contains(".upgrade_");
-                if (upgrade) context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+                if (upgrade) context.getInput().holdKey(InputConstants.KEY_LALT);
                 try {
-                    context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F10);
+                    context.getInput().pressKey(InputConstants.KEY_F10);
                     context.waitTicks(2);
                 } finally {
-                    if (upgrade) context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+                    if (upgrade) context.getInput().releaseKey(InputConstants.KEY_LALT);
                 }
                 check(context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen),
                         name + " cannot replace or close an open keyboard-driven menu");
 
-                bindOnly(context, name, InputConstants.Type.MOUSE, com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_4);
-                if (upgrade) context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+                bindOnly(context, name, InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_4);
+                if (upgrade) context.getInput().holdKey(InputConstants.KEY_LALT);
                 try {
-                    context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_4);
+                    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_4);
                     context.waitTicks(2);
                 } finally {
-                    if (upgrade) context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+                    if (upgrade) context.getInput().releaseKey(InputConstants.KEY_LALT);
                 }
                 check(context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen),
                         name + " cannot replace or close an open mouse-driven menu");
             }
 
             context.runOnClient(client -> {
-                InputConstants.Key key = InputConstants.Type.KEYBOARD.getOrCreate(com.mojang.blaze3d.platform.InputConstants.KEY_F10);
+                InputConstants.Key key = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F10);
                 for (String name : MOD_KEY_BINDINGS) KeyMapping.get(name).setKey(key);
                 KeyMapping.resetMapping();
                 KeyMapping.click(key);
             });
-            context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+            context.getInput().holdKey(InputConstants.KEY_LALT);
             try { context.waitTicks(3); }
-            finally { context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT); }
+            finally { context.getInput().releaseKey(InputConstants.KEY_LALT); }
             check(context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen),
                     "Even pending clicks for every mod binding are drained without acting while a menu is open");
             check(world.getServer().computeOnServer(server -> player(world).containerMenu == player(world).inventoryMenu
@@ -383,7 +372,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
                             && ItemStack.matches(BackpackEquipment.get(player(world)), wornBefore)),
                     "Menu-blocked bindings cannot mutate storage, equipment, or upgrade settings on the server");
         } finally {
-            context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+            context.getInput().releaseKey(InputConstants.KEY_LALT);
             context.runOnClient(client -> {
                 for (String name : MOD_KEY_BINDINGS) {
                     KeyMapping mapping = KeyMapping.get(name);
@@ -396,11 +385,41 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
 
     private static void bindOnly(ClientGameTestContext context, String selected, InputConstants.Type type, int code) {
         context.runOnClient(client -> {
-            InputConstants.Key unbound = InputConstants.Type.KEYBOARD.getOrCreate(com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue());
+            InputConstants.Key unbound = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.UNKNOWN.getValue());
             for (String name : MOD_KEY_BINDINGS) KeyMapping.get(name).setKey(unbound);
             KeyMapping.get(selected).setKey(type.getOrCreate(code));
             KeyMapping.resetMapping();
         });
+    }
+
+    /** The manual walkthrough should build the same working network in a fresh unmodified world. */
+    private static void checkGeneratedFixtures(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.getInput().resizeWindow(1280, 800);
+        world.getServer().runOnServer(server -> player(world).getInventory().clearContent());
+        world.getServer().runCommand("execute as @p at @s run function backpack_qa:setup");
+        world.getServer().runOnServer(server -> check(player(world).getInventory().contains(new ItemStack(Items.APPLE)),
+                "The starter pack gives the example apple"));
+        world.getServer().runCommand("execute as @p at @s run function fabricated_qa:ready");
+        world.getServer().waitFor(server -> {
+            var level = player(world).level();
+            var target = level.getBlockEntity(new BlockPos(4, 80, 2));
+            if (!(target instanceof BackpackBlockEntity placed)) return false;
+            var bag = placed.inventory();
+            return BackpackTestSupport.count(bag, Items.IRON_INGOT) == 16 && ResourceRuntime.tankStoredMb(bag, 0) == 4000
+                    && ResourceRuntime.batteryStored(bag, 1) > 0;
+        }, 360);
+        hideCaptureHud(context, true);
+        context.waitTicks(12);
+        context.takeScreenshot("ready-network");
+        hideCaptureHud(context, false);
+        world.getServer().runCommand("execute as @p at @s run function fabricated_qa:filters");
+        world.getServer().runOnServer(server -> {
+            var source = (BackpackBlockEntity) player(world).level().getBlockEntity(new BlockPos(17, 80, 1));
+            check(source != null && BackpackTestSupport.count(source.inventory(), Items.COBBLESTONE) == 24
+                    && ResourceRuntime.tankStoredMb(source.inventory(), 0) == 1000
+                    && ResourceRuntime.tankStoredMb(source.inventory(), 1) == 2000, "The filter pack contains both test liquids");
+        });
+        System.out.println("FABRICATED_BACKPACKS_QA_PACKS_PASS");
     }
 
     private static void setup(TestSingleplayerContext world) {
@@ -466,7 +485,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
     }
 
     private static void jukeboxPages(ClientGameTestContext context, TestSingleplayerContext world) {
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+        context.getInput().pressKey(InputConstants.KEY_B);
         context.waitForScreen(BackpackScreen.class);
         selectUpgrade(context, 0);
         context.waitFor(client -> {
@@ -574,7 +593,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         return context.computeOnClient(client -> client.gui.screen().children().stream()
                 .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                 .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
-                .filter(widget -> widget.visible && widget.active && widget.getMessage().getString().startsWith(prefix))
+                .filter(widget -> widget.isVisible() && widget.active && widget.getMessage().getString().startsWith(prefix))
                 .map(widget -> widget.getMessage().getString()).findFirst().orElseThrow());
     }
 
@@ -608,7 +627,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         clickSlot(context, 1);
         clickPlayerSlot(context, 21);
         world.getServer().waitFor(server -> bag(world).getItem(1).isEmpty());
-        check(world.getServer().computeOnServer(server -> player(world).getInventory().getItem(21).getCount()) == 19, "Mouse transfer and return must conserve all19 emeralds");
+        check(world.getServer().computeOnServer(server -> player(world).getInventory().getItem(21).getCount()) == 19, "Mouse transfer and return must conserve all 19 emeralds");
     }
 
     private void wornAppearance(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -638,7 +657,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
                 wearer.inventoryMenu.broadcastChanges();
             });
             world.getConnection().waitForClientboundPackets();
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_9);
+            context.getInput().pressKey(InputConstants.KEY_9);
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             context.getInput().lookAt(0F, 10F);
             hideCaptureHud(context, true);
@@ -665,12 +684,12 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
                     String name = "worn-rear-" + (dyed ? "dyed" : "default") + (armored ? "-armor" : "-no-armor");
                     captureWorn(context, probe, captures, name, armored, body, trim, false);
                 }
-                context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
+                context.getInput().holdKey(InputConstants.KEY_LSHIFT);
                 try {
                     context.waitFor(client -> client.player.isCrouching());
                     context.waitTicks(4);
                     captureWorn(context, probe, captures, "worn-rear-dyed-armor-crouching", true, 0xb8292f, 0xc9985f, true);
-                } finally { context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT); }
+                } finally { context.getInput().releaseKey(InputConstants.KEY_LSHIFT); }
             }
             check(world.getServer().computeOnServer(server -> {
                 var pack = BackpackEquipment.inventory(player(world)).orElseThrow();
@@ -679,7 +698,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             evidence.add("Worn appearance: real local player rear views with empty hands, default/dual-dyed leather, with/without diamond chest armor, and native crouch; native extracted avatar snapshots completed through END_MAIN and selected-item display. Fit and clipping still require visual review.");
             passed = true;
         } finally {
-            context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
+            context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
             world.getServer().runOnServer(server -> {
                 var wearer = player(world);
                 BackpackEquipment.set(wearer, before.backpack());
@@ -692,7 +711,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
                 wearer.inventoryMenu.broadcastChanges();
             });
             world.getConnection().waitForClientboundPackets();
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_1 + before.selected());
+            context.getInput().pressKey(InputConstants.KEY_1 + before.selected());
             context.getInput().lookAt(before.yaw(), before.pitch());
             context.runOnClient(client -> client.options.setCameraType(camera));
             hideCaptureHud(context, hudHidden);
@@ -728,7 +747,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
     }
 
     static void hideCaptureHud(ClientGameTestContext context, boolean hidden) {
-        if (context.computeOnClient(client -> client.gui.hud.isHidden()) != hidden) context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
+        if (context.computeOnClient(client -> client.gui.hud.isHidden()) != hidden) context.getInput().pressKey(InputConstants.KEY_F1);
         context.waitFor(client -> client.gui.hud.isHidden() == hidden);
     }
 
@@ -780,7 +799,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             });
         }
         private void observeExtraction(LevelExtractionContext context) {
-            // 26.2 submitFeatures clears entityRenderStates before any main-pass render event.
+            // submitFeatures clears entityRenderStates before any main-pass render event.
             // Copy only observed values here; publish nothing until this same native frame finishes.
             pending = null;
             long sequence = ++extractedFrames;
@@ -801,7 +820,7 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
                 break;
             }
         }
-        private void completeFrame(LevelRenderContext context) {
+        private void completeFrame(LevelRenderPassRenderContext context) {
             completedFrames++;
             PendingFrame candidate = pending;
             pending = null;
@@ -901,57 +920,43 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
     }
 
     static void searchBrowser(ClientGameTestContext context, String query) {
-        waitForScreenLayout(context);
         if (context.computeOnClient(client -> client.gui.screen() instanceof BackpackScreen
                 && client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                .map(EditBox.class::cast).noneMatch(box -> box.visible && box.active))) {
-            clickButton(context, "Search");
+                .map(EditBox.class::cast).noneMatch(box -> box.isVisible() && box.active))) {
+            clickButton(context, "Find");
         }
         context.waitFor(client -> client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                .map(EditBox.class::cast).anyMatch(box -> box.visible && box.active));
+                .map(EditBox.class::cast).anyMatch(box -> box.isVisible() && box.active));
         double[] position = context.computeOnClient(client -> client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                .map(EditBox.class::cast).filter(box -> box.visible && box.active)
+                .map(EditBox.class::cast).filter(box -> box.isVisible() && box.active)
                 .map(box -> new double[]{box.getX() + 8, box.getY() + 8}).findFirst().orElseThrow());
-        clickAt(context, position[0], position[1], com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
-        int selectAllModifier = (net.minecraft.client.input.InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER
-                & com.mojang.blaze3d.platform.InputConstants.MOD_SUPER) != 0
-                ? com.mojang.blaze3d.platform.InputConstants.KEY_LGUI : com.mojang.blaze3d.platform.InputConstants.KEY_LCONTROL;
-        context.getInput().holdKey(selectAllModifier);
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_A);
-        context.getInput().releaseKey(selectAllModifier);
-        String selection = context.computeOnClient(client -> client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                .map(EditBox.class::cast).filter(box -> box.visible && box.active).findFirst()
-                .map(box -> "value=" + box.getValue() + ", selected=" + box.getHighlighted() + ", focused=" + box.isFocused()).orElse("no edit box"));
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE);
+        clickAt(context, position[0], position[1], InputConstants.MOUSE_BUTTON_LEFT);
+        context.getInput().holdKey(InputConstants.KEY_LCONTROL);
+        context.getInput().pressKey(InputConstants.KEY_A);
+        context.getInput().releaseKey(InputConstants.KEY_LCONTROL);
+        context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
         context.getInput().typeChars(query);
         context.waitTicks(4);
         check(context.computeOnClient(client -> client.gui.screen().children().stream().filter(EditBox.class::isInstance)
                 .map(EditBox.class::cast).findFirst().orElseThrow().getValue()).equals(query),
-                "Actual select-all / replacement input must leave the exact requested text: " + query + "; before replacement: " + selection);
+                "Actual Ctrl+A / replacement input must leave the exact requested text: " + query);
     }
 
     static void selectUpgrade(ClientGameTestContext context, int upgradeSlot) {
         check(upgradeSlot >= 0, "An upgrade tab needs a nonnegative physical slot");
         context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen
-                && screen.getMenu().bag().installedUpgrades().stream().anyMatch(upgrade -> upgrade.slot() == upgradeSlot));
-        String label = context.computeOnClient(client -> {
-            var screen = (BackpackScreen) client.gui.screen();
-            var upgrade = screen.getMenu().bag().installedUpgrades().stream()
-                    .filter(installed -> installed.slot() == upgradeSlot).findFirst().orElseThrow();
-            return "Upgrade " + (upgradeSlot + 1) + ": " + upgrade.stack().getHoverName().getString();
-        });
-        clickButton(context, label);
-        try {
-            context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen
-                    && screen.getMenu().selectedSlot() == upgradeSlot);
-        } catch (AssertionError failure) {
-            context.takeScreenshot("upgrade-tab-timeout");
-            String details = context.computeOnClient(client -> "screen=" + client.gui.screen()
-                    + ", mouse=" + client.mouseHandler.getScaledXPos(client.getWindow()) + ","
-                    + client.mouseHandler.getScaledYPos(client.getWindow())
-                    + ", selection=" + (client.gui.screen() instanceof BackpackScreen screen ? screen.getMenu().selectedSlot() : -1));
-            throw new AssertionError("Upgrade tab did not select slot " + upgradeSlot + ": " + details, failure);
+                && screen.getMenu().bag().installedUpgrades().stream().anyMatch(upgrade -> upgrade.slot() == upgradeSlot)
+                && screen.getMenu().visibleRows() == Math.min(screen.getMenu().bag().rows(), com.kadamitas.fabricatedbackpacks.domain.BackpackLayout.rowsForViewport(
+                        screen.getMenu().bag().rows(), screen.height, screen.getMenu().bag().upgrades().getContainerSize())));
+        context.waitTick();
+        if (context.computeOnClient(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == upgradeSlot)) return;
+        if (context.computeOnClient(client -> ((BackpackScreen) client.gui.screen()).upgradeTabBounds(upgradeSlot).isEmpty())) {
+            clickButton(context, "Back");
+            context.waitFor(client -> ((BackpackScreen) client.gui.screen()).upgradeTabBounds(upgradeSlot).isPresent());
         }
+        clickBackpackRegion(context, screen -> screen.upgradeTabBounds(upgradeSlot).orElseThrow());
+        context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen
+                && screen.getMenu().selectedSlot() == upgradeSlot);
         context.waitTicks(2);
     }
 
@@ -967,7 +972,6 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
 
     private static void clickBackpackRegion(ClientGameTestContext context,
             java.util.function.Function<BackpackScreen, net.minecraft.client.gui.navigation.ScreenRectangle> region) {
-        waitForScreenLayout(context);
         double[] position = context.computeOnClient(client -> {
             var screen = (BackpackScreen) client.gui.screen();
             var bounds = region.apply(screen);
@@ -975,40 +979,30 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
                     "The actual backpack hit target must fit the viewport: " + bounds);
             return new double[]{bounds.left() + bounds.width() / 2.0, bounds.top() + bounds.height() / 2.0};
         });
-        clickAt(context, position[0], position[1], com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
-    }
-
-    private static void waitForScreenLayout(ClientGameTestContext context) {
-        // Opening a backpack negotiates its viewport rows with the server. The
-        // initial widgets exist before that reply, but move when it arrives.
-        context.waitFor(client -> !(client.gui.screen() instanceof BackpackScreen screen)
-                || screen.getMenu().visibleRows() == com.kadamitas.fabricatedbackpacks.domain.BackpackLayout.rowsForViewport(
-                        screen.getMenu().bag().rows(), screen.height, screen.getMenu().bag().upgrades().getContainerSize()));
-        context.waitTicks(2);
+        clickAt(context, position[0], position[1], InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     static void clickButton(ClientGameTestContext context, String label) {
-        waitForScreenLayout(context);
         try {
             context.waitFor(client -> client.gui.screen() != null && client.gui.screen().children().stream()
                     .anyMatch(widget -> widget instanceof net.minecraft.client.gui.components.AbstractWidget button
-                            && button.visible && button.active && button.getMessage().getString().equals(label)));
+                            && button.isVisible() && button.active && button.getMessage().getString().equals(label)));
         } catch (AssertionError failure) {
             context.takeScreenshot("missing-button-" + label.replaceAll("[^a-zA-Z0-9]", "_"));
             String widgets = context.computeOnClient(client -> client.gui.screen() == null ? "no screen"
                     : client.gui.screen().getClass().getSimpleName() + " " + client.gui.screen().children().stream()
                     .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                     .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
-                    .map(button -> button.getMessage().getString() + "=" + button.active + "/" + button.visible).toList());
+                    .map(button -> button.getMessage().getString() + "=" + button.active + "/" + button.isVisible()).toList());
             throw new AssertionError("Missing clickable '" + label + "': " + widgets, failure);
         }
         double[] position = context.computeOnClient(client -> client.gui.screen().children().stream()
                 .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                 .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
-                .filter(button -> button.visible && button.active && button.getMessage().getString().equals(label))
+                .filter(button -> button.isVisible() && button.active && button.getMessage().getString().equals(label))
                 .map(button -> new double[]{button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0})
                 .findFirst().orElseThrow());
-        clickAt(context, position[0], position[1], com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        clickAt(context, position[0], position[1], InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     static void waitBrowser(ClientGameTestContext context) {
@@ -1032,20 +1026,19 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
         clickSlot(context, slot);
     }
     static void clickSlot(ClientGameTestContext context, int slotIndex) {
-        waitForScreenLayout(context);
         double[] position = context.computeOnClient(client -> {
             var screen = (AbstractContainerScreen<?>) client.gui.screen();
             var menu = client.player.containerMenu;
             var slot = menu.slots.get(slotIndex);
-            var origin = UiInspection.container(screen);
+            var origin = (com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess) screen;
             check(slot.isActive(), "The requested physical slot must be visible before a real mouse click: " + slotIndex);
-            check(origin.left() + slot.x >= 0 && origin.top() + slot.y >= 0
-                            && origin.left() + slot.x + 16 <= screen.width
-                            && origin.top() + slot.y + 16 <= screen.height,
+            check(origin.fabricatedBackpacks$left() + slot.x >= 0 && origin.fabricatedBackpacks$top() + slot.y >= 0
+                            && origin.fabricatedBackpacks$left() + slot.x + 16 <= screen.width
+                            && origin.fabricatedBackpacks$top() + slot.y + 16 <= screen.height,
                     "The requested physical slot must fit the actual viewport: " + slotIndex);
-            return new double[]{origin.left() + slot.x + 8, origin.top() + slot.y + 8};
+            return new double[]{origin.fabricatedBackpacks$left() + slot.x + 8, origin.fabricatedBackpacks$top() + slot.y + 8};
         });
-        clickAt(context, position[0], position[1], com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        clickAt(context, position[0], position[1], InputConstants.MOUSE_BUTTON_LEFT);
     }
     static void clickAt(ClientGameTestContext context, double x, double y, int button) {
         double[] window = context.computeOnClient(client -> new double[]{x * client.getWindow().getScreenWidth() / client.getWindow().getGuiScaledWidth(),
@@ -1059,9 +1052,9 @@ public final class BackpackClientGameTests implements FabricClientGameTest {
             var screen = (AbstractContainerScreen<?>) client.gui.screen();
             var slot = client.player.containerMenu.slots.stream().filter(candidate -> candidate.container == client.player.getInventory()
                     && candidate.getContainerSlot() == inventorySlot).findFirst().orElseThrow();
-            var origin = UiInspection.container(screen);
-            double x = origin.left() + slot.x + 8;
-            double y = origin.top() + slot.y + 8;
+            var origin = (com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess) screen;
+            double x = origin.fabricatedBackpacks$left() + slot.x + 8;
+            double y = origin.fabricatedBackpacks$top() + slot.y + 8;
             return new double[]{x * client.getWindow().getScreenWidth() / client.getWindow().getGuiScaledWidth(),
                     y * client.getWindow().getScreenHeight() / client.getWindow().getGuiScaledHeight()};
         });

@@ -482,18 +482,16 @@ public final class ConduitGameTests {
         source.items.setItem(0, new ItemStack(Items.DIAMOND, 32)); fill(source.tank, mb(1_000)); source.energy.amount = 1_000;
         var bundle = conduit(helper, new BlockPos(3, 2, 3), ConduitKind.values());
         port(bundle, Direction.WEST, ConduitMode.EXTRACT); port(bundle, Direction.EAST, ConduitMode.INSERT);
-        helper.startSequence().thenIdle(6).thenWaitUntil(() -> {
-            // Other GameTests share this world's bounded topology/endpoint work.
-            // Await a usable route within the test timeout rather than assuming
-            // it is ready on tick six. The late-producer and abort assertions
-            // still run after END_LEVEL_TICK, before any subsequent transfer.
+        helper.runAfterDelay(6, () -> {
+            // Vanilla runs this callback after END_LEVEL_TICK. Empty/non-exporting sources must leave useful work for later API callers.
             EnergyStorage late = EnergyStorage.SIDED.find(helper.getLevel(), bundle.getBlockPos(), Direction.WEST);
             helper.assertTrue(late != null, "A late producer finds the loaded forwarding receiver");
             try (Transaction transaction = Transaction.openOuter()) {
                 helper.assertValueEqual(late.insert(1, transaction), 1L, "A scheduler pass with nothing transferable preserves work for a later producer");
             }
             helper.assertValueEqual(target.energy.amount, 0L, "The late probe still obeys outer abort");
-        }).thenExecuteAfter(2, () -> onMachineTick(helper, source, () -> {
+        });
+        helper.runAfterDelay(8, () -> onMachineTick(helper, source, () -> {
             var items = ItemStorage.SIDED.find(helper.getLevel(), bundle.getBlockPos(), Direction.WEST);
             var fluids = FluidStorage.SIDED.find(helper.getLevel(), bundle.getBlockPos(), Direction.WEST);
             var energy = EnergyStorage.SIDED.find(helper.getLevel(), bundle.getBlockPos(), Direction.WEST);
@@ -704,11 +702,11 @@ public final class ConduitGameTests {
                 } finally { ServerChunkEvents.CHUNK_LOAD.invoker().onChunkLoad(helper.getLevel(), chunk, false); }
                 helper.assertValueEqual((long) count(source.items, Items.EMERALD), sourceBefore, "Lifecycle invalidation cannot withdraw a source item");
                 BlockPos unloaded = new BlockPos(20_000_000, 100, 20_000_000);
-                helper.assertFalse(helper.getLevel().hasChunkAt(unloaded), "The distant test coordinate is actually unloaded");
+                helper.assertFalse(helper.getLevel().isLoaded(unloaded), "The distant test coordinate is actually unloaded");
                 var detached = new ConduitBundleBlockEntity(unloaded, AutomationRegistry.CONDUIT_BUNDLE.defaultBlockState());
                 detached.setLevel(helper.getLevel()); detached.install(ConduitKind.ENERGY);
                 ConduitNetworks.describe(detached);
-                helper.assertFalse(helper.getLevel().hasChunkAt(unloaded), "Registration and visual probing never load an absent chunk");
+                helper.assertFalse(helper.getLevel().isLoaded(unloaded), "Registration and visual probing never load an absent chunk");
                 helper.runAfterDelay(55, () -> {
                     helper.assertValueEqual(count(target.items, Items.EMERALD), 40, "A fresh loaded component resumes after lifecycle invalidation");
                     helper.assertTrue(source.items.isEmpty(), "Split/rejoin leaves no in-flight item buffer behind");
@@ -881,7 +879,7 @@ public final class ConduitGameTests {
             helper.assertValueEqual(target.tank.amount, firstWater + 321, "Only the old exposed tank and the new current tank reached the fluid sink");
             helper.assertValueEqual(firstTank.amount + hiddenTank.amount + replacementTank.amount + target.tank.amount,
                     firstWater + 777 + 321, "Handler replacement conserves every old and new fluid store");
-            helper.assertValueEqual(count(freshTarget.items, Items.AMETHYST_SHARD), 3, "Fresh facades cannot starve a physical item beyond index64");
+            helper.assertValueEqual(count(freshTarget.items, Items.AMETHYST_SHARD), 3, "Fresh facades cannot starve a physical item beyond index 64");
             helper.assertTrue(freshLookups[0] > 2, "The high-slot transfer exercised real subsequent provider lookups");
             helper.succeed();
         });
@@ -1144,7 +1142,7 @@ public final class ConduitGameTests {
         port(pipe, Direction.EAST, ConduitMode.INSERT);
         BagInventory inventory = source.inventory();
         int lastSlot = inventory.getContainerSize() - 1;
-        helper.assertTrue(lastSlot > 73, "The actual Netherite source has both slot73 and a later final slot");
+        helper.assertTrue(lastSlot > 73, "The actual Netherite source has both slot 73 and a later final slot");
         ItemStack cobble = new ItemStack(Items.COBBLESTONE, 11);
         cobble.set(DataComponents.CUSTOM_NAME, Component.literal("High-slot cobble"));
         ItemStack amethyst = new ItemStack(Items.AMETHYST_SHARD, 5);
@@ -1156,7 +1154,7 @@ public final class ConduitGameTests {
         helper.assertTrue(first != second, "The real backpack provider returns fresh wrappers, without a test facade");
         helper.assertValueEqual(first.getSlotCount(), inventory.getContainerSize(), "Indexed extent matches every actual physical slot");
         SingleSlotStorage<ItemVariant> retained = first.getSlot(73);
-        helper.assertValueEqual(retained.getResource(), ItemVariant.of(cobble), "Slot73 exposes its exact component-bearing resource");
+        helper.assertValueEqual(retained.getResource(), ItemVariant.of(cobble), "Slot 73 exposes its exact component-bearing resource");
         helper.assertValueEqual(first.getSlot(lastSlot).getResource(), ItemVariant.of(amethyst), "The final physical slot is indexed without truncation");
         ItemStack beforeProbe = inventory.stack().copy();
         try (Transaction transaction = Transaction.openOuter()) {
@@ -1176,7 +1174,7 @@ public final class ConduitGameTests {
                     phase[0] == 0 ? 5 : 8, "Last-slot routing conserves every amethyst shard");
             if (phase[0] == 0) {
                 if (count(destination.inventory(), Items.COBBLESTONE) != 11 || count(destination.inventory(), Items.AMETHYST_SHARD) != 5) return;
-                helper.assertTrue(inventory.isEmpty(), "OFF filters allow natural routing from slot73 and the final slot");
+                helper.assertTrue(inventory.isEmpty(), "OFF filters allow natural routing from slot 73 and the final slot");
                 var allowed = backpackFilter(ConduitFilterMode.ALLOW, "cobblestone", "amethyst_shard");
                 pipe.setFilter(ConduitKind.ITEM, Direction.WEST, allowed);
                 pipe.setFilter(ConduitKind.ITEM, Direction.EAST, allowed);
@@ -1187,11 +1185,11 @@ public final class ConduitGameTests {
                 phase[0] = 1;
                 return;
             }
-            helper.assertValueEqual(count(inventory, Items.IRON_INGOT), 64, "The first64 denied physical slots remain untouched");
+            helper.assertValueEqual(count(inventory, Items.IRON_INGOT), 64, "The first 64 denied physical slots remain untouched");
             helper.assertValueEqual(count(destination.inventory(), Items.IRON_INGOT), 0, "Neither endpoint's ALLOW filter admits iron");
             if (count(destination.inventory(), Items.COBBLESTONE) != 17 || count(destination.inventory(), Items.AMETHYST_SHARD) != 8) return;
             helper.assertTrue(inventory.getItem(73).isEmpty() && inventory.getItem(lastSlot).isEmpty(),
-                    "Natural routing advances past64 denied views to both allowed high slots");
+                    "Natural routing advances past 64 denied views to both allowed high slots");
             for (int slot = 0; slot < destination.inventory().getContainerSize(); slot++) {
                 ItemStack item = destination.inventory().getItem(slot);
                 if (item.isEmpty()) continue;

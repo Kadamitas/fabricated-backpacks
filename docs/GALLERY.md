@@ -1,45 +1,43 @@
-# Production gameplay gallery
+# Fabricated Backpacks in action
 
-Actual **Fabricated Backpacks 0.5.0-alpha** production captures on **Minecraft 26.2 / Fabric**, with **no project test mod loaded**. The recorded JAR has SHA-256:
+**Minecraft 26.4.1** · [Pack your first bag](UI_REVISION.md) · [Build a steam engine](AUTOMATION.md)
 
-`a91475783e00ac3a8596c27fec77fdbfe6145a47b3cd6b306c2764e7180c6c4d`
+## Lunch in the Field
 
-Supplies were prepared with vanilla commands; the recorded interactions used native game and mod controls. These are unaltered F2 PNGs and may show Minecraft's tutorial toast. They document selected observations, not every feature or audio playback.
+![A melon breaks beside a teal bag. A slice appears on its pocket before the flap opens.](media/26.4.1/gallery/field-lunch.gif)
 
-See [Features](FEATURES.md) and the [Verification record](VERIFICATION.md) for scope and checks.
+Break a melon beside a backpack with the Magnet upgrade. The bag picks up the slices and shows one on the front pocket.
 
-## Twelve music discs
+## Across the Bridge
 
-![Gold backpack with twelve music discs and jukebox controls](media/gameplay-records.png)
+![A red and gold backpack bobs over iron armor on a lantern-lit bridge.](media/26.4.1/gallery/on-the-trail.gif)
 
-The Advanced Jukebox Upgrade displays twelve discs and its playback controls. This still does not establish audible playback.
+Keep your chest armor on. The red backpack rides over it and sways with each step.
 
-## Native recipe browser
+## Which Bag Is Mine?
 
-![Recipe browser with a short empty search hint and a leather backpack recipe](media/gameplay-browser.png)
+![Purple, red and teal bags display amethyst, an apple and a diamond as the flaps open in turn.](media/26.4.1/gallery/packed-in-color.gif)
 
-At GUI scale 3, the empty search hint stays inside its input beside the recipe title.
+Dye each bag and choose an item to show on the front. Find the apples without opening every bag.
 
-## Portable crafting
+## Steam Power
 
-![Crafting upgrade with four oak planks and a crafting table output](media/gameplay-crafting.png)
+![A steam engine starts beside a backpack. Bands of light move along three connected conduits.](media/26.4.1/gallery/steam-and-conduits.gif)
 
-Four oak planks occupy the crafting grid, with a crafting table shown in the result slot.
+The bag sends fuel and water to the engine. Watch the wheel spin and the power flow back to the bag.
 
-## Backpack with armor
+## Fill It Back Up
 
-![Gold backpack worn with a diamond chestplate](media/gameplay-worn-armor.png)
+![The tank gauge rises when a water bucket empties and falls as the bucket refills.](media/26.4.1/gallery/tank.gif)
 
-A gold backpack and diamond chestplate are visible together in third person.
+Put a water bucket in Drain to store the water. Move the empty bucket to Fill to get it back.
 
-## Survival mining
+## Iron on the Go
 
-![Placed gold backpack showing the breaking overlay during Survival mining](media/gameplay-survival-mining.png)
+![Raw iron enters the Blast panel and a finished ingot goes back into the backpack.](media/26.4.1/gallery/blast.gif)
 
-A placed gold backpack during the recorded Survival mining interaction, with the native breaking overlay visible.
+Put raw iron and coal in the Blasting Upgrade, then take the ingot from Done. The wait plays at 4× speed.
 
-## Separate client restart
+[Watch the full workbench clip](media/26.4.1/connected-workbench.mp4) · [Earlier 26.2 screenshots](GALLERY_26.2.md)
 
-![Reopened backpack showing items, twelve records, and a water tooltip](media/gameplay-restart.png)
-
-The backpack was reopened after a separate production client launch. This frame shows 32 stone, 4 oak planks, twelve discs, and a water tooltip reading 1000 / 36000 mB. The verification record describes the restart check.
+These loops were filmed in a staged Minecraft world on Fabric. The camera, inventory setup, opening and closing of placed bags and menu inputs were scripted. The game renders the motion, pickups, transfers and cooking.

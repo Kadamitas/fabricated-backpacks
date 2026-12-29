@@ -103,6 +103,9 @@ public enum UpgradeKind {
 
     public String id() { return id; }
     public String family() { return family; }
+    public boolean hasLiquidFilters() { return this == ADVANCED_PUMP || family.equals("void"); }
+    public boolean hasItemRules() { return family.equals("refill") || family.equals("alchemy"); }
+    public boolean automaticCooking() { return family.equals("cooking") && filterSlots > 0; }
     public boolean advanced() { return advanced; }
     public int filterSlots() { return filterSlots; }
     public int inventorySlots() { return inventorySlots; }

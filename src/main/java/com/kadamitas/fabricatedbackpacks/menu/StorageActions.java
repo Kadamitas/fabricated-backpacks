@@ -3,14 +3,16 @@ package com.kadamitas.fabricatedbackpacks.menu;
 import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InventorySnapshot;
+import com.kadamitas.fabricatedbackpacks.storage.SlotSelection;
 import com.kadamitas.fabricatedbackpacks.upgrade.InventoryMoves;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -45,21 +47,18 @@ public final class StorageActions {
         if (!menu.stillValid(player) || !menu.getCarried().isEmpty()) return 0;
         BagInventory bag = menu.bag();
         var inventory = player.getInventory();
-        // A separate 27-cell destination keeps armor, the hotbar and offhand outside bulk operations.
-        var main = new SimpleContainer(27);
-        for (int slot = 0; slot < 27; slot++) main.setItem(slot, inventory.getItem(slot + 9).copy());
-        var originalMain = InventoryMoves.snapshot(main);
-        List<ItemStack> matches = new ArrayList<>();
-        if (!all) {
-            for (ItemStack item : toBackpack ? bag : main) if (!item.isEmpty()) matches.add(item.copyWithCount(1));
-            if (toBackpack) for (var memory : bag.stack().getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).entries())
-                matches.add(memory.create());
+        // Match the items present at the start, regardless of count or damage.
+        Set<Item> matches = all ? Set.of() : new HashSet<>();
+        if (!all && toBackpack) {
+            for (ItemStack item : bag) if (!item.isEmpty()) matches.add(item.getItem());
+            for (var memory : bag.stack().getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).entries())
+                matches.add(memory.item().item().value());
         }
         int moved = 0;
         if (toBackpack) {
             for (int slot = 9; slot < 36; slot++) {
                 ItemStack item = inventory.getItem(slot);
-                if (item.isEmpty() || menu.locks(item) || !all && !matches(matches, item)) continue;
+                if (item.isEmpty() || menu.locks(item) || !all && !matches.contains(item.getItem())) continue;
                 ItemStack remaining = bag.insert(item, false, player);
                 if (remaining.getCount() == item.getCount()) continue;
                 inventory.setItem(slot, remaining);
@@ -67,26 +66,29 @@ public final class StorageActions {
             }
             for (int slot = 0; slot < bag.getContainerSize(); slot++) UpgradeEngine.onManualSlotChanged(bag, slot);
         } else {
-            int[] excluded = bag.settings().getIntArray("no_sort").orElseGet(() -> new int[0]);
+            // Plan the whole transfer once. Never write to the hotbar, armor or offhand.
+            var main = new SimpleContainer(27);
+            for (int slot = 0; slot < main.getContainerSize(); slot++) {
+                var item = inventory.getItem(slot + 9);
+                main.setItem(slot, item.copy());
+                if (!all && !item.isEmpty()) matches.add(item.getItem());
+            }
+            // insertIntoPlan replaces entries. The live inventory can also change when the source
+            // bag saves itself, so compare against the plan's initial slots, never the live bag.
+            var initial = List.copyOf(main.getItems());
+            var excluded = SlotSelection.read(bag.settings(), "no_sort", bag.getContainerSize());
             for (int slot = 0; slot < bag.getContainerSize(); slot++) {
                 ItemStack item = bag.getItem(slot);
-                final int index = slot;
                 if (item.isEmpty() || menu.locks(item) || bag.isInfiniteSlot(slot) || !bag.canTakeItem(inventory, slot, item)
-                        || Arrays.stream(excluded).anyMatch(value -> value == index) || !all && !matches(matches, item)) continue;
-                ItemStack remaining = InventoryMoves.insert(main, item, false);
+                        || excluded.get(slot) || !all && !matches.contains(item.getItem())) continue;
+                ItemStack remaining = InventoryMoves.insertIntoPlan(main, main.getItems(), item, false);
                 if (remaining.getCount() == item.getCount()) continue;
                 bag.setItem(slot, remaining);
                 moved++;
             }
-            for (int slot = 0; slot < 27; slot++) if (!ItemStack.matches(main.getItem(slot), originalMain.get(slot)))
+            for (int slot = 0; slot < main.getContainerSize(); slot++) if (main.getItem(slot) != initial.get(slot))
                 inventory.setItem(slot + 9, main.getItem(slot));
         }
-        menu.persist();
-        menu.broadcastChanges();
         return moved;
-    }
-
-    private static boolean matches(List<ItemStack> candidates, ItemStack item) {
-        return candidates.stream().anyMatch(candidate -> ItemStack.isSameItem(candidate, item));
     }
 }

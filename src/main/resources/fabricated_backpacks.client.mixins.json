@@ -1,7 +1,8 @@
 {
   "required": true,
+  "minVersion": "0.8.7",
   "package": "com.kadamitas.fabricatedbackpacks.client.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["AvatarBackpackStateMixin", "SlotPositionAccess", "ConduitMiningPredictionMixin"],
+  "client": ["AvatarBackpackStateMixin", "ContainerScreenAccess", "SlotPositionAccess", "ConduitMiningPredictionMixin"],
   "injectors": {"defaultRequire": 1}
 }

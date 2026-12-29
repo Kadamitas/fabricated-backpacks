@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.automation.AutomationRegistry;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitBundleBlockEntity;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitGeometry;
@@ -49,6 +50,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerConnectionListener;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.server.players.UserWhiteListEntry;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -61,7 +64,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -114,13 +116,7 @@ public final class MultiplayerClientAcceptance {
                 int port = server.computeOnServer(MultiplayerClientAcceptance::boundPort);
                 server.runOnServer(value -> {
                     value.setPort(port);
-                    // Fabric's dedicated-test server allows only its owning
-                    // client by default. Keep that whitelist and add only the
-                    // second offline profile selected by both launchers.
-                    var guest = net.minecraft.server.players.NameAndId.createOffline("BackpackGuest");
-                    value.getPlayerList().getWhiteList().add(new net.minecraft.server.players.UserWhiteListEntry(guest));
-                    check(value.getPlayerList().getWhiteList().isWhiteListed(guest),
-                            "The dedicated test server explicitly admits the second test profile");
+                    value.getPlayerList().getWhiteList().add(new UserWhiteListEntry(NameAndId.createOffline("BackpackGuest")));
                 });
                 try (var connection = server.connect()) {
                     connection.waitForChunksRender();
@@ -150,7 +146,7 @@ public final class MultiplayerClientAcceptance {
                         server.runOnServer(value -> setupHost(value, hostId));
                         connection.waitForClientboundPackets();
                         verifyTcp(context);
-                        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_B);
+                        context.getInput().pressKey(InputConstants.KEY_B);
                         context.waitForScreen(BackpackScreen.class);
                         selectUpgrade(context, 0);
                         context.waitFor(client -> ((BackpackScreen)client.gui.screen()).getMenu().selectedSlot() == 0);
@@ -289,7 +285,12 @@ public final class MultiplayerClientAcceptance {
             List<BackpackClientGameTests.WornFrame> wornFrames = captureRemoteWorn(context, hostId, files);
 
             openSharedByMouse(context, hostId);
+            context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen
+                    && !screen.getMenu().bag().installedUpgrades().isEmpty()
+                    && client.player.getInventory().getItem(9).is(Items.EMERALD));
+            BackpackClientGameTests.hoverPlayerSlot(context, 9);
             clickPlayerSlot(context, 9);
+            context.waitFor(client -> client.player.containerMenu.getCarried().getCount() == 19);
             clickSlot(context, 0);
             context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen && screen.getMenu().bag().getItem(0).is(Items.EMERALD)
                     && screen.getMenu().bag().getItem(0).getCount() == 19 && screen.getMenu().getCarried().isEmpty()
@@ -342,7 +343,7 @@ public final class MultiplayerClientAcceptance {
             report.addProperty("guest_uuid", guestId.toString());
             report.addProperty("channels", audio.channels());
             report.addProperty("checks", "real TCP client; distinct JVM/profile; actual shared menu and 19-item mouse insert; server-observed revoked reopen denial; pre-existing music delivered to late listener; moving/range/reentry channels; isolated stop");
-            report.addProperty("automation", "native engine and conduit mouse interactions; exact81000-droplet split-word menu sync; remote engine toggle, public animation, private capability redaction, far-menu closure");
+            report.addProperty("automation", "native engine and conduit mouse interactions; exact 81000-droplet split-word menu sync; remote engine toggle, public animation, private capability redaction, far-menu closure");
             report.addProperty("equipment_privacy", "remote EQUIPPED is empty and sanitized VISUAL is present at late join, shared-menu use and entity range re-entry; full contents arrive only through the authorized shared menu");
             report.addProperty("worn_appearance", "Real connected host rendered from rear and side after normal guest walking input; empty hands, expected dyes and no chest armor; guest returns before shared-menu interaction. Geometry still requires visual review.");
             report.add("worn_frames", JSON.toJsonTree(wornFrames));
@@ -365,11 +366,7 @@ public final class MultiplayerClientAcceptance {
         String address = "127.0.0.1:" + port;
         context.runOnClient(client -> ConnectScreen.startConnecting(client.gui.screen(), client, ServerAddress.parseString(address),
                 new ServerData("Fabricated Backpacks acceptance", address, ServerData.Type.OTHER), false, null));
-        context.waitFor(client -> {
-            if (client.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen disconnected)
-                throw new AssertionError("Guest connection rejected: " + disconnected.getNarrationMessage().getString());
-            return client.level != null && client.player != null && client.gui.screen() == null;
-        }, 2400);
+        context.waitFor(client -> client.level != null && client.player != null && client.gui.screen() == null, 2400);
         verifyTcp(context);
         UUID guestId = context.computeOnClient(client -> client.player.getUUID());
         check(!guestId.equals(hostId), "Guest launch must use a distinct --username");
@@ -712,7 +709,7 @@ public final class MultiplayerClientAcceptance {
         context.waitFor(client -> client.gui.screen() == observer && client.player.containerMenu == observer.getMenu()
                 && observer.getMenu().selectedFace() == Direction.EAST && observer.getMenu().filter(ConduitKind.ITEM).equals(expected), 200);
         context.waitFor(client -> observer.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .filter(widget -> widget.visible && widget.active).map(widget -> widget.getMessage().getString()).toList()
+                .filter(widget -> widget.isVisible() && widget.active).map(widget -> widget.getMessage().getString()).toList()
                 .containsAll(List.of("Item Conduit: East: Filter Allow", "Item Conduit: East: Filter 1: Cobblestone")));
         files.screenshot(context, "host-live-conduit-filter-viewer-sync");
         JsonObject result = new JsonObject();
@@ -744,17 +741,17 @@ public final class MultiplayerClientAcceptance {
                 "The built-in picker retains the actual remote conduit menu");
         double[] searchPosition = context.computeOnClient(client -> {
             EditBox search = client.gui.screen().children().stream().filter(EditBox.class::isInstance)
-                    .map(EditBox.class::cast).filter(box -> box.visible && box.active).findFirst().orElseThrow();
+                    .map(EditBox.class::cast).filter(box -> box.isVisible() && box.active).findFirst().orElseThrow();
             check(search.getValue().isEmpty(), "A fresh registry picker starts with an empty query");
             return new double[]{search.getX() + 8, search.getY() + search.getHeight() / 2.0};
         });
-        BackpackClientGameTests.clickAt(context, searchPosition[0], searchPosition[1], com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        BackpackClientGameTests.clickAt(context, searchPosition[0], searchPosition[1], InputConstants.MOUSE_BUTTON_LEFT);
         context.getInput().typeChars(FILTERED_ITEM.toString());
         context.waitFor(client -> client.gui.screen() instanceof RegistryPickerScreen
                 && client.gui.screen().children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
                 .anyMatch(box -> box.getValue().equals(FILTERED_ITEM.toString()))
                 && client.gui.screen().children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .anyMatch(widget -> widget.visible && widget.active && widget.getMessage().getString().equals("Cobblestone")), 400);
+                .anyMatch(widget -> widget.isVisible() && widget.active && widget.getMessage().getString().equals("Cobblestone")), 400);
         files.screenshot(context, "guest-conduit-filter-registry-picker");
         clickButton(context, "Cobblestone");
         context.waitFor(client -> client.gui.screen() == editor && client.player.containerMenu == editor.getMenu()
@@ -885,12 +882,12 @@ public final class MultiplayerClientAcceptance {
         AutomationClientAcceptance.aimAtConduit(context, AUTOMATION_PIPE, ConduitKind.FLUID);
         files.write("automation-guest-mining-aimed", new JsonObject());
         files.await(context, "automation-mining-target-confirmed", Duration.ofMinutes(1));
-        context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
         try {
             context.waitFor(client -> client.level.getBlockEntity(AUTOMATION_PIPE) instanceof ConduitBundleBlockEntity pipe
                     && pipe.installedMask() == 5, 100);
         } finally {
-            context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
         }
         check(context.computeOnClient(client -> client.level.getBlockEntity(AUTOMATION_PIPE) == original),
                 "Normal guest mining prediction retains its live bundle until the lane update arrives");
@@ -928,7 +925,7 @@ public final class MultiplayerClientAcceptance {
 
     private static void closeAutomationScreen(ClientGameTestContext context) {
         if (context.computeOnClient(client -> client.gui.screen() != null)) {
-            context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitFor(client -> client.gui.screen() == null);
         }
     }
@@ -937,7 +934,7 @@ public final class MultiplayerClientAcceptance {
         context.getInput().lookAt(position);
         context.waitTicks(4);
         context.waitFor(client -> client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getBlockPos().equals(position));
-        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitTicks(4);
     }
 
@@ -1036,13 +1033,13 @@ public final class MultiplayerClientAcceptance {
         check(context.computeOnClient(client -> ((BackpackScreen)client.gui.screen()).getMenu().bag().getItem(0).isEmpty()), "The authorized shared menu opens the original empty storage");
     }
     private static void crouchClick(ClientGameTestContext context, UUID host) {
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
+        context.getInput().holdKey(InputConstants.KEY_LSHIFT);
         try {
             context.waitTicks(3);
             context.getInput().lookAt(new BlockPos(0, 80, 0));
             context.waitFor(client -> client.hitResult instanceof EntityHitResult hit && hit.getEntity().getUUID().equals(host));
-            context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
-        } finally { context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT); }
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        } finally { context.getInput().releaseKey(InputConstants.KEY_LSHIFT); }
     }
     private static void verifyTcp(ClientGameTestContext context) {
         check(context.computeOnClient(client -> client.getConnection() != null && !client.getConnection().getConnection().isMemoryConnection()
@@ -1052,7 +1049,7 @@ public final class MultiplayerClientAcceptance {
         context.waitFor(client -> client.level.getPlayerByUUID(host) != null && !BackpackEquipment.visual(client.level.getPlayerByUUID(host)).isEmpty(), 1200);
         context.runOnClient(client -> {
             var remote = client.level.getPlayerByUUID(host);
-            check(remote.getAttachedOrElse(BackpackEquipment.EQUIPPED, ItemStack.EMPTY).isEmpty(), "Another player's full private equipment attachment must never synchronize");
+            check(BackpackEquipment.get(remote).isEmpty(), "Another player's full private equipment attachment must never synchronize");
             ItemStack visual = BackpackEquipment.visual(remote);
             check(!visual.isEmpty() && !visual.has(BagComponents.IDENTITY) && !visual.has(BagComponents.CONTENTS)
                     && !visual.has(BagComponents.UPGRADES) && !visual.has(BagComponents.SETTINGS), "Public appearance includes no private identity, storage, upgrades or settings");
@@ -1102,7 +1099,7 @@ public final class MultiplayerClientAcceptance {
         } finally {
             try { walkCaptureTo(context, previous.x, previous.z); }
             finally {
-                context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_W);
+                context.getInput().releaseKey(InputConstants.KEY_W);
                 context.getInput().lookAt(look[0], look[1]);
                 context.runOnClient(client -> client.options.setCameraType(camera));
                 BackpackClientGameTests.hideCaptureHud(context, hudHidden);
@@ -1115,13 +1112,13 @@ public final class MultiplayerClientAcceptance {
         double[] offset = context.computeOnClient(client -> new double[]{x - client.player.getX(), z - client.player.getZ()});
         if (offset[0] * offset[0] + offset[1] * offset[1] < .04) return;
         context.getInput().lookAt((float) Math.toDegrees(Math.atan2(-offset[0], offset[1])), 0F);
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_W);
+        context.getInput().holdKey(InputConstants.KEY_W);
         try {
             context.waitFor(client -> {
                 double dx = x - client.player.getX(), dz = z - client.player.getZ();
                 return dx * dx + dz * dz < .16;
             }, 120);
-        } finally { context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_W); }
+        } finally { context.getInput().releaseKey(InputConstants.KEY_W); }
         context.waitTicks(4);
         check(context.computeOnClient(client -> {
             double dx = x - client.player.getX(), dz = z - client.player.getZ();
@@ -1130,7 +1127,7 @@ public final class MultiplayerClientAcceptance {
     }
     @SuppressWarnings("unchecked")
     private static int boundPort(MinecraftServer server) throws ReflectiveOperationException {
-        // The verified 26.2 listener retains getPort()==0 after binding. Read the actual socket,
+        // The listener retains getPort()==0 after binding. Read the actual socket,
         // then update that advertised value before Fabric's public connect() helper uses it.
         var field = ServerConnectionListener.class.getDeclaredField("channels");
         field.setAccessible(true);

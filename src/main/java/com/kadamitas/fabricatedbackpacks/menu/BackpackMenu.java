@@ -9,6 +9,7 @@ import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
 import com.kadamitas.fabricatedbackpacks.storage.InventorySnapshot;
+import com.kadamitas.fabricatedbackpacks.upgrade.InventoryMoves;
 import com.kadamitas.fabricatedbackpacks.upgrade.JukeboxRuntime;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
@@ -48,6 +49,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
     private int filteredSize;
     private final int playerStart;
     private final Container auxiliary;
+    private BackpackLayout layout;
     private int cachedSelectedSlot = -1;
     private ItemStack cachedSelectedStack = ItemStack.EMPTY;
     private boolean cachedSelectedEmpty = true;
@@ -60,7 +62,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         this(id, inventory, data, bag, placed, null);
     }
     public BackpackMenu(int id, Inventory inventory, BagOpeningData data, BagInventory bag, BackpackBlockEntity placed, BagLease lease) {
-        super(BackpackMenus.BACKPACK, id);
+        super(BackpackMenus.BACKPACK.type(), id);
         this.bag = bag;
         this.source = data;
         this.owner = inventory.player;
@@ -76,7 +78,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         for (int index = 0; index < bag.getContainerSize(); index++) {
             final int slotIndex = index;
             addSlot(new Slot(bag, index, layout.storageX() + index % columns * 18,
-                    layout.storageY() + index / columns % visibleRows() * 18) {
+                    layout.storageY() + index / columns % visibleRows() * 18, Slot.Section.CONTAINER) {
                 @Override public boolean mayPlace(ItemStack stack) { return bag.canPlaceItem(slotIndex, stack, owner); }
                 @Override public boolean mayPickup(Player player) { return bag.canTakeItem(player.getInventory(), slotIndex, getItem()); }
                 @Override public int getMaxStackSize(ItemStack stack) { return bag.capacity(stack); }
@@ -88,7 +90,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         upgradeStart = slots.size();
         for (int index = 0; index < bag.upgrades().getContainerSize(); index++) {
             final int upgradeSlot = index;
-            addSlot(new Slot(bag.upgrades(), index, layout.upgradeSlotX(), layout.upgradeSlotY(index)) {
+            addSlot(new Slot(bag.upgrades(), index, layout.upgradeSlotX(), layout.upgradeSlotY(index), Slot.Section.EQUIPMENT) {
                 @Override public boolean isActive() { return !owner.level().isClientSide()
                         || upgradeSlot >= visibleUpgradeFirst && upgradeSlot - visibleUpgradeFirst < visibleUpgradeCount; }
                 @Override public boolean mayPlace(ItemStack stack) {
@@ -111,7 +113,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         for (int index = 0; index < auxiliaryCount; index++) {
             final int auxiliarySlot = index;
             addSlot(new Slot(auxiliary, index, layout.panelX() + 8 + index % layout.panelColumns() * 18,
-                    layout.storageY() + 32 + index / layout.panelColumns() * 18) {
+                    layout.storageY() + 32 + index / layout.panelColumns() * 18, Slot.Section.INPUT) {
                 @Override public boolean mayPlace(ItemStack stack) { return validAuxiliary(auxiliarySlot, stack); }
                 @Override public boolean isActive() {
                     return selected().filter(upgrade -> !isWorkstation(upgrade.kind()) && auxiliarySlot < bag.inventorySlots(upgrade)
@@ -151,7 +153,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         visibleAuxiliaryCount = nextCount;
     }
     @Override public void setData(int id, int value) {
-        if ((id == 0 || id == 1 || id == 3) && state[id] != value) resetQuickCraft();
+        if ((id == 0 || id == 1 || id == 2 || id == 3) && state[id] != value) resetQuickCraft();
         super.setData(id, value);
     }
     public int nestedDepth() { return lease == null ? 0 : lease.nestedDepth(); }
@@ -192,11 +194,15 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         }
         return true;
     }
+    public static final int FINISH_EDIT = 11, REMEMBER_SPOTS = 12, PIN_SPOTS = 13, CLOSE_UPGRADE = 14, PREVIOUS_PAGE = 15;
     public int editMode() { return state[2]; }
     public int selectedSlot() { return state[1]; }
     public BackpackLayout layout() {
-        int columns = bag.installedUpgrades().stream().mapToInt(upgrade -> Math.max(bag.filterColumns(upgrade), bag.inventoryColumns(upgrade))).max().orElse(4);
-        return new BackpackLayout(bag.columns(), visibleRows(), bag.upgrades().getContainerSize(), columns);
+        int rows = visibleRows();
+        int columns = bag.panelColumns();
+        if (layout == null || layout.visibleRows() != rows || layout.panelColumns() != columns)
+            layout = new BackpackLayout(bag.columns(), rows, bag.upgrades().getContainerSize(), columns);
+        return layout;
     }
     public int storageWidth() { return layout().storageWidth(); }
     public int storageX() { return layout().storageX(); }
@@ -230,7 +236,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
             return UpgradeEngine.isValidAuxiliary(bag, upgrade, index, stack, serverLevel);
         if (upgrade.kind().family().equals("jukebox")) return JukeboxRuntime.isDisc(stack);
         if (upgrade.kind().family().equals("cooking") && index == 2) return false;
-        return !BackpackRegistry.isBackpack(stack);
+        return true;
     }
 
     @Override public boolean stillValid(Player player) {
@@ -239,8 +245,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         if (source.source() == BagOpeningData.PLACED) return placed != null && placed.stillValid(player);
         if (source.source() == BagOpeningData.LEASED) return lease != null && !leaseClosed && lease.valid();
         if (source.source() == BagOpeningData.EQUIPPED) return BackpackEquipment.isCurrent(player, bag);
-        ItemStack current = source.source() == BagOpeningData.EQUIPPED ? BackpackEquipment.get(player)
-                : player.getInventory().getItem(source.inventorySlot());
+        ItemStack current = player.getInventory().getItem(source.inventorySlot());
         return BackpackRegistry.isBackpack(current) && bag.identity().equals(current.getOrDefault(BagComponents.IDENTITY, ""))
                 && (source.source() == BagOpeningData.EQUIPPED || current == bag.stack());
     }
@@ -270,7 +275,7 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
             broadcastChanges();
             return;
         }
-        var before = java.util.stream.IntStream.range(0, bag.getContainerSize()).mapToObj(i -> bag.getItem(i).copy()).toList();
+        var before = InventoryMoves.snapshot(bag);
         var oldUpgrades = bag.installedUpgrades();
         super.clicked(index, button, input, player);
         for (int slot = 0; slot < bag.getContainerSize(); slot++) {
@@ -294,18 +299,30 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
             state[3] = action - 200;
             state[0] = (int) Math.min(pages() - 1L, Math.max(0L, firstVisibleRow / visibleRows()));
             if (visibleRows() != previousRows || state[0] != previousPage) resetQuickCraft();
+            return syncView();
         }
         else if (action >= 100 && action < 100 + bag.upgrades().getContainerSize()) {
             selectUpgrade(action - 100);
         }
         else switch (action) {
             case 0 -> bag.sort("name", player);
-            case 1 -> {
-                int next = (state[0] + 1) % pages();
+            case 1, PREVIOUS_PAGE -> {
+                int next = Math.floorMod(state[0] + (action == 1 ? 1 : -1), pages());
                 if (state[0] != next) resetQuickCraft();
                 state[0] = next;
+                return syncView();
             }
-            case 2 -> state[2] = (state[2] + 1) % 3;
+            case 2 -> {
+                resetQuickCraft();
+                state[2] = (state[2] + 1) % 3;
+                return syncView();
+            }
+            case FINISH_EDIT, REMEMBER_SPOTS, PIN_SPOTS -> {
+                resetQuickCraft();
+                state[2] = action - FINISH_EDIT;
+                return syncView();
+            }
+            case CLOSE_UPGRADE -> selectUpgrade(-1);
             case 3 -> bag.sort("count", player);
             case 4 -> bag.sort("mod", player);
             case 5 -> bag.sort("tags", player);
@@ -327,6 +344,12 @@ public final class BackpackMenu extends AbstractContainerMenu implements Backpac
         persist();
         broadcastChanges();
         if (player instanceof ServerPlayer serverPlayer) com.kadamitas.fabricatedbackpacks.network.BackpackNetworking.sendSettings(serverPlayer, this);
+        return true;
+    }
+
+    /** Paging and edit mode change the menu data slots without changing the stored bag. */
+    private boolean syncView() {
+        broadcastChanges();
         return true;
     }
 

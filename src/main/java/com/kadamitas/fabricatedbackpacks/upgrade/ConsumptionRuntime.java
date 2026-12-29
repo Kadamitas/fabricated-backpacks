@@ -18,6 +18,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 public final class ConsumptionRuntime {
     private ConsumptionRuntime() { }
@@ -31,22 +32,25 @@ public final class ConsumptionRuntime {
     }
 
     public static void feed(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level, BlockPos position, LivingEntity carrier) {
-        long next = bag.settings(upgrade).getLongOr("feeding_next", 0);
-        if (level.getGameTime() < next) return;
+        var settings = bag.settings(upgrade);
+        if (level.getGameTime() < settings.getLongOr("feeding_next", 0)) return;
+        String mode = upgrade.kind().advanced() ? settings.getStringOr("hunger_mode", "HALF") : "HALF";
         boolean stillHungry = false;
         Container storage = BackpackTraversal.processingInventory(bag);
+        Predicate<ItemStack> filter = null;
         for (ServerPlayer player : players(level, position, carrier)) {
             int missing = 20 - player.getFoodData().getFoodLevel();
             if (missing <= 0 || player.isSpectator() || !player.isAlive()) continue;
+            if (filter == null) filter = UpgradeFilters.matcher(bag, upgrade, settings, null);
+            boolean hurtOverride = settings.getBooleanOr("feed_when_hurt", true) && player.getHealth() < player.getMaxHealth();
             for (int slot = 0; slot < storage.getContainerSize(); slot++) {
                 ItemStack stack = storage.getItem(slot);
                 FoodProperties food = stack.get(DataComponents.FOOD);
                 if (stack.isEmpty() || food == null || food.nutrition() <= 0 || !stack.has(DataComponents.CONSUMABLE)
-                        || stack.is(Items.OMINOUS_BOTTLE) || !storage.canTakeItem(null, slot, stack) || !UpgradeFilters.matches(bag, upgrade, stack)) continue;
-                String mode = upgrade.kind().advanced() ? bag.settings(upgrade).getStringOr("hunger_mode", "HALF") : "HALF";
-                boolean hurtOverride = bag.settings(upgrade).getBooleanOr("feed_when_hurt", true) && player.getHealth() < player.getMaxHealth();
+                        || stack.is(Items.OMINOUS_BOTTLE)) continue;
                 int threshold = mode.equals("FULL") ? food.nutrition() : mode.equals("ANY") ? 1 : food.nutrition() / 2;
                 if (!hurtOverride && missing < threshold) continue;
+                if (!storage.canTakeItem(null, slot, stack) || !filter.test(stack)) continue;
                 consumeOne(bag, storage, slot, level, player);
                 stillHungry |= player.getFoodData().getFoodLevel() < 20;
                 break;

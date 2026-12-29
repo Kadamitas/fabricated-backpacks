@@ -32,7 +32,6 @@ public final class DynamicBackpackBuilder {
         this.base = BagInventory.of(WholeBagTemplate.capture(Objects.requireNonNull(base)).instantiate());
     }
     public int slots() { return base.getContainerSize(); }
-    public int requestCount() { return requests.size(); }
     public void addItem(ItemStack supplied, int slot) {
         if (supplied.isEmpty() || supplied.getCount() < 1 || slot < AUTO || slot >= slots()) throw new IllegalArgumentException("Invalid item count or target slot");
         if (requests.size() >= MAX_REQUESTS) throw new IllegalArgumentException("A dynamic draft supports at most 256 item requests");

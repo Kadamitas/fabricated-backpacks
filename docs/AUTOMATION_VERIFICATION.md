@@ -1,4 +1,6 @@
-# Automation revision verification
+# Archived automation checks for Minecraft 26.2
+
+See [current verification](VERIFICATION.md) and [the machine guide](AUTOMATION.md) for the four 26.4.1 builds.
 
 This record covers the **UNRELEASED** conduit and steam-engine revision for
 Minecraft 26.2 on Fabric. The published `v0.5.0-alpha` artifact remains

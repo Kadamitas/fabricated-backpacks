@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.client.render;
 
+import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitBundleBlockEntity;
 import com.kadamitas.fabricatedbackpacks.block.BackpackBlock;
 import com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
@@ -12,16 +13,16 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemModelResolver;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.Unit;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.Map;
 
-/** The shell remains chunk geometry; only the original hinged flap and selected item are dynamic. */
+/** The shell stays in the chunk mesh. The flap, buckle tabs and pocket display move separately. */
 final class BackpackBlockRenderer implements BlockEntityRenderer<BackpackBlockEntity, BackpackBlockRenderer.State> {
     private static final int MAX_VIEW_DISTANCE = 128;
     // Includes the entire hinge sweep, all four facings and the exterior icon.
@@ -54,6 +55,10 @@ final class BackpackBlockRenderer implements BlockEntityRenderer<BackpackBlockEn
         state.visual = BackpackVisualState.from(entity.stack());
         state.flap = state.visual.present() ? flaps.get(state.visual.tier()) : null;
         state.openness = entity.lidOpenness(partialTick);
+        // An overhead cable leaves room for an 18-degree lift beneath its horizontal run.
+        state.overhead = state.openness > 0 && entity.getLevel() != null
+                && entity.getLevel().getBlockEntity(entity.getBlockPos().above()) instanceof ConduitBundleBlockEntity bundle
+                && bundle.visualState().hasEndpoint(Direction.DOWN);
         state.display.extract(entity.stack(), resolver, entity.getLevel(), null, entity.getBlockPos().hashCode());
     }
 
@@ -67,15 +72,11 @@ final class BackpackBlockRenderer implements BlockEntityRenderer<BackpackBlockEn
             if (state.flap != null) {
                 poses.pushPose();
                 try {
-                    state.flap.applyFlapTransform(poses, state.openness);
-                    for (NativeBackpackModel.MaterialGroup group : state.flap.groups())
-                        collector.submitModel(group.model(), Unit.INSTANCE, poses, RenderTypes.entityCutout(group.texture()),
-                                state.lightCoords, OverlayTexture.NO_OVERLAY, group.color(state.visual), null, 0);
-                    if (state.breakProgress != null) {
-                        for (var group : state.flap.groups())
-                            collector.submitCrumblingOverlay(group.model(), Unit.INSTANCE, poses,
-                                    RenderTypes.entityCutout(group.texture()), state.lightCoords,
-                                    OverlayTexture.NO_OVERLAY, group.color(state.visual), state.breakProgress);
+                    state.flap.applyFlapTransform(poses, state.overhead ? .4F * state.openness : state.openness);
+                    submitGroups(state.flap.groups(), state, poses, collector);
+                    if (!state.flap.buckles().isEmpty()) {
+                        state.flap.releaseBuckles(poses, state.openness);
+                        submitGroups(state.flap.buckles(), state, poses, collector);
                     }
                 } finally { poses.popPose(); }
             }
@@ -83,7 +84,14 @@ final class BackpackBlockRenderer implements BlockEntityRenderer<BackpackBlockEn
         } finally { poses.popPose(); }
     }
 
+    private static void submitGroups(List<NativeBackpackModel.MaterialGroup> groups, State state,
+                                     PoseStack poses, SubmitNodeCollector collector) {
+        for (var group : groups)
+            BlockModelParts.submit(collector, poses, state, group.model(), group.texture(), group.color(state.visual));
+    }
+
     static final class State extends BlockEntityRenderState {
+        boolean overhead;
         final BackpackDisplayState display = new BackpackDisplayState();
         BackpackVisualState visual = BackpackVisualState.EMPTY;
         NativeBackpackModel flap;

@@ -13,13 +13,15 @@ import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineComponents
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineMenus;
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineRuntime;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
-import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import com.kadamitas.fabricatedbackpacks.platform.Registration;
+import com.kadamitas.fabricatedbackpacks.platform.StorageFactory;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -30,7 +32,9 @@ import java.util.Map;
 /** Native automation is independent of backpack ownership; interoperability uses public sided APIs. */
 public final class AutomationRegistry {
     private static final Map<String, Item> ITEMS = new LinkedHashMap<>();
+    public static final Identifier CONDUIT_BUNDLE_ID = BackpackRegistry.id("conduit_bundle");
     public static ConduitBundleBlock CONDUIT_BUNDLE;
+    public static final Identifier STEAM_ENGINE_ID = BackpackRegistry.id("steam_engine");
     public static SteamEngineBlock STEAM_ENGINE;
     public static BlockEntityType<ConduitBundleBlockEntity> CONDUIT_BUNDLE_ENTITY;
     public static BlockEntityType<SteamEngineBlockEntity> STEAM_ENGINE_ENTITY;
@@ -38,30 +42,31 @@ public final class AutomationRegistry {
 
     private AutomationRegistry() {}
 
-    public static void initialize() {
-        SteamEngineComponents.initialize();
-        CONDUIT_BUNDLE = Registry.register(BuiltInRegistries.BLOCK, BackpackRegistry.id("conduit_bundle"),
+    public static void registerBlocks() {
+        CONDUIT_BUNDLE = Registry.register(BuiltInRegistries.BLOCK, CONDUIT_BUNDLE_ID,
                 new ConduitBundleBlock(blockProperties("conduit_bundle").strength(.4F).dynamicShape()));
-        STEAM_ENGINE = Registry.register(BuiltInRegistries.BLOCK, BackpackRegistry.id("steam_engine"),
+        STEAM_ENGINE = Registry.register(BuiltInRegistries.BLOCK, STEAM_ENGINE_ID,
                 new SteamEngineBlock(blockProperties("steam_engine").strength(3.5F)));
-        CONDUIT_BUNDLE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, BackpackRegistry.id("conduit_bundle"),
-                FabricBlockEntityTypeBuilder.create(ConduitBundleBlockEntity::new, CONDUIT_BUNDLE).build());
-        STEAM_ENGINE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, BackpackRegistry.id("steam_engine"),
-                FabricBlockEntityTypeBuilder.create(SteamEngineBlockEntity::new, STEAM_ENGINE).build());
+    }
+
+    public static void registerBlockEntities() {
+        CONDUIT_BUNDLE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, CONDUIT_BUNDLE_ID,
+                Registration.blockEntity(ConduitBundleBlockEntity::new, CONDUIT_BUNDLE));
+        STEAM_ENGINE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, STEAM_ENGINE_ID,
+                Registration.blockEntity(StorageFactory::engine, STEAM_ENGINE));
+    }
+
+    public static void registerItems() {
         ITEM_CONDUIT = register("item_conduit", new ConduitItem(CONDUIT_BUNDLE, itemProperties("item_conduit"), ConduitKind.ITEM));
         FLUID_CONDUIT = register("fluid_conduit", new ConduitItem(CONDUIT_BUNDLE, itemProperties("fluid_conduit"), ConduitKind.FLUID));
         ENERGY_CONDUIT = register("energy_conduit", new ConduitItem(CONDUIT_BUNDLE, itemProperties("energy_conduit"), ConduitKind.ENERGY));
         STEAM_ENGINE_ITEM = register("steam_engine", new AutomationBlockItem(STEAM_ENGINE, itemProperties("steam_engine").stacksTo(1)));
         CONDUIT_WRENCH = register("conduit_wrench", new ConduitWrenchItem(itemProperties("conduit_wrench").stacksTo(1)));
-        ConduitMenus.initialize();
-        SteamEngineMenus.initialize();
-        ConduitNetworks.initialize();
-        SteamEngineRuntime.initialize();
     }
 
     private static BlockBehaviour.Properties blockProperties(String path) {
         return BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, BackpackRegistry.id(path)))
-                .noOcclusion().sound(SoundType.METAL).mapColor(MapColor.METAL);
+                .noOcclusion().sound(BlockSoundSets.METAL).mapColor(MapColor.METAL);
     }
 
     private static Item.Properties itemProperties(String path) {

@@ -3,18 +3,22 @@ package com.kadamitas.fabricatedbackpacks.admin;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.UuidArgument;
@@ -41,21 +45,23 @@ public final class BackpackAdmin {
     private static final int PAGE_SIZE = 20;
     private BackpackAdmin() { }
 
-    public static void initialize() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
-            dispatcher.register(root("fb", context));
-            dispatcher.register(root("fabricatedbackpacks", context));
-        });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> DRAFTS.keySet().removeIf(player -> player.level().getServer() == server));
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context) {
+        dispatcher.register(root("fb", context));
+        dispatcher.register(root("fabricatedbackpacks", context));
     }
+
+    public static void stop(MinecraftServer server) {
+        DRAFTS.keySet().removeIf(player -> player.level().getServer() == server);
+    }
+
     private static LiteralArgumentBuilder<CommandSourceStack> root(String name, CommandBuildContext context) {
-        return literal(name).requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+        return literal(name).requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(command -> guarded(command, () -> tell(command.getSource(),
                         "Fabricated Backpacks: list, recover, cleanup nonplayer [empty], template, dynamic", 1)))
                 .then(literal("list").executes(command -> list(command, "", 1))
-                        .then(literal("page").then(argument("page", IntegerArgumentType.integer(1)).executes(command -> list(command, "", IntegerArgumentType.getInteger(command, "page")))))
-                        .then(literal("player").then(argument("player", StringArgumentType.word()).executes(command -> list(command, StringArgumentType.getString(command, "player"), 1))
-                                .then(argument("page", IntegerArgumentType.integer(1)).executes(command -> list(command, StringArgumentType.getString(command, "player"), IntegerArgumentType.getInteger(command, "page")))))))
+                        .then(literal("page").then(argument("page", IntegerArgument.integer(1)).executes(command -> list(command, "", IntegerArgument.getInteger(command, "page")))))
+                        .then(literal("player").then(argument("player", StringArgument.word()).executes(command -> list(command, StringArgument.getString(command, "player"), 1))
+                                .then(argument("page", IntegerArgument.integer(1)).executes(command -> list(command, StringArgument.getString(command, "player"), IntegerArgument.getInteger(command, "page")))))))
                 .then(recovery("recover"))
                 .then(recovery("give"))
                 .then(literal("cleanup").then(literal("nonplayer").executes(command -> cleanup(command, false))
@@ -99,7 +105,7 @@ public final class BackpackAdmin {
                 .then(literal("create").then(localName().executes(command -> create(command, false))
                         .then(literal("overwrite").executes(command -> create(command, true)))))
                 .then(literal("delete").then(localName().executes(command -> guarded(command, () -> {
-                    String name = StringArgumentType.getString(command, "name");
+                    String name = StringArgument.getString(command, "name");
                     if (!data(command).deleteTemplate(name)) throw new IllegalArgumentException("Local template not found");
                     return tell(command.getSource(), "Deleted local template " + name, 1);
                 }))))
@@ -110,7 +116,7 @@ public final class BackpackAdmin {
                             return tell(command.getSource(), "Gave " + count + " independent template copies", count);
                         })))))
                 .then(literal("export").then(templateReference().executes(command -> export(command, reference(command)))
-                        .then(argument("export_name", StringArgumentType.word()).executes(command -> export(command, StringArgumentType.getString(command, "export_name"))))));
+                        .then(argument("export_name", StringArgument.word()).executes(command -> export(command, StringArgument.getString(command, "export_name"))))));
     }
     private static int create(CommandContext<CommandSourceStack> command, boolean overwrite) throws CommandSyntaxException {
         return guarded(command, () -> {
@@ -119,7 +125,7 @@ public final class BackpackAdmin {
             BagInventory bag = BagInventory.of(player.getMainHandItem());
             WholeBagTemplate template = WholeBagTemplate.capture(bag.stack());
             BackpackTemplates.encode(player.registryAccess(), template);
-            String name = StringArgumentType.getString(command, "name");
+            String name = StringArgument.getString(command, "name");
             data(command).putTemplate(name, template.backpack(), overwrite);
             BackpackArchives.record(player.level(), bag, player);
             return tell(command.getSource(), "Saved local whole-backpack template " + name, 1);
@@ -133,22 +139,22 @@ public final class BackpackAdmin {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> dynamic(CommandBuildContext context) {
-        var item = argument("item", ItemArgument.item(context));
+        var item = argument("item", ItemArgument.item());
         item.executes(command -> addItem(command, 1, DynamicBackpackBuilder.AUTO))
-                .then(argument("count", IntegerArgumentType.integer(1)).executes(command -> addItem(command, IntegerArgumentType.getInteger(command, "count"), DynamicBackpackBuilder.AUTO))
-                        .then(argument("slot", IntegerArgumentType.integer(0)).executes(command -> addItem(command, IntegerArgumentType.getInteger(command, "count"), IntegerArgumentType.getInteger(command, "slot")))));
+                .then(argument("count", IntegerArgument.integer(1)).executes(command -> addItem(command, IntegerArgument.getInteger(command, "count"), DynamicBackpackBuilder.AUTO))
+                        .then(argument("slot", IntegerArgument.integer(0)).executes(command -> addItem(command, IntegerArgument.getInteger(command, "count"), IntegerArgument.getInteger(command, "slot")))));
         return literal("dynamic")
-                .then(literal("start").then(argument("tier", StringArgumentType.word())
-                        .suggests((command, suggestions) -> SharedSuggestionProvider.suggest(Arrays.stream(BackpackTier.values()).map(BackpackTier::id), suggestions))
+                .then(literal("start").then(argument("tier", StringArgument.word())
+                        .suggests(SuggestLiteralString.suggestLiteral(Arrays.stream(BackpackTier.values()).map(BackpackTier::id).toArray(String[]::new)))
                         .executes(command -> guarded(command, () -> {
-                            String name = StringArgumentType.getString(command, "tier");
+                            String name = StringArgument.getString(command, "tier");
                             BackpackTier tier = BackpackTier.byId(name).orElseGet(() -> Arrays.stream(BackpackTier.values())
                                     .filter(value -> value.name().equalsIgnoreCase(name)).findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown backpack tier")));
                             return begin(command, new ItemStack(BackpackRegistry.item(tier)));
                         }))))
                 .then(literal("base").then(templateReference().executes(command -> guarded(command, () -> begin(command, load(command).backpack())))))
                 .then(literal("item").then(item))
-                .then(literal("upgrade").then(argument("upgrade", ItemArgument.item(context)).executes(command -> guarded(command, () -> {
+                .then(literal("upgrade").then(argument("upgrade", ItemArgument.item()).executes(command -> guarded(command, () -> {
                     ServerPlayer author = command.getSource().getPlayerOrException();
                     int slot = draft(author).addUpgrade(ItemArgument.getItem(command, "upgrade").createItemStack(1), author);
                     return tell(command.getSource(), "Added upgrade in slot " + slot, 1);
@@ -188,7 +194,7 @@ public final class BackpackAdmin {
             var result = draft(author).build(author);
             if (!result.leftovers().isEmpty()) { reportLeftovers(command.getSource(), result); return 0; }
             BackpackTemplates.encode(author.registryAccess(), WholeBagTemplate.capture(result.backpack()));
-            String name = StringArgumentType.getString(command, "name");
+            String name = StringArgument.getString(command, "name");
             data(command).putTemplate(name, result.backpack(), overwrite);
             DRAFTS.remove(author);
             return tell(command.getSource(), "Saved complete dynamic template " + name, 1);
@@ -204,10 +210,10 @@ public final class BackpackAdmin {
     private static DynamicBackpackBuilder draft(ServerPlayer author) {
         return building(author).orElseThrow(() -> new IllegalArgumentException("Start a dynamic draft first"));
     }
-    private static RequiredArgumentBuilder<CommandSourceStack, String> localName() { return argument("name", StringArgumentType.word()); }
+    private static RequiredArgumentBuilder<CommandSourceStack, String> localName() { return argument("name", StringArgument.word()); }
     private static RequiredArgumentBuilder<CommandSourceStack, net.minecraft.resources.Identifier> templateReference() {
-        return argument("template", IdentifierArgument.id()).suggests((command, suggestions) ->
-                SharedSuggestionProvider.suggest(BackpackTemplates.names(command.getSource().getServer()), suggestions));
+        return argument("template", IdentifierArgument.id()).suggests(SuggestionProviders.serverOnly(
+                (server, command, suggestions) -> SuggestionContext.suggest(BackpackTemplates.names(server), suggestions)));
     }
     private static String reference(CommandContext<CommandSourceStack> command) {
         // Vanilla's identifier argument supports ':' on clients. Keep the user's explicit namespace

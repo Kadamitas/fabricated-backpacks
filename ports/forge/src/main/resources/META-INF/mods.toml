@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[68,)"
+license="MIT"
+issueTrackerURL="https://github.com/Kadamitas/fabricated-backpacks/issues"
+
+[[mods]]
+modId="fabricated_backpacks"
+version="${mod_version}"
+displayName="Fabricated Backpacks"
+displayURL="https://github.com/Kadamitas/fabricated-backpacks"
+authors="Kadamitas"
+description="Configurable backpacks, modular upgrades, native equipment, recipe browsing, conduit bundles and a steam engine."
+logoFile="assets/fabricated_backpacks/icon.png"
+logoBlur=false
+displayTest="MATCH_VERSION"
+features={java_version="[25,)"}
+
+[[dependencies.fabricated_backpacks]]
+modId="forge"
+mandatory=true
+versionRange="[${loader_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.fabricated_backpacks]]
+modId="minecraft"
+mandatory=true
+versionRange="[${minecraft_version}]"
+ordering="NONE"
+side="BOTH"

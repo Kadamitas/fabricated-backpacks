@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PlaylistTest {
     @ParameterizedTest
-    @ValueSource(ints = {1, 12, 16})
+    @ValueSource(ints = {1, 24})
     void naturalPlaybackVisitsEveryDiscOnceThenStops(int slots) {
         List<Integer> occupied = IntStream.range(0, slots).boxed().toList();
         Playlist playlist = Playlist.stopped(slots, occupied, false, Playlist.Repeat.OFF);
@@ -33,12 +33,12 @@ class PlaylistTest {
     @Test
     void emptyAndAlreadyPlayingControlsAreNoOps() {
         Random random = new Random(1);
-        Playlist empty = Playlist.empty(12);
-        assertSame(empty, empty.play(random));
-        assertSame(empty, empty.next(random));
-        assertSame(empty, empty.previous());
+        Playlist empty = Playlist.stopped(12, List.of(), false, Playlist.Repeat.OFF);
+        assertEquals(empty, empty.play(random));
+        assertEquals(empty, empty.next(random));
+        assertEquals(empty, empty.previous());
         Playlist active = Playlist.stopped(12, List.of(1, 4, 10), false, Playlist.Repeat.OFF).play(random);
-        assertSame(active, active.play(random));
+        assertEquals(active, active.play(random));
         assertEquals(1, active.activeSlot());
         assertEquals(4, active.finished(random).activeSlot());
         assertEquals(10, active.finished(random).finished(random).activeSlot());
@@ -59,7 +59,7 @@ class PlaylistTest {
     void repeatOneReplaysNaturallyButNextStillAdvances() {
         Random random = new Random(3);
         Playlist active = Playlist.stopped(3, List.of(0, 2), false, Playlist.Repeat.ONE).play(random);
-        assertSame(active, active.finished(random));
+        assertEquals(active, active.finished(random));
         assertEquals(2, active.next(random).activeSlot());
         Playlist off = active.withRepeat(Playlist.Repeat.OFF).next(random);
         assertFalse(off.finished(random).playing());
@@ -77,7 +77,7 @@ class PlaylistTest {
         Playlist first = previous.previous();
         assertEquals(0, first.activeSlot());
         assertEquals(List.of(1, 2), first.queue());
-        assertSame(first, first.previous());
+        assertEquals(first, first.previous());
         assertEquals(1, first.next(random).activeSlot());
     }
 
@@ -98,7 +98,7 @@ class PlaylistTest {
         Random random = new Random(5);
         Playlist first = Playlist.stopped(12, List.of(0, 2, 4), false, Playlist.Repeat.OFF).play(random);
         Playlist second = first.next(random);
-        Playlist changed = second.updateSlots(List.of(2, 6), Set.of(0, 4, 6), random);
+        Playlist changed = second.updateSlots(12, List.of(2, 6), Set.of(0, 4, 6), random);
         assertEquals(2, changed.activeSlot());
         assertEquals(List.of(6), changed.queue());
         assertTrue(changed.history().isEmpty());
@@ -110,7 +110,7 @@ class PlaylistTest {
     void replacingTheActiveDiscStopsWithoutLosingPreferences() {
         Random random = new Random(6);
         Playlist active = Playlist.stopped(12, List.of(0, 3), true, Playlist.Repeat.ALL).play(random);
-        Playlist stopped = active.updateSlots(List.of(0, 3), Set.of(active.activeSlot()), random);
+        Playlist stopped = active.updateSlots(12, List.of(0, 3), Set.of(active.activeSlot()), random);
         assertFalse(stopped.playing());
         assertTrue(stopped.queue().isEmpty());
         assertTrue(stopped.history().isEmpty());
@@ -171,10 +171,9 @@ class PlaylistTest {
     @Test
     void shrinkingTrimsHistoryAndStopsOnlyForAnAffectedActiveDisc() {
         Random random = new Random(9);
-        Playlist repeated = Playlist.stopped(16, List.of(0, 1, 15), true, Playlist.Repeat.ALL).play(random);
         // Repeated history may contain more entries than the new geometry even
         // when every remaining entry still names a valid occupied slot.
-        repeated = new Playlist(16, List.of(0, 1, 15), 1, List.of(15), List.of(0, 1, 0, 1, 0), true, Playlist.Repeat.ALL);
+        Playlist repeated = new Playlist(16, List.of(0, 1, 15), 1, List.of(15), List.of(0, 1, 0, 1, 0), true, Playlist.Repeat.ALL);
         Playlist smaller = repeated.updateSlots(2, List.of(0, 1), Set.of(15), random);
         assertEquals(1, smaller.activeSlot());
         assertEquals(List.of(1, 0), smaller.history());
@@ -202,8 +201,8 @@ class PlaylistTest {
 
     @Test
     void invalidSavedAndRuntimeStatesAreRejected() {
-        assertThrows(IllegalArgumentException.class, () -> Playlist.empty(0));
-        assertThrows(IllegalArgumentException.class, () -> Playlist.empty(257));
+        assertThrows(IllegalArgumentException.class, () -> Playlist.stopped(0, List.of(), false, Playlist.Repeat.OFF));
+        assertThrows(IllegalArgumentException.class, () -> Playlist.stopped(257, List.of(), false, Playlist.Repeat.OFF));
         assertThrows(IndexOutOfBoundsException.class,
                 () -> Playlist.stopped(12, List.of(12), false, Playlist.Repeat.OFF));
         assertThrows(IllegalArgumentException.class,

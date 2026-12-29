@@ -37,7 +37,9 @@ class CaptureLayoutTest {
         assertTrue(fragmented.find(2, 2).isEmpty());
         assertTrue(fragmented.allocate(4, 1, 1).isEmpty());
         CaptureLayout open = new CaptureLayout(3, 6, Set.of(0, 3));
-        assertEquals(new CaptureLayout.Rectangle(1, 0, 2, 2), open.find(2, 2).orElseThrow());
+        var rectangle = open.allocate(4, 1, 1).orElseThrow();
+        assertEquals(new CaptureLayout.Rectangle(1, 0, 2, 2), rectangle);
+        assertEquals(Set.of(1, 2, 4, 5), open.cells(rectangle));
     }
 
     @Test
@@ -50,20 +52,6 @@ class CaptureLayoutTest {
                 () -> partial.cells(new CaptureLayout.Rectangle(1, 1, 1, 1)));
         assertThrows(IllegalArgumentException.class,
                 () -> partial.cells(new CaptureLayout.Rectangle(8, 0, 2, 1)));
-    }
-
-    @Test
-    void occupyAndReleaseConserveEveryCell() {
-        CaptureLayout original = new CaptureLayout(4, 16, Set.of(15));
-        CaptureLayout.Rectangle rectangle = original.allocate(5, 1, 1).orElseThrow();
-        assertTrue(rectangle.area() >= 5);
-        assertTrue(rectangle.width() > 1 && rectangle.height() > 1);
-        CaptureLayout filled = original.occupy(rectangle);
-        assertEquals(original.occupied().size() + rectangle.area(), filled.occupied().size());
-        assertEquals(Set.of(15), original.occupied());
-        assertEquals(original, filled.release(rectangle));
-        assertThrows(IllegalArgumentException.class, () -> filled.occupy(rectangle));
-        assertThrows(IllegalArgumentException.class, () -> original.release(rectangle));
     }
 
     @Test

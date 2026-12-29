@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.resource;
 
+import com.kadamitas.fabricatedbackpacks.automation.LoadedEndpoint;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.gameplay.BackpackTraversal;
@@ -9,8 +10,7 @@ import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
 import com.kadamitas.fabricatedbackpacks.storage.InventorySnapshot;
 import com.mojang.authlib.GameProfile;
-import net.fabricmc.fabric.api.entity.FakePlayer;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import com.kadamitas.fabricatedbackpacks.platform.WorldAccess;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -43,9 +45,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 final class PumpRuntime {
+    private static final Direction[] SIDES = Direction.values();
     private static final GameProfile PROFILE = new GameProfile(
             UUID.nameUUIDFromBytes("fabricated_backpacks:pump".getBytes(StandardCharsets.UTF_8)), "[Backpack]");
 
@@ -60,17 +64,17 @@ final class PumpRuntime {
                 rules.handlerTicks() + rules.worldRange() * rules.worldRange())) return;
         boolean advanced = upgrade.kind() == UpgradeKind.ADVANCED_PUMP;
         boolean output = settings.getStringOr("direction", "input").equals("output");
-        Predicate<FluidVariant> filter = filter(bag, upgrade);
+        PumpFilter filter = new PumpFilter(bag, upgrade, settings);
         long fastUntil = settings.getLongOr("fast_until", 0);
         int cooldown = fastUntil > now && fastUntil - now <= rules.handGraceTicks() ? rules.handTicks() : rules.idleTicks();
-        if (advanced && settings.getBooleanOr("hands", true) && hands(bag, level, position, carrier, output, filter)) {
+        if (advanced && settings.getBooleanOr("hands", true) && hands(bag, level, position, carrier, output, filter, settings.getBooleanOr("held_bags", true))) {
             bag.updateSettings(upgrade, tag -> tag.putLong("fast_until", now + rules.handGraceTicks()));
             cooldown = rules.handTicks();
         } else if (settings.getBooleanOr("handlers", true) && handlers(bag, level, position, output, filter)) {
             cooldown = rules.handlerTicks();
         } else if (advanced && settings.getBooleanOr("world", false)) {
-            ServerPlayer actor = carrier instanceof ServerPlayer player ? player : FakePlayer.get(level, PROFILE);
-            if (actor instanceof FakePlayer) actor.setPos(net.minecraft.world.phys.Vec3.atCenterOf(position));
+            ServerPlayer actor = carrier instanceof ServerPlayer player ? player : WorldAccess.pumpPlayer(level, PROFILE);
+            if (actor != carrier) actor.setPos(net.minecraft.world.phys.Vec3.atCenterOf(position));
             int distance = output ? worldOutput(bag, level, position, actor, filter)
                     : worldInput(bag, level, position, actor, filter);
             if (distance >= 0) cooldown = rules.handlerTicks() + distance;
@@ -85,95 +89,97 @@ final class PumpRuntime {
                 tag.putString("direction", tag.getStringOr("direction", "input").equals("input") ? "output" : "input");
             } else if (action.equals("handlers")) {
                 tag.putBoolean("handlers", !tag.getBooleanOr("handlers", true));
-            } else if (upgrade.kind() == UpgradeKind.ADVANCED_PUMP && action.equals("hands")) {
-                tag.putBoolean("hands", !tag.getBooleanOr("hands", true));
+            } else if (upgrade.kind() == UpgradeKind.ADVANCED_PUMP && (action.equals("hands") || action.equals("held_bags"))) {
+                tag.putBoolean(action, !tag.getBooleanOr(action, true));
             } else if (upgrade.kind() == UpgradeKind.ADVANCED_PUMP && action.equals("world")) {
                 tag.putBoolean("world", !tag.getBooleanOr("world", false));
             }
         });
     }
 
-    private static Predicate<FluidVariant> filter(BagInventory bag, InstalledUpgrade upgrade) {
-        if (upgrade.kind() != UpgradeKind.ADVANCED_PUMP || bag.filterItems(upgrade).isEmpty()) return fluid -> true;
-        List<FluidVariant> selected = bag.filterItems(upgrade).stream().map(item ->
-                StorageUtil.findStoredResource(ContainerItemContext.withConstant(item).find(FluidStorage.ITEM)))
-                .filter(java.util.Objects::nonNull).toList();
-        return selected::contains;
-    }
-
     private static boolean handlers(BagInventory bag, ServerLevel level, BlockPos position,
                                     boolean output, Predicate<FluidVariant> filter) {
         Storage<FluidVariant> internal = ResourceRuntime.fluidStorage(bag);
-        for (Direction side : Direction.values()) {
-            BlockPos target = position.relative(side);
-            if (!ResourceRuntime.connectionAllowed(level, position, side)) continue;
-            Storage<FluidVariant> external = FluidStorage.SIDED.find(level, target, side.getOpposite());
-            if (external == null) continue;
-            try (Transaction transaction = Transaction.openOuter()) {
-                long moved = StorageUtil.move(output ? internal : external, output ? external : internal,
-                        filter, FluidConstants.BUCKET, transaction);
-                if (moved > 0) {
-                    transaction.commit();
-                    return true;
-                }
-            }
+        for (Direction side : SIDES) {
+            LoadedEndpoint target = ResourceRuntime.connectionTarget(level, position, side);
+            if (target == null) continue;
+            Storage<FluidVariant> external = target.fluids(side.getOpposite());
+            if (pump(internal, external, output, filter, () -> target.current() && ResourceRuntime.allowed(target))) return true;
         }
         return false;
     }
 
     private static boolean hands(BagInventory bag, ServerLevel level, BlockPos position, LivingEntity carrier,
-                                 boolean output, Predicate<FluidVariant> filter) {
+                                 boolean output, PumpFilter filter, boolean includeBags) {
         List<? extends Player> players = carrier instanceof Player player ? List.of(player)
                 : level.getEntitiesOfClass(ServerPlayer.class, new AABB(position).inflate(BackpackConfig.get().upgrades().pump().playerRange()),
                         player -> player.isAlive() && !player.isSpectator());
+        Storage<FluidVariant> internal = ResourceRuntime.fluidStorage(bag);
         for (Player player : players) {
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack held = player.getItemInHand(hand);
-                if (held.getCount() != 1 || sameBag(bag, held)) continue;
+                if (held.getCount() != 1 || (!includeBags && BackpackRegistry.isBackpack(held)) || sameBag(bag, held)) continue;
                 Storage<FluidVariant> external = ContainerItemContext.ofPlayerHand(player, hand).find(FluidStorage.ITEM);
-                if (external == null) continue;
-                Storage<FluidVariant> internal = ResourceRuntime.fluidStorage(bag);
-                try (Transaction transaction = Transaction.openOuter()) {
-                    long moved = StorageUtil.move(output ? internal : external, output ? external : internal,
-                            filter, FluidConstants.BUCKET, transaction);
-                    if (moved > 0) {
-                        transaction.commit();
-                        return true;
-                    }
-                }
+                if (pump(internal, external, output, filter.forHand(held), () -> true)) return true;
             }
         }
         return false;
     }
 
+    private static boolean pump(Storage<FluidVariant> internal, Storage<FluidVariant> external,
+                                boolean output, Predicate<FluidVariant> filter, BooleanSupplier current) {
+        return ResourceContainers.moveFluid(output ? internal : external, output ? external : internal, filter, current) > 0;
+    }
+
+    /** Queue each connected cell once, in face order, and keep the state that led us there. */
+    private static final class FluidSearch {
+        private final ServerLevel level;
+        private final BlockPos origin;
+        private final int radiusSquared;
+        private final ArrayDeque<LoadedEndpoint> pending = new ArrayDeque<>();
+        private final Set<BlockPos> visited = new HashSet<>();
+
+        FluidSearch(ServerLevel level, BlockPos origin, int range) {
+            this.level = level;
+            this.origin = origin;
+            radiusSquared = range * range;
+            enqueue(origin, null);
+        }
+
+        void enqueue(BlockPos center, Fluid required) {
+            for (Direction side : SIDES) {
+                BlockPos next = center.relative(side);
+                if (origin.distSqr(next) >= radiusSquared || visited.contains(next)) continue;
+                LoadedEndpoint cell = LoadedEndpoint.at(level, next);
+                if (cell != null && !cell.state().getFluidState().isEmpty()) {
+                    // Another adjacent fluid may still reach this cell from its own branch.
+                    if (required != null && cell.state().getFluidState().getType() != required) continue;
+                    pending.addLast(cell);
+                }
+                visited.add(next);
+            }
+        }
+    }
+
     private static int worldInput(BagInventory bag, ServerLevel level, BlockPos origin,
                                   ServerPlayer actor, Predicate<FluidVariant> filter) {
-        ArrayDeque<BlockPos> pending = new ArrayDeque<>();
-        for (Direction side : Direction.values()) pending.add(origin.relative(side));
-        Set<BlockPos> visited = new HashSet<>();
-        int range = BackpackConfig.get().upgrades().pump().worldRange();
-        while (!pending.isEmpty()) {
-            BlockPos target = pending.removeFirst();
-            if (origin.distSqr(target) >= range * range || !visited.add(target) || !level.hasChunkAt(target)) continue;
-            BlockState state = level.getBlockState(target);
-            var fluidState = state.getFluidState();
-            if (fluidState.isEmpty()) continue;
-            FluidVariant fluid = FluidVariant.of(fluidState.getType());
-            if (!filter.test(fluid)) continue;
-            if (state.getBlock() instanceof LiquidBlock && fluidState.isSource() && permitted(bag, level, actor, target)) {
-                Storage<FluidVariant> tanks = ResourceRuntime.fluids(bag, false);
+        FluidSearch search = new FluidSearch(level, origin, BackpackConfig.get().upgrades().pump().worldRange());
+        Storage<FluidVariant> tanks = ResourceRuntime.fluids(bag, false);
+        while (!search.pending.isEmpty()) {
+            LoadedEndpoint cell = search.pending.removeFirst();
+            var state = cell.state().getFluidState();
+            FluidVariant fluid = FluidVariant.of(state.getType());
+            if (!filter.test(fluid) || !cell.current()) continue;
+            if (cell.state().getBlock() instanceof LiquidBlock && state.isSource() && permitted(bag, actor, cell)) {
                 try (Transaction transaction = Transaction.openOuter()) {
-                    if (tanks.insert(fluid, FluidConstants.BUCKET, transaction) == FluidConstants.BUCKET
-                            && new WorldFluidChange(level, target).set(Blocks.AIR.defaultBlockState(), transaction)) {
+                    if (tanks.insert(fluid, FluidConstants.BUCKET, transaction) == FluidConstants.BUCKET && cell.current()
+                            && new WorldFluidChange(level, cell.position()).set(Blocks.AIR.defaultBlockState(), transaction)) {
                         transaction.commit();
-                        return (int) origin.distSqr(target);
+                        return (int) origin.distSqr(cell.position());
                     }
                 }
             }
-            for (Direction side : Direction.values()) {
-                BlockPos next = target.relative(side);
-                if (level.hasChunkAt(next) && fluidState.getType().isSame(level.getFluidState(next).getType())) pending.add(next);
-            }
+            search.enqueue(cell.position(), state.getType());
         }
         return -1;
     }
@@ -185,16 +191,17 @@ final class PumpRuntime {
                 candidate -> candidate.getFluid() instanceof FlowingFluid && filter.test(candidate)
                         && candidate.getComponentsPatch().isEmpty());
         if (fluid == null) return -1;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             if (side == Direction.UP) continue;
-            BlockPos target = origin.relative(side);
-            if (!level.hasChunkAt(target) || !permitted(bag, level, actor, target)) continue;
-            BlockState state = level.getBlockState(target);
+            LoadedEndpoint cell = LoadedEndpoint.at(level, origin.relative(side));
+            if (cell == null || !permitted(bag, actor, cell)) continue;
+            BlockPos target = cell.position();
+            BlockState state = cell.state();
             if (!state.isAir() && (!(state.getBlock() instanceof LiquidBlock) || state.getFluidState().isSource())) continue;
             boolean evaporates = level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, target)
-                    && fluid.getFluid().is(FluidTags.WATER);
+                    && BuiltInRegistries.FLUID.wrapAsHolder(fluid.getFluid()).is(FluidTags.WATER);
             try (Transaction transaction = Transaction.openOuter()) {
-                if (tanks.extract(fluid, FluidConstants.BUCKET, transaction) != FluidConstants.BUCKET) continue;
+                if (tanks.extract(fluid, FluidConstants.BUCKET, transaction) != FluidConstants.BUCKET || !cell.current()) continue;
                 if (!evaporates && !new WorldFluidChange(level, target)
                         .set(fluid.getFluid().defaultFluidState().createLegacyBlock(), transaction)) continue;
                 transaction.commit();
@@ -209,11 +216,11 @@ final class PumpRuntime {
         return -1;
     }
 
-    private static boolean permitted(BagInventory bag, ServerLevel level, ServerPlayer actor, BlockPos target) {
-        return actor.isAlive() && !actor.isSpectator() && level.mayInteract(actor, target)
-                && actor.mayUseItemAt(target, Direction.UP, bag.stack())
-                && PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
-                        level, actor, target, level.getBlockState(target), level.getBlockEntity(target));
+    private static boolean permitted(BagInventory bag, ServerPlayer actor, LoadedEndpoint target) {
+        return actor.isAlive() && !actor.isSpectator() && target.level().mayInteract(actor, target.position())
+                && actor.mayUseItemAt(target.position(), Direction.UP, bag.stack())
+                && WorldAccess.allowBreak(actor, target)
+                && target.current();
     }
 
     static boolean sameBag(BagInventory bag, ItemStack item) {

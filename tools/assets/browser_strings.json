@@ -37,7 +37,7 @@
   "browser.fabricated_backpacks.saved": "Saved",
   "browser.fabricated_backpacks.saved_recipes": "Saved Recipes",
   "browser.fabricated_backpacks.search": "Search items",
-  "browser.fabricated_backpacks.search_hint": "Search, @namespace, #tooltip; quote phrases; -exclude",
+  "browser.fabricated_backpacks.search_hint": "Type a name. Try @mod, #description, \"two words\" or -skip.",
   "browser.fabricated_backpacks.set_filter": "Set filter",
   "browser.fabricated_backpacks.stale_recipe": "Recipes have changed. The catalog is being refreshed; try again afterward.",
   "browser.fabricated_backpacks.timings": "Measured: server catalog %s ms · client index %s ms · last search %s ms",

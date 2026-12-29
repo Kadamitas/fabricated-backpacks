@@ -1,6 +1,8 @@
 # Fabricated Backpacks
 
-Upgradeable wearable backpacks for **Minecraft 26.2 on Fabric**.
+Version **1.0.1** for **Minecraft 26.4.1 on Fabric, Quilt, NeoForge and Forge**.
+
+[See the backpacks in action](GALLERY.md)
 
 Carry a backpack alongside your chest armor, place it in the world, and choose
 the upgrades that suit your trip. Six tiers provide 27 to 120 storage cells by
@@ -28,26 +30,28 @@ fittings, worn rendering and animated placed lids.
 
 ## Install and start
 
-Requires **Minecraft Java Edition 26.2**, **Java 25**, **Fabric Loader 0.19.3+**
-and **Fabric API 0.158.0+26.2** or a newer compatible 26.2 build. The Energy API is included.
-Install the same mod version on the client and server.
+Use **Minecraft Java Edition 26.4.1** and **Java 25**. Install the same backpack build and loader on the client and server.
 
-The first backpack is crafted from four leather, four string and a chest.
+| Build | What to install |
+| --- | --- |
+| Fabric | Fabric Loader 0.20.1 and Fabric API 0.170.1+26.4.1. Energy is included. |
+| Quilt | Quilt Loader 0.30.2. The Quilt JAR includes the API modules and Energy. Leave standalone Fabric API out of this setup. |
+| NeoForge | NeoForge 26.4.1.5-beta |
+| Forge | Forge 68.0.1 |
+
+All four builds include the equipment slot and recipe browser. JEI is optional on Fabric and NeoForge.
+
+Craft a bag from four leather, four string and a chest. Press **B** and choose **Help** for an illustrated guide. Use **Put in** and **Take out** to move items. Use **Settings** to name your bag, pin favorite items and change its look.
 The final tier directly smiths a Diamond Backpack with the vanilla Netherite
 Upgrade Smithing Template and a Netherite Ingot, preserving its contents.
 Press **G** for equipment, **B** to open a backpack, **O** for the recipe browser,
 **C** to use deposit/restock on a looked-at container and **K** for tool selection.
 These keys can be rebound in Minecraft's Controls screen.
 
-## Alpha notice
+## Updating
 
-**0.5.2-alpha: back up your worlds.** This release does not import other mods'
-backpack saves or provide their accessory and recipe-viewer APIs. Exact executed
-test results and any remaining limitations are documented with the release.
+Back up your worlds before updating. The mod does not import items from other backpack mods.
 
-[Feature catalog](https://github.com/Kadamitas/fabricated-backpacks/blob/v0.5.2-alpha%2Bmc26.2/docs/FEATURES.md)
-· [Gameplay screenshots](https://github.com/Kadamitas/fabricated-backpacks/blob/v0.5.2-alpha%2Bmc26.2/docs/GALLERY.md)
-· [Verification](https://github.com/Kadamitas/fabricated-backpacks/blob/v0.5.2-alpha%2Bmc26.2/docs/VERIFICATION_0.5.2.md)
-· [Source and issues](https://github.com/Kadamitas/fabricated-backpacks)
+[Feature catalog](FEATURES.md) · [Picture guide](UI_REVISION.md) · [Verification](VERIFICATION.md) · [Source and issues](https://github.com/Kadamitas/fabricated-backpacks)
 
 Code and original project artwork are licensed under MIT.

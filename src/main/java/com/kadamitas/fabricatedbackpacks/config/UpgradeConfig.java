@@ -47,13 +47,20 @@ public record UpgradeConfig(Map<String, Filter> filters, Map<String, Integer> it
         return kind.filterSlots() > 0 && !kind.family().equals("cooking");
     }
     public int filterSlots(UpgradeKind kind) {
-        return kind.family().equals("cooking") && kind.filterSlots() > 0
+        return kind.automaticCooking()
                 ? cooking.inputFilters() + cooking.fuelFilters()
                 : ordinaryFilters(kind) ? filters.get(kind.id()).slots() : 0;
     }
     public int filterColumns(UpgradeKind kind) {
         return kind.family().equals("cooking") ? cooking.filterColumns()
                 : ordinaryFilters(kind) ? filters.get(kind.id()).columns() : 4;
+    }
+    public int inventoryColumns(UpgradeKind kind) {
+        return switch (kind) {
+            case JUKEBOX, ADVANCED_JUKEBOX -> jukebox.rowWidth();
+            case TANK, BATTERY -> 2;
+            default -> 4;
+        };
     }
     public int inventorySlots(UpgradeKind kind) {
         return kind == UpgradeKind.ADVANCED_JUKEBOX ? jukebox.size() : kind.inventorySlots();
@@ -99,9 +106,15 @@ public record UpgradeConfig(Map<String, Filter> filters, Map<String, Integer> it
         public Shape {
             range(width, 1, 3, "compacting shape width"); range(height, 1, 3, "compacting shape height");
             if (pattern == null || pattern.length() != width * height || !pattern.matches("[01]+")
-                    || pattern.chars().filter(cell -> cell == '1').count() < 2) {
+                    || countIngredients(pattern) < 2) {
                 throw new IllegalArgumentException("Compacting shapes need a binary rectangular pattern with at least two ingredients");
             }
+        }
+        public int ingredients() { return countIngredients(pattern); }
+        private static int countIngredients(String pattern) {
+            int count = 0;
+            for (int index = 0; index < pattern.length(); index++) if (pattern.charAt(index) == '1') count++;
+            return count;
         }
     }
     public record Compacting(int interval, int maximumOperations, List<Shape> extraShapes,

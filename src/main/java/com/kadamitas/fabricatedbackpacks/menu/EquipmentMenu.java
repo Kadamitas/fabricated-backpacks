@@ -13,7 +13,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
     private final Player player;
     private final SimpleContainer equipment;
     public EquipmentMenu(int id, Inventory inventory) {
-        super(BackpackMenus.EQUIPMENT, id);
+        super(BackpackMenus.EQUIPMENT.type(), id);
         player = inventory.player;
         equipment = new SimpleContainer(1) {
             @Override public ItemStack getItem(int slot) {
@@ -46,7 +46,7 @@ public final class EquipmentMenu extends AbstractContainerMenu {
             }
         };
         if (player.level().isClientSide()) equipment.setItem(0, BackpackEquipment.get(player).copy());
-        addSlot(new Slot(equipment, 0, 80, 35) {
+        addSlot(new Slot(equipment, 0, 80, 35, Slot.Section.EQUIPMENT) {
             @Override public boolean mayPlace(ItemStack stack) { return BackpackRegistry.isBackpack(stack); }
             @Override public int getMaxStackSize() { return 1; }
         });

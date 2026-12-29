@@ -9,19 +9,14 @@ import com.kadamitas.fabricatedbackpacks.browser.BrowserTransferRequest;
 import com.kadamitas.fabricatedbackpacks.browser.BrowserTransferResult;
 import com.kadamitas.fabricatedbackpacks.browser.BrowserWorkstation;
 import com.kadamitas.fabricatedbackpacks.network.MenuAction;
-import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
+import com.kadamitas.fabricatedbackpacks.client.screen.BackpackScreen;
+import com.kadamitas.fabricatedbackpacks.platform.client.ClientHooks;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
-import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
-import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -64,36 +59,44 @@ public final class RecipeBrowserClient {
             }
         });
         BrowserScreenHooks.initialize();
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> refresh());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { refresh(); recipeBookCollections = null; });
-        ClientTickEvents.END_CLIENT_TICK.register(RecipeBrowserClient::tick);
-        Identifier reload = BackpackRegistry.id("recipe_browser_cache");
-        ResourceLoader resources = ResourceLoader.get(PackType.CLIENT_RESOURCES);
-        resources.registerReloadListener(reload, (ResourceManagerReloadListener) manager -> refresh());
-        resources.addListenerOrdering(ResourceReloaderKeys.Client.LANGUAGES, reload);
-        CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> {
-            if (client) Minecraft.getInstance().execute(RecipeBrowserClient::refresh);
-        });
+        ClientHooks.onTick(RecipeBrowserClient::tick);
+    }
+
+    public static void disconnected() {
+        refresh();
+        recipeBookCollections = null;
     }
 
     public static void open(Screen previous) { openForGhost(previous, -1); }
 
     public static void openItemPicker(Screen previous, BooleanSupplier valid, Consumer<Identifier> selected) {
-        openPicker(previous, RegistryPickerScreen.Kind.ITEM, valid, selected);
+        openPicker(previous, RegistryPickerScreen.Kind.ITEM, valid, selected, -1);
     }
 
     public static void openFluidPicker(Screen previous, BooleanSupplier valid, Consumer<Identifier> selected) {
-        openPicker(previous, RegistryPickerScreen.Kind.FLUID, valid, selected);
+        openPicker(previous, RegistryPickerScreen.Kind.FLUID, valid, selected, -1);
     }
 
-    private static void openPicker(Screen previous, RegistryPickerScreen.Kind kind, BooleanSupplier valid, Consumer<Identifier> selected) {
+    public static void chooseExample(BackpackScreen screen, int row) {
+        var menu = screen.getMenu();
+        var upgrade = menu.selected().orElse(null);
+        if (upgrade == null) return;
+        boolean liquid = upgrade.kind() == UpgradeKind.ADVANCED_PUMP;
+        openPicker(screen, liquid ? RegistryPickerScreen.Kind.FLUID : RegistryPickerScreen.Kind.ITEM,
+                () -> Minecraft.getInstance().player.containerMenu == menu && menu.selectedSlot() == upgrade.slot()
+                        && menu.selected().filter(current -> current.kind() == upgrade.kind()).isPresent(),
+                id -> selectExample(id, menu.containerId, row, liquid), row);
+    }
+
+    private static void openPicker(Screen previous, RegistryPickerScreen.Kind kind, BooleanSupplier valid,
+                                   Consumer<Identifier> selected, int ghostSlot) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null || !client.player.isAlive() || !valid.getAsBoolean()) return;
         if (!client.player.containerMenu.getCarried().isEmpty()) {
             client.player.sendOverlayMessage(Component.translatable("browser.fabricated_backpacks.clear_cursor"));
             return;
         }
-        RegistryPickerScreen screen = new RegistryPickerScreen(previous, kind, valid, selected);
+        RegistryPickerScreen screen = new RegistryPickerScreen(previous, kind, valid, selected, ghostSlot);
         screen.beginIndex(client);
         client.gui.setScreen(screen);
     }
@@ -132,7 +135,7 @@ public final class RecipeBrowserClient {
     }
     static boolean limitedCrafting() { return menuContext != null && menuContext.limitedCrafting(); }
 
-    static void refresh() {
+    public static void refresh() {
         index = new BrowserClientIndex();
         fluids = new BrowserFluidIndex();
         epoch = 0;
@@ -166,9 +169,11 @@ public final class RecipeBrowserClient {
         }
     }
 
-    static void selectGhost(Identifier item, int containerId, int slot) {
-        if (slot < 0 || slot >= 64) return;
-        ClientPlayNetworking.send(new MenuAction(containerId, "ghost_registry", slot, 0, item.toString()));
+    public static void selectExample(Identifier id, int containerId, int slot, boolean liquid) {
+        if (slot < 0 || slot >= com.kadamitas.fabricatedbackpacks.config.UpgradeConfig.MAX_FILTERS) return;
+        String name = id.toString();
+        if (name.length() <= 256)
+            ClientPlayNetworking.send(new MenuAction(containerId, liquid ? "liquid_filter" : "ghost_registry", slot, 0, name));
     }
 
     private static void receive(BrowserCatalogPage page) {

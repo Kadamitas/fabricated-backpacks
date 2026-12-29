@@ -1,4 +1,6 @@
-# Verification: 0.5.2-alpha+mc26.2
+# Archived verification for 0.5.2-alpha+mc26.2
+
+See [current verification](VERIFICATION.md) for Minecraft 26.4.1.
 
 Target: **Fabricated Backpacks 0.5.2-alpha+mc26.2**, Minecraft **26.2**, Fabric
 Loader **0.19.3**, Fabric API **0.158.0+26.2**, and Java **25**.

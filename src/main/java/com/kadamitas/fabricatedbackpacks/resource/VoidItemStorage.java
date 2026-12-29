@@ -1,17 +1,16 @@
 package com.kadamitas.fabricatedbackpacks.resource;
 
-import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeFilters;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 
 import java.util.Iterator;
 import java.util.List;
@@ -30,39 +29,39 @@ final class VoidItemStorage implements SlottedStorage<ItemVariant> {
     }
 
     @Override public long insert(ItemVariant resource, long maximum, TransactionContext transaction) {
-        return insertInto(null, resource, maximum, transaction);
+        return insertInto(storage, resource, maximum, transaction);
     }
 
-    private long insertInto(SingleSlotStorage<ItemVariant> slot, ItemVariant resource, long maximum,
-                            TransactionContext transaction) {
+    private long insertInto(Storage<ItemVariant> target, ItemVariant resource, long maximum, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maximum);
-        if (maximum == 0 || !available.getAsBoolean() || !UpgradeEngine.acceptsInput(bag, resource.toStack())) return 0;
-        InstalledUpgrade selected = BackpackRegistry.isBackpack(resource.toStack()) ? null : bag.installedUpgrades().stream()
-                .filter(upgrade -> upgrade.kind().family().equals("void") && UpgradeFilters.enabled(bag, upgrade)
-                        && UpgradeFilters.matches(bag, upgrade, resource.toStack())).findFirst().orElse(null);
-        if (selected == null) return slot == null ? storage.insert(resource, maximum, transaction) : slot.insert(resource, maximum, transaction);
-        return switch (UpgradeEngine.voidMode(bag.settings(selected))) {
+        if (maximum == 0 || !available.getAsBoolean()) return 0;
+        var item = resource.toStack();
+        if (!UpgradeEngine.acceptsInput(bag, item)) return 0;
+        InstalledUpgrade selected = UpgradeEngine.matchingVoid(bag, item);
+        if (selected == null) return target.insert(resource, maximum, transaction);
+        var settings = bag.settings(selected);
+        return switch (UpgradeEngine.voidMode(settings)) {
             case "ALWAYS" -> maximum;
             case "SLOT_OVERFLOW" -> {
-                var settings = bag.settings(selected);
+                boolean damage = settings.getBooleanOr("match_damage", false);
+                boolean components = settings.getBooleanOr("match_components", false);
                 long represented = 0;
-                for (var view : storage) if (!view.isResourceBlank() && UpgradeFilters.same(resource.toStack(), view.getResource().toStack(),
-                        "ITEM", settings.getBooleanOr("match_damage", false), settings.getBooleanOr("match_components", false))) {
-                    represented += Math.min(view.getAmount(), Long.MAX_VALUE - represented);
+                for (var view : storage) {
+                    var present = view.getResource();
+                    if (!present.isBlank() && UpgradeFilters.same(item, present.toStack(), "ITEM", damage, components))
+                        represented += Math.min(view.getAmount(), Long.MAX_VALUE - represented);
                 }
-                long allowance = Math.max(0, bag.capacity(resource.toStack()) - Math.min(Integer.MAX_VALUE, represented));
+                long allowance = Math.max(0, bag.capacity(item) - Math.min(Integer.MAX_VALUE, represented));
                 long attempt = Math.min(maximum, allowance);
-                long inserted = attempt == 0 ? 0 : slot == null ? storage.insert(resource, attempt, transaction) : slot.insert(resource, attempt, transaction);
+                long inserted = attempt == 0 ? 0 : target.insert(resource, attempt, transaction);
                 yield represented == 0 && inserted == 0 ? 0 : maximum - (attempt - inserted);
             }
             default -> {
-                if (slot == null) { storage.insert(resource, maximum, transaction); yield maximum; }
-                long inserted = slot.insert(resource, maximum, transaction);
-                long remaining = maximum - inserted;
-                // A full selected slot is not a full backpack. Only discard genuine aggregate
-                // overflow; leave anything that fits another slot for the caller to route there.
-                try (Transaction probe = Transaction.openNested(transaction)) {
-                    long fitsElsewhere = storage.insert(resource, remaining, probe);
+                long inserted = target.insert(resource, maximum, transaction);
+                if (target == storage || inserted == maximum) yield maximum;
+                // Leave room for the caller to try other slots. Only genuine bag overflow is discarded.
+                try (var probe = transaction.openNested()) {
+                    long fitsElsewhere = storage.insert(resource, maximum - inserted, probe);
                     yield maximum - fitsElsewhere;
                 }
             }
@@ -75,7 +74,7 @@ final class VoidItemStorage implements SlottedStorage<ItemVariant> {
     }
 
     @Override public Iterator<StorageView<ItemVariant>> iterator() {
-        return getSlots().stream().map(slot -> (StorageView<ItemVariant>) slot).iterator();
+        return getSlots().stream().<StorageView<ItemVariant>>map(slot -> slot).iterator();
     }
 
     @Override public int getSlotCount() { return available.getAsBoolean() ? storage.getSlotCount() : 0; }

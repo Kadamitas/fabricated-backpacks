@@ -52,9 +52,9 @@ public final class InventoryMoves {
             for (int pass = 0; pass < (existingOnly ? 1 : 2); pass++) {
                 for (int slot = begin; slot < boundary && !remaining.isEmpty(); slot++) {
                     ItemStack current = slots.get(slot);
-                    if (!inventory.canPlaceItem(slot, remaining)) continue;
                     if (pass == 0 && (current.isEmpty() || !ItemStack.isSameItemSameComponents(current, remaining))) continue;
                     if (pass == 1 && !current.isEmpty()) continue;
+                    if (!inventory.canPlaceItem(slot, remaining)) continue;
                     int room = Math.max(0, limit(inventory, slot, remaining) - current.getCount());
                     int moved = Math.min(room, remaining.getCount());
                     if (moved == 0) continue;
@@ -74,7 +74,7 @@ public final class InventoryMoves {
     public static boolean removeExact(Container inventory, List<ItemStack> slots, ItemStack resource, int count) {
         if (count < 0) throw new IllegalArgumentException("Negative extraction");
         long available = 0;
-        for (int slot = 0; slot < slots.size(); slot++) {
+        for (int slot = 0; slot < slots.size() && available < count; slot++) {
             ItemStack stack = slots.get(slot);
             if (ItemStack.isSameItemSameComponents(stack, resource)
                     && (inventory == null || inventory.canTakeItem(null, slot, stack))) available += stack.getCount();

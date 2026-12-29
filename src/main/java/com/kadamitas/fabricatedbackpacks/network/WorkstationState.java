@@ -12,6 +12,6 @@ public record WorkstationState(int containerId, CustomData settings) implements 
     public static final Type<WorkstationState> TYPE = new Type<>(BackpackRegistry.id("workstation_state"));
     public static final StreamCodec<RegistryFriendlyByteBuf, WorkstationState> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, WorkstationState::containerId,
-            ByteBufCodecs.fromCodec(CustomData.CODEC), WorkstationState::settings, WorkstationState::new);
+            ByteBufCodecs.fromCodecWithRegistries(CustomData.CODEC), WorkstationState::settings, WorkstationState::new);
     @Override public Type<WorkstationState> type() { return TYPE; }
 }

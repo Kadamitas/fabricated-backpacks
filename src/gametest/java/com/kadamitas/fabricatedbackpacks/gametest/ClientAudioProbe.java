@@ -2,6 +2,7 @@ package com.kadamitas.fabricatedbackpacks.gametest;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.debug.DebugFact;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.WeighedSoundEvents;
@@ -28,7 +29,7 @@ final class ClientAudioProbe implements SoundEventListener, AutoCloseable {
         });
     }
 
-    @Override public void onPlaySound(SoundInstance sound, WeighedSoundEvents event, float range) {
+    @Override public void onPlaySound(SoundInstance sound, WeighedSoundEvents event, float range, boolean soundEngineLoaded) {
         if (sound.getSource() == SoundSource.RECORDS) records.add(sound);
     }
 
@@ -82,7 +83,13 @@ final class ClientAudioProbe implements SoundEventListener, AutoCloseable {
 
     SoundInstance first() { return context.computeOnClient(client -> records.getFirst()); }
 
-    String channels() { return context.computeOnClient(client -> client.getSoundManager().getChannelDebugString()); }
+    String channels() {
+        return context.computeOnClient(client -> {
+            DebugFact fact = new DebugFact();
+            client.getSoundManager().fillChannelDebug(fact);
+            return fact.result().getString();
+        });
+    }
 
     @Override public void close() { context.runOnClient(client -> client.getSoundManager().removeListener(this)); }
 }

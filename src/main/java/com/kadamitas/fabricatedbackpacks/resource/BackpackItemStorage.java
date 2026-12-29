@@ -11,53 +11,48 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.List;
+import java.util.stream.IntStream;
 
 /** Fabric's generic container adapter does not consult Container.canTakeItem; these views do. */
 public final class BackpackItemStorage implements SlottedStorage<ItemVariant> {
     private final BagInventory bag;
     private final ContainerStorage delegate;
-    private final List<View> views;
+    private final View[] views;
 
     public BackpackItemStorage(BagInventory bag, Direction direction) {
         this.bag = bag;
         delegate = ContainerStorage.of(bag, direction);
-        List<View> slots = new ArrayList<>();
-        for (int slot = 0; slot < bag.getContainerSize(); slot++) slots.add(new View(slot, delegate.getSlot(slot)));
-        views = List.copyOf(slots);
+        views = new View[bag.getContainerSize()];
     }
 
     @Override public long insert(ItemVariant resource, long maximum, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maximum);
         if (bag.infinityKind() == null) return delegate.insert(resource, maximum, transaction);
         long inserted = 0;
-        for (View view : views) {
-            inserted += view.insert(resource, maximum - inserted, transaction);
-            if (inserted == maximum) break;
-        }
+        for (int slot = 0; slot < views.length && inserted < maximum; slot++)
+            inserted += getSlot(slot).insert(resource, maximum - inserted, transaction);
         return inserted;
     }
 
     @Override public long extract(ItemVariant resource, long maximum, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maximum);
         long extracted = 0;
-        for (StorageView<ItemVariant> view : views) {
-            extracted += view.extract(resource, maximum - extracted, transaction);
-            if (extracted == maximum) break;
-        }
+        for (int slot = 0; slot < views.length && extracted < maximum; slot++)
+            extracted += getSlot(slot).extract(resource, maximum - extracted, transaction);
         return extracted;
     }
 
     @Override public Iterator<StorageView<ItemVariant>> iterator() {
-        return views.stream().map(view -> (StorageView<ItemVariant>) view).iterator();
+        return IntStream.range(0, views.length).<StorageView<ItemVariant>>mapToObj(this::getSlot).iterator();
     }
 
-    @Override public int getSlotCount() { return views.size(); }
-    @Override public SingleSlotStorage<ItemVariant> getSlot(int slot) { return views.get(slot); }
-
-    SingleSlotStorage<ItemVariant> slot(int slot) { return getSlot(slot); }
+    @Override public int getSlotCount() { return views.length; }
+    @Override public SingleSlotStorage<ItemVariant> getSlot(int slot) {
+        // A normal bulk insertion needs no views. A retained slot needs one stable snapshot owner.
+        if (views[slot] == null) views[slot] = new View(slot, delegate.getSlot(slot));
+        return views[slot];
+    }
 
     private final class View extends SnapshotParticipant<ItemStack> implements SingleSlotStorage<ItemVariant> {
         private final int slot;
@@ -70,10 +65,13 @@ public final class BackpackItemStorage implements SlottedStorage<ItemVariant> {
         @Override public long insert(ItemVariant resource, long maximum, TransactionContext transaction) {
             StoragePreconditions.notBlankNotNegative(resource, maximum);
             if (bag.infinityKind() == null) return storage.insert(resource, maximum, transaction);
-            if (maximum == 0 || !bag.canPlaceItem(slot, resource.toStack())) return 0;
-            int seeded = (int) Math.min(maximum, bag.capacity(resource.toStack()));
+            if (maximum == 0) return 0;
+            ItemStack item = resource.toStack();
+            if (!bag.canPlaceItem(slot, item)) return 0;
+            int seeded = (int) Math.min(maximum, bag.capacity(item));
+            item.setCount(seeded);
             updateSnapshots(transaction);
-            bag.setItem(slot, resource.toStack(seeded));
+            bag.setItem(slot, item);
             return seeded;
         }
         @Override public long extract(ItemVariant resource, long maximum, TransactionContext transaction) {

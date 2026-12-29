@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.item;
 
+import com.kadamitas.fabricatedbackpacks.domain.BackpackLayout;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
@@ -33,7 +34,7 @@ public record BackpackTooltip(int columns, InventorySnapshot contents) implement
         int size = Math.clamp(Math.max(configured, retained), 1, InventorySnapshot.MAX_SLOTS);
         var entries = widens ? snapshot.entries().stream().map(entry -> new InventorySnapshot.Entry(
                 entry.slot() / 9 * 12 + entry.slot() % 9, entry.item(), entry.count())).toList() : snapshot.entries();
-        return new BackpackTooltip(size <= 81 ? 9 : 12, new InventorySnapshot(size, entries));
+        return new BackpackTooltip(BackpackLayout.columnsForSlots(size), new InventorySnapshot(size, entries));
     }
 
     public long itemCount() {

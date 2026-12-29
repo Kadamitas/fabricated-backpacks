@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackScreen;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
@@ -15,6 +16,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.narration.NarrationThunk;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -24,7 +26,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 
 import java.util.ArrayList;
 
@@ -53,8 +54,8 @@ final class BrowserClientAcceptance {
         openHovered(context, 3);
         selectUpgrade(context, 0);
         context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == 0);
-        context.waitFor(client -> client.gui.screen().children().stream().anyMatch(widget -> widget instanceof AbstractWidget button && button.getMessage().getString().equals("Open station")));
-        clickButton(context, "Open station");
+        context.waitFor(client -> client.gui.screen().children().stream().anyMatch(widget -> widget instanceof AbstractWidget button && button.getMessage().getString().equals("Open")));
+        clickButton(context, "Open");
         context.waitForScreen(CraftingScreen.class);
         int originalMenu = context.computeOnClient(client -> client.player.containerMenu.containerId);
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
@@ -76,9 +77,9 @@ final class BrowserClientAcceptance {
         clickButton(context, "☆");
         clickButton(context, "Save recipe");
         clickButton(context, "Uses");
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_LEFT);
-        context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LALT);
+        context.getInput().holdKey(InputConstants.KEY_LALT);
+        context.getInput().pressKey(InputConstants.KEY_LEFT);
+        context.getInput().releaseKey(InputConstants.KEY_LALT);
         context.waitTicks(3);
         clickButton(context, "Recipes");
         context.takeScreenshot("browser-recipe-transfer-before");
@@ -129,7 +130,7 @@ final class BrowserClientAcceptance {
         check(world.getServer().computeOnServer(server -> player(world).getInventory().getItem(26).is(Items.IRON_NUGGET)),
                 "The selected conflict recipe uses its own real remainder");
         context.takeScreenshot("crafting-conflict-picked-and-crafted");
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
 
         openHovered(context, 3);
@@ -137,8 +138,8 @@ final class BrowserClientAcceptance {
         clickPlayerSlot(context, 29);
         selectUpgrade(context, 1);
         context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == 1);
-        awaitButton(context, "Open station");
-        clickButton(context, "Open station");
+        awaitButton(context, "Open");
+        clickButton(context, "Open");
         context.waitForScreen(net.minecraft.client.gui.screens.inventory.StonecutterScreen.class);
         awaitButton(context, "Recipe browser");
         clickButton(context, "Recipe browser");
@@ -169,13 +170,14 @@ final class BrowserClientAcceptance {
                 "Picking a searched stonecutter recipe consumes exactly one real input");
         awaitButton(context, "Recent 1");
         context.takeScreenshot("stonecutter-search-and-recent-choice");
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
 
         openHovered(context, 3);
         selectUpgrade(context, 2);
         context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == 2);
         clickGhost(context, 0);
+        clickButton(context, "Recipes");
         waitBrowser(context);
         searchBrowser(context, "@minecraft \"diamond\" -ore -block -sword -axe -pickaxe -shovel -hoe -helmet -chestplate -leggings -boots -horse");
         context.waitTicks(12);
@@ -190,7 +192,7 @@ final class BrowserClientAcceptance {
         check(world.getServer().computeOnServer(server -> count(BagInventory.of(player(world).getInventory().getItem(3)), Items.DIAMOND)) == 0,
                 "Selecting a ghost does not insert an actual diamond");
         context.takeScreenshot("browser-ghost-filter");
-        clickButton(context, "Items");
+        clickButton(context, "Recipes");
         waitBrowser(context);
         var openBrowser = context.computeOnClient(client -> client.gui.screen());
         int browserMenu = context.computeOnClient(client -> client.player.containerMenu.containerId);
@@ -216,7 +218,7 @@ final class BrowserClientAcceptance {
         openHovered(context, 3);
         selectUpgrade(context, 3);
         context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().selectedSlot() == 3);
-        clickButton(context, "Items");
+        clickButton(context, "Recipes");
         waitBrowser(context);
         searchBrowser(context, "@minecraft \"raw iron\" -block");
         clickButton(context, "Raw Iron");
@@ -237,7 +239,7 @@ final class BrowserClientAcceptance {
                     && cooking.getItem(2).is(Items.GOLD_NUGGET) && cooking.getItem(2).getCount() == 5;
         }), "The cooking browser changes only owned recipe inputs, preserving real fuel and old output");
         context.takeScreenshot("browser-cooking-maximum-inputs");
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
     }
 
@@ -252,7 +254,7 @@ final class BrowserClientAcceptance {
 
             // Observe the actual widget's extracted text, using the loaded game font.
             var state = new GuiRenderState();
-            search.extractWidgetRenderState(new GuiGraphicsExtractor(client, state, -1, -1), -1, -1, 0);
+            search.extractWidgetRenderState(new GuiGraphicsExtractor(client, state, -1, -1));
             var rendered = new ArrayList<GuiTextRenderState>();
             state.forEachText(rendered::add);
             check(rendered.size() == 1, "The empty search draws one visible hint instead of hiding it");
@@ -261,7 +263,8 @@ final class BrowserClientAcceptance {
                             && bounds.right() <= search.getX() + 4 + search.getInnerWidth(),
                     "The rendered hint, including its shadow, stays inside the input instead of overlapping the recipe title: " + bounds);
 
-            var tooltip = UiInspection.tooltip(search);
+            var tooltip = ((com.kadamitas.fabricatedbackpacks.gametest.mixin.TestWidgetTooltipAccess) (Object) search)
+                    .fabricatedBackpacksTests$tooltip().get();
             check(tooltip != null, "The search provides its complete syntax help as a tooltip");
             String tooltipText = tooltip.toCharSequence(client).stream().map(BrowserClientAcceptance::plain)
                     .collect(java.util.stream.Collectors.joining());
@@ -269,11 +272,9 @@ final class BrowserClientAcceptance {
                     "Search tooltip retains the full quoted-phrase and exclusion syntax");
             StringBuilder narration = new StringBuilder();
             search.updateWidgetNarration(new NarrationElementOutput() {
-                @Override public net.minecraft.client.gui.narration.NarrationTrigger narrationTrigger() {
-                    return net.minecraft.client.gui.narration.NarrationTrigger.KEYBOARD;
-                }
                 @Override public void add(NarratedElementType type, NarrationThunk<?> value) { value.getText(narration::append); }
                 @Override public NarrationElementOutput nest() { return this; }
+                @Override public NarrationTrigger narrationTrigger() { return NarrationTrigger.KEYBOARD; }
             });
             check(narration.toString().contains(help.getString()), "The native edit-box narration retains the complete syntax help");
         });
@@ -289,7 +290,7 @@ final class BrowserClientAcceptance {
         var labels = java.util.List.of("All categories", "Crafting", "Stonecutting", "Smithing", "Smelting", "Smoking", "Blasting", "Campfire cooking");
         for (int attempt = 0; attempt < labels.size(); attempt++) {
             String current = context.computeOnClient(client -> client.gui.screen().children().stream()
-                    .filter(widget -> widget instanceof AbstractWidget button && button.visible && labels.contains(button.getMessage().getString()))
+                    .filter(widget -> widget instanceof AbstractWidget button && button.isVisible() && labels.contains(button.getMessage().getString()))
                     .map(widget -> ((AbstractWidget) widget).getMessage().getString()).findFirst().orElseThrow());
             if (current.equals(desired)) return;
             clickButton(context, current);
@@ -299,20 +300,20 @@ final class BrowserClientAcceptance {
 
     private static void awaitButton(ClientGameTestContext context, String label) {
         context.waitFor(client -> client.gui.screen().children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
-                && button.visible && button.active && button.getMessage().getString().equals(label)));
+                && button.isVisible() && button.active && button.getMessage().getString().equals(label)));
     }
 
     static void openHovered(ClientGameTestContext context, int inventorySlot) {
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_E);
+        context.getInput().pressKey(InputConstants.KEY_E);
         context.waitForScreen(InventoryScreen.class);
         hoverPlayerSlot(context, inventorySlot);
-        check(context.computeOnClient(client -> (UiInspection.container(client.gui.screen()))
-                .hoveredSlot().getItem() == client.player.getInventory().getItem(inventorySlot)),
+        check(context.computeOnClient(client -> ((com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess) client.gui.screen())
+                .fabricatedBackpacks$hoveredWidget().slot().getItem() == client.player.getInventory().getItem(inventorySlot)),
                 "The rendered inventory cursor targets the requested physical backpack slot");
         context.runOnClient(client -> {
             var screen = (InventoryScreen) client.gui.screen();
-            var hovered = (UiInspection.container(screen))
-                    .hoveredSlot();
+            var hovered = ((com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess) screen)
+                    .fabricatedBackpacks$hoveredWidget().slot();
             int menuSlot = client.player.containerMenu.slots.indexOf(hovered);
             check(menuSlot >= 0, "The hovered backpack resolves to an authorized menu slot");
             ClientPlayNetworking.send(new MenuAction(client.player.containerMenu.containerId, "open_slot", menuSlot, 0, ""));

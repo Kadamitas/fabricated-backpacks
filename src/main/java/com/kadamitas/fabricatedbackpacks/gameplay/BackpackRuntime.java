@@ -7,8 +7,12 @@ import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InventorySnapshot;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -24,36 +28,29 @@ import java.util.Set;
 public final class BackpackRuntime {
     private static final Map<MinecraftServer, Map<ItemStack, BagInventory>> LIVE = new IdentityHashMap<>();
     private BackpackRuntime() {}
-    public static void initialize() {
-        ServerTickEvents.START_SERVER_TICK.register(BackpackIdentities::tick);
-        ServerTickEvents.END_SERVER_TICK.register(BackpackRuntime::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { LIVE.remove(server); BackpackTraversal.stop(server); BackpackIdentities.stop(server); UpgradeEngine.stopAll(server); });
-        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> {
-            if (player instanceof ServerPlayer serverPlayer && hand == net.minecraft.world.InteractionHand.MAIN_HAND)
-                for (BagInventory bag : carried(serverPlayer)) if (UpgradeEngine.blockAttack(bag, serverPlayer, level.getBlockState(pos), false)) break;
-            return net.minecraft.world.InteractionResult.PASS;
-        });
-        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (player instanceof ServerPlayer serverPlayer && entity instanceof net.minecraft.world.entity.LivingEntity target)
-                for (BagInventory bag : carried(serverPlayer)) if (UpgradeEngine.entityAttack(bag, serverPlayer, target, false)) break;
-            return net.minecraft.world.InteractionResult.PASS;
-        });
-        net.fabricmc.fabric.api.event.player.PlayerPickItemEvents.BLOCK.register((player, pos, state, data) -> {
-            ItemStack desired = state.getCloneItemStack(player.level(), pos, false);
-            for (BagInventory bag : carried(player)) if (UpgradeEngine.pickBlock(bag, player, desired)) break;
-            return null;
-        });
-        for (var tier : com.kadamitas.fabricatedbackpacks.domain.BackpackTier.values()) {
-            net.minecraft.world.level.block.DispenserBlock.registerBehavior(BackpackRegistry.item(tier), new net.minecraft.core.dispenser.OptionalDispenseItemBehavior() {
-                @Override protected ItemStack execute(net.minecraft.core.dispenser.BlockSource source, ItemStack stack) {
-                    var facing = source.state().getValue(net.minecraft.world.level.block.DispenserBlock.FACING);
-                    var context = new net.minecraft.world.item.context.DirectionalPlaceContext(source.level(), source.pos().relative(facing), facing, stack, net.minecraft.core.Direction.UP);
-                    setSuccess(((com.kadamitas.fabricatedbackpacks.item.BackpackItem) stack.getItem()).place(context).consumesAction());
-                    return stack;
-                }
-            });
-        }
+    public static void stop(MinecraftServer server) {
+        LIVE.remove(server);
+        BackpackTraversal.stop(server);
+        BackpackIdentities.stop(server);
+        UpgradeEngine.stopAll(server);
     }
+
+    public static void attackBlock(Player player, InteractionHand hand, BlockPos pos) {
+        if (!(player instanceof ServerPlayer serverPlayer) || hand != InteractionHand.MAIN_HAND) return;
+        var state = serverPlayer.level().getBlockState(pos);
+        for (BagInventory bag : carried(serverPlayer)) if (UpgradeEngine.blockAttack(bag, serverPlayer, state, false)) break;
+    }
+
+    public static void attackEntity(Player player, Entity entity) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !(entity instanceof LivingEntity target)) return;
+        for (BagInventory bag : carried(serverPlayer)) if (UpgradeEngine.entityAttack(bag, serverPlayer, target, false)) break;
+    }
+
+    public static void pickBlock(ServerPlayer player, BlockPos pos, BlockState state) {
+        ItemStack desired = state.getCloneItemStack(player.level(), pos, false);
+        for (BagInventory bag : carried(player)) if (UpgradeEngine.pickBlock(bag, player, desired)) break;
+    }
+
     private static BagInventory handle(ServerPlayer player, ItemStack stack) {
         Map<ItemStack, BagInventory> live = LIVE.computeIfAbsent(player.level().getServer(), ignored -> new IdentityHashMap<>());
         if (player.containerMenu instanceof com.kadamitas.fabricatedbackpacks.menu.BackpackSessionMenu menu
@@ -89,7 +86,7 @@ public final class BackpackRuntime {
         }
         return result;
     }
-    private static void tick(MinecraftServer server) {
+    public static void tick(MinecraftServer server) {
         Set<ItemStack> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.isAlive() && !player.isSpectator()) {

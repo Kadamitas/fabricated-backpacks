@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.resource;
 
+import com.kadamitas.fabricatedbackpacks.automation.LoadedEndpoint;
 import com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
@@ -20,6 +21,7 @@ import java.util.Map;
 
 /** The placed source owns one rollback-safe output allowance per physical battery and server tick. */
 public final class PlacedEnergyTransfer {
+    private static final Direction[] SIDES = Direction.values();
     private final BackpackBlockEntity entity;
     private final Map<ItemStack, OutputBudget> budgets = new IdentityHashMap<>();
     private long budgetTick = Long.MIN_VALUE;
@@ -46,13 +48,7 @@ public final class PlacedEnergyTransfer {
             }
         };
         BagInventory root = entity.inventory();
-        return TraversalResources.externalEnergy(root, () -> current(root, side), entity::setChanged, this::battery);
-    }
-
-    private boolean current(BagInventory root, Direction side) {
-        return !entity.isRemoved() && entity.getLevel() instanceof ServerLevel
-                && entity.stack() == root.stack()
-                && ResourceRuntime.connectionAllowed(entity.getLevel(), entity.getBlockPos(), side);
+        return TraversalResources.externalEnergy(root, () -> ResourceRuntime.current(entity, root, side), entity::setChanged, this::battery);
     }
 
     private OutputBudget budget(ItemStack upgrade) {
@@ -96,7 +92,7 @@ public final class PlacedEnergyTransfer {
     /** Called only by the placed block tick. Carried and equipped batteries never push to the world. */
     public void tick(ServerLevel level, BlockPos position) {
         BagInventory root = entity.inventory();
-        if (entity.getLevel() != level || level.getBlockEntity(position) != entity || entity.isRemoved()) return;
+        if (entity.getLevel() != level || !position.equals(entity.getBlockPos()) || !LoadedEndpoint.attached(entity)) return;
         int support = supportMask(root);
         if (support != previousSupport) {
             previousSupport = support;
@@ -104,24 +100,25 @@ public final class PlacedEnergyTransfer {
             level.updateNeighborsAt(position, entity.getBlockState().getBlock());
             entity.synchronize();
         }
-        if (!current(root, null)) return;
-        Direction[] sides = Direction.values();
-        int firstSide = Math.floorMod(level.getGameTime(), sides.length);
+        if ((support & (2 << 12)) == 0 || !ResourceRuntime.current(entity, root, null)) return;
+        int firstSide = Math.floorMod(level.getGameTime(), SIDES.length);
         for (Node node : BackpackTraversal.inventoryBags(root)) {
             if (!node.attached()) continue;
-            for (InstalledUpgrade upgrade : node.inventory().installedUpgrades()) {
+            for (InstalledUpgrade upgrade : node.inventory().resourceUpgrades()) {
                 if (upgrade.kind() != UpgradeKind.BATTERY || !outputEnabled(node, upgrade)) continue;
                 EnergyStorage source = battery(node, upgrade);
-                for (int offset = 0; offset < sides.length && source.getAmount() > 0; offset++) {
-                    Direction side = sides[(firstSide + offset) % sides.length];
-                    if (!ResourceRuntime.connectionAllowed(level, position, side)) continue;
-                    BlockPos neighbor = position.relative(side);
-                    EnergyStorage receiver = EnergyStorage.SIDED.find(level, neighbor, side.getOpposite());
+                for (int offset = 0; offset < SIDES.length && source.getAmount() > 0; offset++) {
+                    Direction side = SIDES[(firstSide + offset) % SIDES.length];
+                    LoadedEndpoint target = ResourceRuntime.connectionTarget(level, position, side);
+                    if (target == null) continue;
+                    EnergyStorage receiver = target.energy(side.getOpposite());
                     if (receiver == null || !receiver.supportsInsertion()) continue;
                     // An output-enabled backpack is another source, not a sink. This avoids same-tick
                     // circulation between neighboring backpacks without imposing a policy on other mods.
-                    if (level.getBlockEntity(neighbor) instanceof BackpackBlockEntity && receiver.supportsExtraction()) continue;
-                    ResourceContainers.moveEnergy(source, receiver, Long.MAX_VALUE);
+                    if (target.entity() instanceof BackpackBlockEntity && receiver.supportsExtraction()) continue;
+                    ResourceTransfers.move(source::extract, receiver::insert, Long.MAX_VALUE,
+                            () -> target.current() && ResourceRuntime.current(entity, root, side)
+                                    && outputEnabled(node, upgrade), null);
                 }
             }
         }
@@ -132,19 +129,20 @@ public final class PlacedEnergyTransfer {
     }
 
     private int supportMask(BagInventory root) {
-        if (!current(root, null)) return 0;
+        if (!ResourceRuntime.current(entity, root, null)) return 0;
         boolean input = false;
         boolean output = false;
-        for (Node node : BackpackTraversal.inventoryBags(root)) for (InstalledUpgrade upgrade : node.inventory().installedUpgrades()) {
+        for (Node node : BackpackTraversal.inventoryBags(root)) for (InstalledUpgrade upgrade : node.inventory().resourceUpgrades()) {
             if (upgrade.kind() != UpgradeKind.BATTERY || !node.attached()
                     || new BackpackBattery(node.inventory(), upgrade).getCapacity() <= 0) continue;
             input = true;
             output |= outputEnabled(node, upgrade);
         }
-        int mask = (input ? 1 : 0) << 12 | (output ? 2 : 0) << 12;
-        for (Direction side : Direction.values()) if (ResourceRuntime.connectionAllowed(entity.getLevel(), entity.getBlockPos(), side)) {
-            if (input) mask |= 1 << (side.ordinal() * 2);
-            if (output) mask |= 2 << (side.ordinal() * 2);
+        if (!input) return 0;
+        int flags = output ? 3 : 1;
+        int mask = flags << 12;
+        for (Direction side : SIDES) if (ResourceRuntime.connectionAllowed(entity.getLevel(), entity.getBlockPos(), side)) {
+            mask |= flags << (side.ordinal() * 2);
         }
         return mask;
     }

@@ -167,11 +167,9 @@ not make a full tank or battery accept more than its capacity. Existing excess
 after changed configuration can be extracted without being discarded.
 
 Placed batteries additionally share their configured output rate across
-neighboring receivers per server tick. The per-backpack **External energy
-output** switch defaults to On; Off allows external charging but prevents
-external discharge. Item charging/discharging remains separate. See
+neighboring receivers per server tick. The battery's **Power nearby machines** switch defaults to On. Off allows external charging and prevents external discharge. Item charging and discharging remain separate. See
 [Item, fluid and energy integration](INTEGRATION.md) for the shared APIs,
-equipment context and connection rules in the unreleased working revision.
+equipment context and connection rules.
 
 ### Stack multipliers
 
@@ -370,16 +368,9 @@ for deciding whether the original bag still exists.
 
 ## Player preferences and settings templates
 
-The in-game **Prefs** panel stores per-bag preferences and player defaults.
-The **Tools** panel controls bulk memory/exclusions, sort mode, overlay RGB color
-and main-inventory transfers. No-sort color accepts `RRGGBB` or `#RRGGBB`.
-These choices are not server configuration fields.
+Use **Settings → How my bag works** for bag preferences and **Saved settings** for personal templates and player defaults. Check worn-bag sharing when loading choices that allow other players to move items. **Organize my bag** includes saved spots, pins, sorting order and the pin color. The color picker accepts `RRGGBB` or `#RRGGBB`. **Put in** and **Take out** move items between the bag and main inventory. These choices live outside the server configuration.
 
-The **Slot rules** panel edits Alchemy conditions and advanced refill targets
-per ghost-filter row. Alchemy's **Hurt** threshold defaults to 75% health and
-changes in five-point steps from 0% to 100%. Advanced Alchemy also exposes
-target groups and effect/duration/amplifier matching. These preferences travel
-with the upgrade; server range and timing bounds still apply.
+**When to drink** and **Where to refill** set the condition or destination for each example. Alchemy's **Hurt** threshold defaults to 75% health and changes in five-point steps from 0% to 100%. Advanced Alchemy also supports target groups and effect, duration and amplifier matching. **Pick items to filter** limits which of these rules can be used. Server range and timing bounds still apply.
 
 Minecraft's Controls screen can rebind **B** (open), **G** (equipment), **O**
 (browser), **C** (contextual deposit/restock) and **K** (manual tool selection).
@@ -397,7 +388,7 @@ bounded settings resources are distinct from administrator whole-backpack
 JSON templates. Browser bookmarks are client-local in
 `config/fabricated-backpacks-browser.json`.
 
-## Native automation (working branch)
+## Native automation
 
 The existing configuration file accepts an `automation` section. Older files
 inherit its defaults; invalid or unknown fields fail validation before rules
@@ -433,10 +424,10 @@ work limit bounds routing work per dimension/tick. Resources stay in their
 machines while a route is unavailable or being rebuilt. These are endpoint
 bandwidth limits, not simulated per-segment pipe pressure or cable resistance.
 
-Engine water is configured in mB but persisted in exact Fabric droplets;
-fractional transfers are retained. Both generation quanta must fit their
-configured capacity. Reducing capacity preserves stored excess; filling and
-generation stop until the excess is recovered. The engine's On/Off control
-pauses generation, not external item/fluid access or output of stored energy.
+Engine water is configured in mB but persisted in exact droplets.
+Fractional transfers are retained. Both generation quanta must fit their
+configured capacity. Reducing capacity preserves stored excess. Filling and generation stop until the excess is recovered. **Pause** stops generation. External item and liquid access and delivery of stored power remain available. **Start** resumes with the remaining fuel.
+
+One bucket holds 1,000 mB. An indivisible bucket needs that much free tank space and at least that much `containerTransferMbPerTick` to drain. Use a water pipe if either limit is smaller.
 
 See [Native conduits and steam engine](AUTOMATION.md) for the player controls.

@@ -55,6 +55,13 @@ final class BackpackItemAccess {
         return context instanceof BackpackEquipmentContext equipped ? equipped.energy() : new EnergyAccess(context, binding(context));
     }
 
+    /** Before a bag has a UUID its entire variant must still match the original lookup. */
+    private static boolean sameBag(ItemVariant current, String identity, ItemVariant seed) {
+        if (current.isBlank()) return false;
+        String present = current.getOrDefault(BagComponents.IDENTITY, "");
+        return identity.isEmpty() ? present.isEmpty() && current.equals(seed) : identity.equals(present);
+    }
+
     /** Follow exchanges of this bag, not an unrelated backpack later put into the same context slot. */
     private static final class Binding extends SnapshotParticipant<String> {
         private final ItemVariant initial;
@@ -66,17 +73,14 @@ final class BackpackItemAccess {
         private final Set<WeakReference<BagPath>> paths = new HashSet<>();
         Binding(ContainerItemContext context) {
             initial = context.getItemVariant();
-            identity = initial.toStack().getOrDefault(BagComponents.IDENTITY, "");
+            identity = initial.getOrDefault(BagComponents.IDENTITY, "");
         }
         boolean matches(ContainerItemContext context) {
-            ItemVariant current = context.getItemVariant();
-            if (current.isBlank()) return false;
-            String present = current.toStack().getOrDefault(BagComponents.IDENTITY, "");
-            return identity.isEmpty() ? present.isEmpty() && initial.equals(current) : identity.equals(present);
+            return sameBag(context.getItemVariant(), identity, initial);
         }
         BagInventory read(ContainerItemContext context) {
-            if (!matches(context) || context.getMainSlot().getAmount() != 1) return null;
             ItemVariant variant = context.getItemVariant();
+            if (!sameBag(variant, identity, initial) || context.getMainSlot().getAmount() != 1) return null;
             if (!variant.equals(cachedVariant)) {
                 var stack = variant.toStack();
                 if (!BackpackRegistry.isBackpack(stack)) return null;
@@ -88,12 +92,13 @@ final class BackpackItemAccess {
             return cachedBag;
         }
         StorageView<ItemVariant> slot(BagInventory bag, int slot) {
-            return cachedItems.computeIfAbsent(bag, value -> new BackpackItemStorage(value, null)).slot(slot);
+            return cachedItems.computeIfAbsent(bag, value -> new BackpackItemStorage(value, null)).getSlot(slot);
         }
         BagPath path(ItemVariant root, int parentSlot) {
             drainPaths();
             BagPath path = new BagPath(root, parentSlot);
-            paths.add(new WeakReference<>(path, expiredPaths));
+            // Only unidentified children can acquire an identity during a later exchange.
+            if (parentSlot >= 0 && path.childIdentity.isEmpty()) paths.add(new WeakReference<>(path, expiredPaths));
             return path;
         }
         private void drainPaths() {
@@ -101,7 +106,7 @@ final class BackpackItemAccess {
             while ((expired = expiredPaths.poll()) != null) paths.remove(expired);
         }
         void exchanged(ItemVariant before, ItemVariant initialized, ItemVariant replacement, TransactionContext transaction) {
-            String next = replacement.toStack().getOrDefault(BagComponents.IDENTITY, "");
+            String next = replacement.getOrDefault(BagComponents.IDENTITY, "");
             if (!identity.equals(next)) { updateSnapshots(transaction); identity = next; }
             drainPaths();
             for (var reference : paths) {
@@ -113,17 +118,13 @@ final class BackpackItemAccess {
         @Override protected void readSnapshot(String previous) { identity = previous; }
     }
 
-    private static BagInventory read(ContainerItemContext context, Binding binding) {
-        return binding.read(context);
-    }
-
     @FunctionalInterface
     private interface Mutation {
         long apply(BagInventory bag, TransactionContext transaction);
     }
 
     private static long mutate(ContainerItemContext context, Binding binding, TransactionContext transaction, Mutation mutation) {
-        BagInventory cached = read(context, binding);
+        BagInventory cached = binding.read(context);
         if (cached == null) return 0;
         ItemVariant before = context.getItemVariant();
         BagInventory bag = BagInventory.of(cached.stack().copy());
@@ -156,7 +157,7 @@ final class BackpackItemAccess {
                     (bag, nested) -> ResourceRuntime.itemStorage(bag, null).extract(item, maximum, nested));
         }
         @Override public Iterator<StorageView<ItemVariant>> iterator() {
-            BagInventory bag = read(context, binding);
+            BagInventory bag = binding.read(context);
             List<StorageView<ItemVariant>> views = new ArrayList<>();
             if (bag != null) for (var node : BackpackTraversal.inventoryBags(bag)) {
                 BagPath path = binding.path(context.getItemVariant(), node.parentSlot());
@@ -173,13 +174,8 @@ final class BackpackItemAccess {
             return node != null && slot >= 0 && slot < node.inventory().getContainerSize()
                     && !(BackpackTraversal.usesChildren(root) && BackpackRegistry.isBackpack(node.inventory().getItem(slot)));
         }
-        private StorageView<ItemVariant> leaf(BagInventory root, BackpackTraversal.Node node) {
-            if (node == null || slot < 0 || slot >= node.inventory().getContainerSize()
-                    || BackpackTraversal.usesChildren(root) && BackpackRegistry.isBackpack(node.inventory().getItem(slot))) return null;
-            return new BackpackItemStorage(node.inventory(), null).slot(slot);
-        }
         private StorageView<ItemVariant> view() {
-            BagInventory bag = read(context, binding);
+            BagInventory bag = binding.read(context);
             var node = bag == null ? null : path.find(context, bag);
             return visible(bag, node) ? binding.slot(node.inventory(), slot) : null;
         }
@@ -192,8 +188,9 @@ final class BackpackItemAccess {
             return mutate(context, binding, transaction, (bag, nested) -> {
                 if (!UpgradeEngine.acceptsOutput(bag, item.toStack())) return 0;
                 var node = path.find(context, bag);
-                var view = leaf(bag, node);
-                long extracted = view == null ? 0 : view.extract(item, maximum, nested);
+                if (!visible(bag, node)) return 0;
+                var view = new BackpackItemStorage(node.inventory(), null).getSlot(slot);
+                long extracted = view.extract(item, maximum, nested);
                 if (extracted > 0) node.persist();
                 return extracted;
             });
@@ -203,7 +200,7 @@ final class BackpackItemAccess {
     private record FluidAccess(ContainerItemContext context, Binding binding) implements Storage<FluidVariant> {
         private Storage<FluidVariant> current() {
             if (!BackpackConfig.get().storage().itemFluidAccess()) return null;
-            BagInventory bag = read(context, binding);
+            BagInventory bag = binding.read(context);
             return bag == null ? null : ResourceRuntime.fluidStorage(bag);
         }
 
@@ -231,7 +228,7 @@ final class BackpackItemAccess {
 
         @Override public Iterator<StorageView<FluidVariant>> iterator() {
             if (!BackpackConfig.get().storage().itemFluidAccess()) return List.<StorageView<FluidVariant>>of().iterator();
-            BagInventory bag = read(context, binding);
+            BagInventory bag = binding.read(context);
             List<StorageView<FluidVariant>> views = new ArrayList<>();
             if (bag != null) for (var node : BackpackTraversal.inventoryBags(bag)) {
                 BagPath path = binding.path(context.getItemVariant(), node.parentSlot());
@@ -249,32 +246,24 @@ final class BackpackItemAccess {
         private String childIdentity;
         BagPath(ItemVariant root, int parentSlot) {
             this.parentSlot = parentSlot;
-            var child = child(root, parentSlot);
-            childIdentity = child.toStack().getOrDefault(BagComponents.IDENTITY, "");
-            childSeed = child;
+            childSeed = child(root, parentSlot);
+            childIdentity = childSeed.getOrDefault(BagComponents.IDENTITY, "");
         }
         private static ItemVariant child(ItemVariant root, int slot) {
             if (slot < 0) return ItemVariant.blank();
-            for (var entry : root.toStack().getOrDefault(BagComponents.CONTENTS, InventorySnapshot.EMPTY).entries())
-                if (entry.slot() == slot && entry.count() == 1) return ItemVariant.of(entry.create());
-            return ItemVariant.blank();
-        }
-        private static boolean matches(ItemVariant current, String identity, ItemVariant seed) {
-            if (current.isBlank()) return false;
-            String present = current.toStack().getOrDefault(BagComponents.IDENTITY, "");
-            return identity.isEmpty() ? present.isEmpty() && current.equals(seed) : identity.equals(present);
+            var item = root.getOrDefault(BagComponents.CONTENTS, InventorySnapshot.EMPTY).itemAt(slot);
+            return item.getCount() == 1 ? ItemVariant.of(item) : ItemVariant.blank();
         }
         BackpackTraversal.Node find(ContainerItemContext context, BagInventory root) {
-            ItemVariant current = context.getItemVariant();
             if (parentSlot < 0) return new BackpackTraversal.Node(root, null, -1);
-            if (!matches(child(current, parentSlot), childIdentity, childSeed)) return null;
+            if (!sameBag(child(context.getItemVariant(), parentSlot), childIdentity, childSeed)) return null;
             return BackpackTraversal.inventoryBags(root).stream()
                     .filter(node -> node.parentSlot() == parentSlot && node.attached()).findFirst().orElse(null);
         }
         void exchanged(ItemVariant before, ItemVariant initialized, ItemVariant replacement, TransactionContext transaction) {
-            if (parentSlot < 0 || !childIdentity.isEmpty() || !matches(child(before, parentSlot), "", childSeed)) return;
-            String generated = child(initialized, parentSlot).toStack().getOrDefault(BagComponents.IDENTITY, "");
-            if (generated.isEmpty() || !matches(child(replacement, parentSlot), generated, ItemVariant.blank())) return;
+            if (!childIdentity.isEmpty() || !sameBag(child(before, parentSlot), "", childSeed)) return;
+            String generated = child(initialized, parentSlot).getOrDefault(BagComponents.IDENTITY, "");
+            if (generated.isEmpty() || !sameBag(child(replacement, parentSlot), generated, ItemVariant.blank())) return;
             updateSnapshots(transaction);
             childIdentity = generated;
         }
@@ -285,7 +274,7 @@ final class BackpackItemAccess {
     private record TankView(ContainerItemContext context, Binding binding, BagPath path, int upgradeSlot) implements StorageView<FluidVariant> {
         private BackpackTank tank() {
             if (!BackpackConfig.get().storage().itemFluidAccess()) return null;
-            BagInventory bag = read(context, binding);
+            BagInventory bag = binding.read(context);
             BackpackTraversal.Node node = bag == null ? null : path.find(context, bag);
             return node == null ? null : ResourceRuntime.tank(node.inventory(), upgradeSlot, true);
         }
@@ -318,7 +307,7 @@ final class BackpackItemAccess {
 
     private record EnergyAccess(ContainerItemContext context, Binding binding) implements EnergyStorage {
         private EnergyStorage battery() {
-            BagInventory bag = read(context, binding);
+            BagInventory bag = binding.read(context);
             return bag == null ? null : ResourceRuntime.energyStorage(bag);
         }
         @Override public boolean supportsInsertion() { EnergyStorage value = battery(); return value != null && value.supportsInsertion(); }

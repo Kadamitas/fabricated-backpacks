@@ -34,20 +34,11 @@ public final class ConduitItem extends AutomationBlockItem {
         return super.useOn(context);
     }
     @Override protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
+        // Vanilla now applies raw block-entity data after placement. Only our typed components may restore state.
+        if (context.getItemInHand().has(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA)) return false;
         if (!super.placeBlock(context, state)) return false;
         if (!context.getLevel().isClientSide() && context.getLevel().getBlockEntity(context.getClickedPos()) instanceof ConduitBundleBlockEntity bundle)
             bundle.install(kind);
         return true;
-    }
-    @Override public InteractionResult place(BlockPlaceContext context) {
-        // 26.3 applies block-entity data through a static method, so remove that
-        // component during placement instead of allowing it to replace live storage.
-        ItemStack stack = context.getItemInHand();
-        var data = stack.remove(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);
-        try {
-            return super.place(context);
-        } finally {
-            if (data != null) stack.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, data);
-        }
     }
 }

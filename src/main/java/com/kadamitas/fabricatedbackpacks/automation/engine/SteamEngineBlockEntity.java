@@ -1,11 +1,13 @@
 package com.kadamitas.fabricatedbackpacks.automation.engine;
 
+import com.kadamitas.fabricatedbackpacks.gameplay.CookingFuels;
+import com.kadamitas.fabricatedbackpacks.automation.LoadedEndpoint;
+import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineCycle.Status;
+import com.kadamitas.fabricatedbackpacks.resource.FluidAmount;
 import com.kadamitas.fabricatedbackpacks.automation.AutomationRegistry;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitKind;
 import com.kadamitas.fabricatedbackpacks.config.AutomationConfig;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
-import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
@@ -14,15 +16,15 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -30,6 +32,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
@@ -39,11 +42,12 @@ import net.minecraft.world.level.storage.ValueOutput;
 import team.reborn.energy.api.EnergyStorage;
 
 /** A water boiler, vanilla fuel chamber and finite generator buffer in one persistent machine. */
-public final class SteamEngineBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer, ExtendedMenuProvider<BlockPos> {
+public class SteamEngineBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer {
     public static final int FUEL = 0, WATER_INPUT = 1, FUEL_REMAINDER = 2, WATER_REMAINDER = 3, SLOT_COUNT = 4;
     private static final int[] ALL_SLOTS = {FUEL, WATER_INPUT, FUEL_REMAINDER, WATER_REMAINDER};
     private NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
     private SteamEngineState state = SteamEngineState.EMPTY;
+    private Status status = Status.IDLE;
     private SteamEngineSides sides = SteamEngineSides.DEFAULT;
     private final SteamEngineStorage storage = new SteamEngineStorage(this);
     private final ResourceTransaction resources = new ResourceTransaction();
@@ -52,6 +56,7 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
     private long outputUsed;
     private long animationTick = Long.MIN_VALUE;
     private float previousAngle, angle;
+    private float previousDrive, drive;
 
     public SteamEngineBlockEntity(BlockPos position, BlockState blockState) {
         super(AutomationRegistry.STEAM_ENGINE_ENTITY, position, blockState);
@@ -77,7 +82,7 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
     }
     public boolean enabled() { return state.enabled(); }
     public boolean active() { return getBlockState().getValue(SteamEngineBlock.ACTIVE); }
-    public long waterCapacityDroplets() { return droplets(rules().waterCapacityMb()); }
+    public long waterCapacityDroplets() { return FluidAmount.dropletsForMb(rules().waterCapacityMb()); }
     public long energyCapacity() { return rules().energyCapacity(); }
     public Storage<ItemVariant> itemStorage(Direction side) { return storage.items(side); }
     public Storage<FluidVariant> fluidStorage(Direction side) { return storage.water(side); }
@@ -86,21 +91,17 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
     public void setEnabled(boolean enabled) {
         if (!currentServer() || state.enabled() == enabled) return;
         state = state.enabled(enabled);
+        status = enabled ? Status.IDLE : Status.PAUSED;
         if (!enabled) setActive(false);
         setChanged();
     }
 
     static AutomationConfig.Engine rules() { return BackpackConfig.get().automation().engine(); }
-    static long droplets(long millibuckets) { return Math.multiplyExact(millibuckets, FluidConstants.BUCKET / 1_000); }
     boolean currentServer() { return level instanceof ServerLevel && current(); }
     boolean current() {
         if (level == null || isRemoved()) return false;
-        if (level instanceof ServerLevel server) {
-            // A BE load callback can run before its FULL chunk future completes. Never wait on that future.
-            var chunk = server.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
-            return chunk != null && chunk.getBlockEntities().get(worldPosition) == this;
-        }
-        return level.hasChunkAt(worldPosition) && level.getBlockEntity(worldPosition) == this;
+        if (level instanceof ServerLevel) return LoadedEndpoint.attached(this);
+        return level.isLoaded(worldPosition) && level.getBlockEntity(worldPosition) == this;
     }
 
     void updateResources(SteamEngineState next, TransactionContext transaction) {
@@ -124,32 +125,44 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
         if (!engine.currentServer() || engine.level != level || engine.lastTick == level.getGameTime()) return;
         engine.lastTick = level.getGameTime();
         engine.storage.drainWaterContainer();
-        engine.setActive(engine.generate(level));
+        engine.status = engine.generate(level);
+        engine.setActive(engine.status == Status.WORKING);
         engine.storage.pushEnergy(level);
     }
 
-    private boolean generate(ServerLevel level) {
+    private Status generate(ServerLevel level) {
+        var config = rules();
+        var limits = new SteamEngineCycle.Limits(FluidAmount.dropletsForMb(config.waterCapacityMb()), config.energyCapacity(),
+                FluidAmount.dropletsForMb(config.waterMbPerTick()), config.energyPerTick());
+        // Resolve random, data-driven fuel times only when the boiler can light a new item.
+        var next = SteamEngineCycle.step(state, limits, 0, true);
+        if (next.status() == Status.ADD_WATER) {
+            ItemStack input = getItem(WATER_INPUT);
+            if (input.isEmpty()) return Status.ADD_WATER;
+            if (input.is(Items.WATER_BUCKET) && !storage.remainderFits(WATER_REMAINDER, Items.BUCKET.getDefaultInstance()))
+                return Status.CLEAR_BUCKETS;
+            return Status.CHECK_BUCKET;
+        }
         ItemStack fuel = getItem(FUEL);
-        int duration = state.burnRemaining() > 0 ? 0 : com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.burnDuration(level, fuel, this);
         ItemStack remainder = ItemStack.EMPTY;
-        if (duration > 0 && fuel.getItem().getCraftingRemainder() != null)
-            remainder = fuel.getItem().getCraftingRemainder().create();
-        boolean remainderFits = storage.remainderFits(FUEL_REMAINDER, remainder);
-        AutomationConfig.Engine config = rules();
-        SteamEngineCycle.Result next = SteamEngineCycle.step(state,
-                new SteamEngineCycle.Limits(droplets(config.waterCapacityMb()), config.energyCapacity(),
-                        droplets(config.waterMbPerTick()), config.energyPerTick()), duration, remainderFits);
-        if (!next.generated()) return false;
+        if (next.status() == Status.ADD_FUEL && !fuel.isEmpty()) {
+            int duration = CookingFuels.burnDuration(level, fuel, this);
+            if (duration <= 0) return Status.ADD_FUEL;
+            var leftover = fuel.getItem().getCraftingRemainder();
+            if (leftover != null) remainder = leftover.create();
+            next = SteamEngineCycle.step(state, limits, duration, storage.remainderFits(FUEL_REMAINDER, remainder));
+        }
+        if (!next.generated()) return next.status();
         try (Transaction transaction = Transaction.openOuter()) {
             if (next.consumeFuel()) {
-                if (storage.internalSlot(FUEL).extract(ItemVariant.of(fuel), 1, transaction) != 1) return false;
+                if (storage.internalSlot(FUEL).extract(ItemVariant.of(fuel), 1, transaction) != 1) return Status.ADD_FUEL;
                 if (!remainder.isEmpty() && storage.internalSlot(FUEL_REMAINDER)
-                        .insert(ItemVariant.of(remainder), remainder.getCount(), transaction) != remainder.getCount()) return false;
+                        .insert(ItemVariant.of(remainder), remainder.getCount(), transaction) != remainder.getCount()) return Status.CLEAR_OUTPUT;
             }
             updateResources(next.state(), transaction);
             transaction.commit();
         }
-        return true;
+        return Status.WORKING;
     }
 
     private void setActive(boolean active) {
@@ -163,11 +176,27 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
         if (!level.isClientSide() || engine.animationTick == level.getGameTime()) return;
         engine.animationTick = level.getGameTime();
         engine.previousAngle = engine.angle;
-        if (blockState.getValue(SteamEngineBlock.ACTIVE)) engine.angle += (float) (Math.PI / 10);
+        engine.previousDrive = engine.drive;
+        boolean active = blockState.getValue(SteamEngineBlock.ACTIVE);
+        engine.drive = Math.clamp(engine.drive + (active ? .125F : -.1F), 0F, 1F);
+        if (!active) return;
+        engine.angle += (float) (Math.PI / 10);
+        if ((engine.previousAngle < Math.PI && engine.angle >= Math.PI) || engine.angle >= Math.PI * 2) {
+            // Exhaust on each half-turn, from the hollow chimney at local pixel (4, 15.4, 10.5).
+            Direction front = blockState.getValue(SteamEngineBlock.FACING);
+            Direction left = front.getCounterClockWise();
+            double x = position.getX() + .5 + left.getStepX() * .25 - front.getStepX() * (2.5 / 16);
+            double z = position.getZ() + .5 + left.getStepZ() * .25 - front.getStepZ() * (2.5 / 16);
+            level.addParticle(ParticleTypes.WHITE_SMOKE, x, position.getY() + .98, z, 0, .026, 0);
+        }
         if (engine.angle >= Math.PI * 2) {
             engine.angle -= (float) (Math.PI * 2);
             engine.previousAngle -= (float) (Math.PI * 2);
         }
+    }
+
+    public float drive(float partialTick) {
+        return previousDrive + (drive - previousDrive) * Math.clamp(partialTick, 0, 1);
     }
 
     public float crankAngle(float partialTick) {
@@ -183,9 +212,12 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
     }
     @Override public void clearContent() { items.clear(); setChanged(); }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
+        return level instanceof ServerLevel && accepts(level, slot, stack);
+    }
+
+    static boolean accepts(Level level, int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
-        return slot == FUEL ? level instanceof ServerLevel server && com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.isFuel(stack)
-                : slot == WATER_INPUT && SteamEngineStorage.containsWater(stack);
+        return slot == FUEL ? CookingFuels.accepts(stack) : slot == WATER_INPUT && SteamEngineStorage.containsWater(stack);
     }
     @Override public int[] getSlotsForFace(Direction side) {
         boolean input = sides.allowsInput(ConduitKind.ITEM, side), output = sides.allowsOutput(ConduitKind.ITEM, side);
@@ -208,7 +240,6 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
                 && level.mayInteract(player, worldPosition) && super.stillValid(player) && canOpen(player);
     }
     @Override protected Component getDefaultName() { return Component.translatable("block.fabricated_backpacks.steam_engine"); }
-    @Override public BlockPos getScreenOpeningData(ServerPlayer player) { return worldPosition; }
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
         return new SteamEngineMenu(id, inventory, this);
     }
@@ -262,7 +293,7 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
         output.discard("engine");
         output.discard("ports");
     }
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putLong("ports", sides.bits());
         return tag;
@@ -277,6 +308,7 @@ public final class SteamEngineBlockEntity extends BaseContainerBlockEntity imple
             @Override public int get(int index) {
                 if (index == SteamEngineMenu.ENABLED_DATA) return enabled() ? 1 : 0;
                 if (index == SteamEngineMenu.ACTIVE_DATA) return active() ? 1 : 0;
+                if (index == SteamEngineMenu.STATUS_DATA) return status.ordinal();
                 long value = switch (index / 4) {
                     case 0 -> state.waterDroplets();
                     case 1 -> waterCapacityDroplets();

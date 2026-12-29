@@ -12,17 +12,23 @@ public final class SteamEngineCycle {
         }
     }
 
-    public record Result(SteamEngineState state, boolean generated, boolean consumeFuel) { }
+    public enum Status { IDLE, PAUSED, ADD_WATER, DRAIN_WATER, POWER_FULL, ADD_FUEL, CLEAR_OUTPUT, WORKING, CLEAR_BUCKETS, CHECK_BUCKET }
+
+    public record Result(SteamEngineState state, Status status, boolean consumeFuel) {
+        public boolean generated() { return status == Status.WORKING; }
+    }
 
     public static Result step(SteamEngineState state, Limits limits, int freshFuelTicks, boolean remainderFits) {
-        if (!state.enabled() || state.waterDroplets() < limits.waterPerTick() || state.waterDroplets() > limits.waterCapacity()
-                || state.energy() > limits.energyCapacity() - limits.energyPerTick())
-            return new Result(state, false, false);
+        if (!state.enabled()) return new Result(state, Status.PAUSED, false);
+        if (state.waterDroplets() < limits.waterPerTick()) return new Result(state, Status.ADD_WATER, false);
+        if (state.waterDroplets() > limits.waterCapacity()) return new Result(state, Status.DRAIN_WATER, false);
+        if (state.energy() > limits.energyCapacity() - limits.energyPerTick()) return new Result(state, Status.POWER_FULL, false);
         boolean newFuel = state.burnRemaining() == 0;
-        if (newFuel && (freshFuelTicks <= 0 || !remainderFits)) return new Result(state, false, false);
+        if (newFuel && freshFuelTicks <= 0) return new Result(state, Status.ADD_FUEL, false);
+        if (newFuel && !remainderFits) return new Result(state, Status.CLEAR_OUTPUT, false);
         int remaining = newFuel ? freshFuelTicks : state.burnRemaining();
         int duration = newFuel ? freshFuelTicks : state.burnDuration();
         return new Result(new SteamEngineState(state.waterDroplets() - limits.waterPerTick(),
-                state.energy() + limits.energyPerTick(), remaining - 1, duration, true), true, newFuel);
+                state.energy() + limits.energyPerTick(), remaining - 1, duration, true), Status.WORKING, newFuel);
     }
 }

@@ -6,7 +6,10 @@ public record BackpackLayout(int columns, int visibleRows, int upgradeSlots, int
     public static final int DEFAULT_ROWS = 6;
     public static final int MAX_ROWS = 12;
     public static final int MAX_VISIBLE_UPGRADES = 10;
+    public static final int TOOLBAR_HEIGHT = 24;
     public static final int VIEWPORT_MARGIN = 8;
+
+    public static int columnsForSlots(int slots) { return slots <= 81 ? 9 : 12; }
     private static final int MAX_RETAINED_UPGRADES = 256;
 
     public BackpackLayout {
@@ -19,10 +22,10 @@ public record BackpackLayout(int columns, int visibleRows, int upgradeSlots, int
     public int storagePanelX() { return 21; }
     public int storageWidth() { return columns * 18 + 14; }
     public int storageX() { return storagePanelX() + 8; }
-    public int storageY() { return 18; }
+    public int storageY() { return TOOLBAR_HEIGHT + 22; }
     public int inventoryX() { return storagePanelX() + (storageWidth() - 176) / 2 + 8; }
     public int inventoryTitleY() { return storageY() + visibleRows * 18; }
-    public int inventoryY() { return inventoryTitleY() + 14; }
+    public int inventoryY() { return inventoryTitleY() + 24; }
     public int tabX() { return storagePanelX() + storageWidth(); }
     public int panelX() { return tabX(); }
     public int panelWidth() { return Math.max(84, panelColumns * 18 + 12); }
@@ -31,10 +34,10 @@ public record BackpackLayout(int columns, int visibleRows, int upgradeSlots, int
     public int upgradeSlotX() { return 6; }
     public int upgradeSlotY(int index) {
         if (index < 0 || index >= upgradeSlots) throw new IndexOutOfBoundsException("Upgrade slot outside saved inventory");
-        return 6 + index * 16;
+        return TOOLBAR_HEIGHT + 6 + index * 16;
     }
     public int visibleUpgradeSlots() { return Math.min(upgradeSlots, MAX_VISIBLE_UPGRADES); }
-    public int upgradeRailHeight() { return 12 + visibleUpgradeSlots() * 16; }
+    public int upgradeRailHeight() { return TOOLBAR_HEIGHT + 12 + visibleUpgradeSlots() * 16; }
 
     /**
      * Returns a legal requested row count. A one- or two-row bag still requests three,

@@ -1,5 +1,5 @@
 {
-  "type": "fabricated_backpacks:backpack_smithing",
+  "type": "minecraft:smithing_transform",
   "template": "minecraft:netherite_upgrade_smithing_template",
   "base": "fabricated_backpacks:diamond_backpack",
   "addition": "minecraft:netherite_ingot",

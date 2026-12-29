@@ -1,77 +1,60 @@
 package com.kadamitas.fabricatedbackpacks.client.screen;
 
-import com.kadamitas.fabricatedbackpacks.network.MenuAction;
+import com.kadamitas.fabricatedbackpacks.client.screen.BackpackIconButton.Icon;
+import com.kadamitas.fabricatedbackpacks.client.screen.BagButton.Tone;
+import com.kadamitas.fabricatedbackpacks.client.browser.RecipeBrowserClient;
 import com.kadamitas.fabricatedbackpacks.resource.ResourceRuntime;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import com.kadamitas.fabricatedbackpacks.resource.FluidFilters;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-
 import java.util.ArrayList;
 import java.util.List;
 
-/** Fluid ghosts copy a server-observed cursor container without consuming it or its contents. */
-public final class VoidFluidFiltersScreen extends Screen {
-    private record Row(int index, Button button) {}
-    private final BackpackScreen parent;
-    private final List<Row> rows = new ArrayList<>();
-    private final ShiftTooltips tooltips = new ShiftTooltips();
-    private int left, top, page;
+final class VoidFluidFiltersScreen extends UpgradePage {
+    private static final int PAGE_SIZE = 6;
+    private final List<BagButton> rows = new ArrayList<>();
+    private final List<BagButton> clear = new ArrayList<>();
+    private int page;
+    private List<?> observed;
 
-    VoidFluidFiltersScreen(BackpackScreen parent) { super(Component.literal("Fluid filters")); this.parent = parent; }
+    VoidFluidFiltersScreen(UpgradePage parent) { super(parent, "Choose liquids for the trash"); }
 
-    @Override protected void init() {
-        left = (width - 304) / 2;
-        top = Math.max(2, (height - 226) / 2);
+    @Override void buildPage() {
         rows.clear();
-        tooltips.clear();
-        int count = parent.getMenu().selected().map(upgrade -> parent.getMenu().bag().filterSlots(upgrade)).orElse(0);
-        int pages = Math.max(1, Math.ceilDiv(count, 7));
+        clear.clear();
+        observed = null;
+        int count = menu.selected().map(upgrade -> menu.bag().filterSlots(upgrade)).orElse(0);
+        int pages = Math.max(1, Math.ceilDiv(count, PAGE_SIZE));
         page = Math.clamp(page, 0, pages - 1);
-        for (int index = page * 7; index < Math.min(count, (page + 1) * 7); index++) {
-            final int row = index;
-            Button button = addRenderableWidget(Button.builder(Component.empty(), ignored -> ClientPlayNetworking.send(
-                    new MenuAction(parent.getMenu().containerId, "upgrade", 0, 0, "fluid_filter:" + row)))
-                    .bounds(left + 10, top + 55 + (index % 7) * 20, 284, 18).build());
-            rows.add(new Row(index, button));
+        for (int index = page * PAGE_SIZE; index < Math.min(count, (page + 1) * PAGE_SIZE); index++) {
+            int row = index;
+            int y = 55 + rows.size() * 22;
+            rows.add(button("", 12, y, FULL - 61, Icon.DROP, Tone.PAPER, () -> pick(row)).left());
+            clear.add(button("Clear", WIDTH - 69, y, 57, Icon.MINUS, Tone.DARK, () -> act("fluid_filter:" + row)));
         }
-        tooltips.add(addRenderableWidget(Button.builder(Component.literal("<"), ignored -> { page = Math.floorMod(page - 1, pages); rebuildWidgets(); })
-                .bounds(left + 10, top + 201, 28, 16).build()), "Show the previous page of fluid filters.");
-        tooltips.add(addRenderableWidget(Button.builder(Component.literal(">"), ignored -> { page = (page + 1) % pages; rebuildWidgets(); })
-                .bounds(left + 42, top + 201, 28, 16).build()), "Show the next page of fluid filters.");
-        tooltips.add(addRenderableWidget(Button.builder(Component.literal("Back"), ignored -> onClose()).bounds(left + 234, top + 201, 60, 16).build()),
-                "Return to the void upgrade tab. Fluid-filter changes apply immediately.");
-        refresh();
-        tooltips.refresh(minecraft);
+        pages(page, pages, value -> page = value);
     }
 
-    private void refresh() {
-        parent.getMenu().selected().ifPresent(upgrade -> rows.forEach(row -> {
-            Component description = ResourceRuntime.fluidFilterDescription(parent.getMenu().bag(), upgrade.slot(), row.index());
-            row.button().setMessage(Component.literal(font.plainSubstrByWidth(description.getString(), 276)));
-            tooltips.add(row.button(), Component.literal("Fluid filter " + (row.index() + 1) + ": ")
-                    .append(description.copy()).append(Component.literal(
-                            ". Click with a filled container on the cursor to copy that fluid; an empty cursor clears this row.")));
-        }));
+    private void pick(int row) {
+        if (!menu.getCarried().isEmpty()) act("fluid_filter:" + row);
+        else RecipeBrowserClient.openFluidPicker(this, this::current,
+                id -> RecipeBrowserClient.selectExample(id, menu.containerId, row, true));
     }
 
-    @Override public void tick() {
-        if (!valid()) { minecraft.gui.setScreen(null); return; }
-        refresh();
-        tooltips.refresh(minecraft);
+    @Override void updatePage() {
+        var upgrade = menu.selected().orElse(null);
+        if (upgrade == null) return;
+        var liquids = FluidFilters.entries(upgrade);
+        if (observed == liquids) return;
+        observed = liquids;
+        for (int i = 0; i < rows.size(); i++) {
+            int row = page * PAGE_SIZE + i;
+            var description = ResourceRuntime.fluidFilterDescription(menu.bag(), menu.selectedSlot(), row).getString();
+            rows.get(i).label(description).hint(description);
+            clear.get(i).active = menu.getCarried().isEmpty() && row < liquids.size() && !liquids.get(row).isBlank();
+        }
     }
-    private boolean valid() { return minecraft.player != null && minecraft.player.isAlive() && minecraft.player.containerMenu == parent.getMenu(); }
-    @Override public void onClose() { minecraft.gui.setScreen(valid() ? parent : null); }
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public boolean isInGameUi() { return true; }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xc0111c24);
-        graphics.fill(left, top, left + 304, top + 226, 0xffccb996);
-        graphics.outline(left, top, 304, 226, 0xff493326);
-        graphics.text(font, title, left + 10, top + 9, 0xff302a21, false);
-        graphics.textWithWordWrap(font, Component.literal("Click a row with a filled container on the cursor. Empty cursor clears the row."), left + 10, top + 26, 282, 0xff493326);
-        graphics.text(font, "Page " + (page + 1), left + 82, top + 205, 0xff493326, false);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    @Override void drawPage(GuiGraphicsExtractor g) {
+        label(g, "Pick a liquid or click with a full bucket.", 12, 31);
+        label(g, "Trash can destroy liquids for good.", 12, 42);
     }
 }

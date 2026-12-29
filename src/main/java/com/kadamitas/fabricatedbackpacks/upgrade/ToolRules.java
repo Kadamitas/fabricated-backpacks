@@ -2,7 +2,6 @@ package com.kadamitas.fabricatedbackpacks.upgrade;
 
 import com.kadamitas.fabricatedbackpacks.FabricatedBackpacks;
 import com.kadamitas.fabricatedbackpacks.config.RuleMatchers;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,18 +23,11 @@ public final class ToolRules {
     public static final String DIRECTORY = "backpack_tools";
     private static final int MAX_RULES = 1_024;
     private static final Map<MinecraftServer, Catalog> CATALOGS = Collections.synchronizedMap(new WeakHashMap<>());
-    private static boolean initialized;
     private record Entry(Identifier id, ToolRule rule) { }
     private record Catalog(List<Entry> ordered, Map<Identifier, ToolRule> byId) { }
     private ToolRules() { }
 
-    public static void initialize() {
-        if (initialized) return;
-        initialized = true;
-        ServerLifecycleEvents.SERVER_STARTED.register(ToolRules::reload);
-        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> { if (success) reload(server); });
-        ServerLifecycleEvents.SERVER_STOPPED.register(CATALOGS::remove);
-    }
+    public static void stop(MinecraftServer server) { CATALOGS.remove(server); }
 
     /** Invalid data preserves the previous complete catalog and is reported in the server log. */
     public static boolean reload(MinecraftServer server) {

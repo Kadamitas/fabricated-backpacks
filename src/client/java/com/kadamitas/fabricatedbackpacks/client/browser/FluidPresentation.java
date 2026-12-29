@@ -3,12 +3,12 @@ package com.kadamitas.fabricatedbackpacks.client.browser;
 import net.fabricmc.fabric.api.transfer.v1.client.fluid.FluidVariantRendering;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
+import com.kadamitas.fabricatedbackpacks.resource.ExperienceFluid;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -21,10 +21,7 @@ public final class FluidPresentation {
     private FluidPresentation() {}
 
     public static Optional<Identifier> canonical(Identifier id) {
-        return BuiltInRegistries.FLUID.getOptional(id).filter(fluid -> !fluid.defaultFluidState().isEmpty()).flatMap(fluid -> {
-            try { return Optional.ofNullable(BuiltInRegistries.FLUID.getKey(FluidVariant.of(fluid).getFluid())); }
-            catch (IllegalArgumentException invalid) { return Optional.empty(); }
-        });
+        return com.kadamitas.fabricatedbackpacks.resource.FluidFilters.canonical(id);
     }
 
     public static Component name(Identifier id) {
@@ -40,11 +37,15 @@ public final class FluidPresentation {
     }
 
     public static void draw(GuiGraphicsExtractor graphics, Identifier id, int x, int y) {
-        var variant = variant(id).orElse(null);
-        if (variant == null) return;
+        variant(id).ifPresent(fluid -> draw(graphics, fluid, x, y));
+    }
+
+    public static void draw(GuiGraphicsExtractor graphics, FluidVariant variant, int x, int y) {
+        if (variant.isBlank()) return;
         var sprite = Minecraft.getInstance().getModelManager().getFluidStateModelSet()
                 .get(variant.getFluid().defaultFluidState()).stillMaterial().sprite();
-        int color = FluidVariantRendering.getColor(variant) | 0xFF000000;
+        int color = variant.getFluid() == ExperienceFluid.INSTANCE ? ExperienceFluid.TINT
+                : FluidVariantRendering.getColor(variant) | 0xFF000000;
         if (sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation())) {
             // Some registry fluids have no world model. A tinted droplet is an explicit fluid icon,
             // not a fabricated bucket item or Minecraft's missing-texture checkerboard.
@@ -53,10 +54,10 @@ public final class FluidPresentation {
             graphics.fill(x + 3, y + 7, x + 13, y + 12, color);
             graphics.fill(x + 5, y + 12, x + 11, y + 15, color);
             graphics.fill(x + 5, y + 8, x + 6, y + 11, 0xFFECF1E7);
-        } else graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 16, 16, color);
+        } else graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, 16, 16, color);
     }
 
     private static Optional<FluidVariant> variant(Identifier id) {
-        return canonical(id).flatMap(BuiltInRegistries.FLUID::getOptional).map(FluidVariant::of);
+        return com.kadamitas.fabricatedbackpacks.resource.FluidFilters.registered(id);
     }
 }

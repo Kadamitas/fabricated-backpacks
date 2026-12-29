@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.automation.conduit;
 
+import com.kadamitas.fabricatedbackpacks.automation.LoadedEndpoint;
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineBlockEntity;
 import com.kadamitas.fabricatedbackpacks.automation.engine.SteamEngineMenus;
 import net.minecraft.core.Direction;
@@ -69,7 +70,8 @@ public final class ConduitWrenchItem extends Item {
         var neighbor = bundle.getBlockPos().relative(face);
         // An internal cut retracts both rendered ends. Either hub may repair it, but never across
         // an unloaded chunk or a neighbour the player cannot configure.
-        if (level.hasChunkAt(neighbor) && level.getBlockEntity(neighbor) instanceof ConduitBundleBlockEntity other
+        var endpoint = LoadedEndpoint.at(level, neighbor);
+        if (endpoint != null && endpoint.entity() instanceof ConduitBundleBlockEntity other
                 && other.has(kind) && other.stillValid(player)
                 && player.mayUseItemAt(neighbor, face.getOpposite(), wrench)
                 && other.mode(kind, face.getOpposite()) == ConduitMode.DISABLED) {

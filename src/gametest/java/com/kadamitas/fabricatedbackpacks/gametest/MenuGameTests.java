@@ -52,11 +52,11 @@ final class MenuGameTests {
         helper.assertValueEqual(menu.visibleRows(), 6, "The server initially authorizes six actual storage rows");
         helper.assertValueEqual(menu.pages(), 2, "A ten-row backpack initially has two pages");
         helper.assertValueEqual(menu.getSlot(0).x, 29, "Physical storage starts after the left upgrade rail");
-        helper.assertValueEqual(menu.getSlot(0).y, 18, "Storage uses the shared layout's vertical origin");
+        helper.assertValueEqual(menu.getSlot(0).y, menu.layout().storageY(), "Storage uses the shared layout's vertical origin");
         helper.assertValueEqual(menu.getSlot(menu.upgradeSlotStart() + 1).x, 6, "Physical upgrades remain on the left rail");
-        helper.assertValueEqual(menu.getSlot(menu.upgradeSlotStart() + 1).y, 22, "Upgrade slots use sixteen-pixel spacing");
+        helper.assertValueEqual(menu.getSlot(menu.upgradeSlotStart() + 1).y, menu.getSlot(menu.upgradeSlotStart()).y + 16, "Upgrade slots use sixteen-pixel spacing");
         helper.assertValueEqual(menu.getSlot(menuSlot(menu, player.getInventory(), 9)).x, 56, "The nine-column player inventory is centered below twelve-column storage");
-        helper.assertValueEqual(menu.getSlot(menuSlot(menu, player.getInventory(), 9)).y, 140, "Player slots start at the shared six-row inventory position");
+        helper.assertValueEqual(menu.getSlot(menuSlot(menu, player.getInventory(), 9)).y, menu.layout().inventoryY(), "Player slots start at the shared six-row inventory position");
         menu.setCarried(new ItemStack(Items.GOLD_INGOT, 3));
 
         for (int action : new int[]{200, 201, 202, 213, 299, Integer.MIN_VALUE, Integer.MAX_VALUE})
@@ -105,7 +105,7 @@ final class MenuGameTests {
         helper.assertValueEqual(synchronizedRows[0], 12, "The authoritative data retains the accepted request");
         helper.assertValueEqual(menu.visibleRows(), 10, "Actual visible rows cannot exceed the bag's ten rows");
         helper.assertValueEqual(menu.pages(), 1, "A full-height view clamps back to its only page");
-        helper.assertValueEqual(menu.imageHeight(), 294, "A ten-row view has the agreed complete inventory height");
+        helper.assertValueEqual(menu.imageHeight(), menu.inventoryY() + 82, "A ten-row view leaves room for all four player rows");
         menu.clicked(119, 0, ContainerInput.PICKUP, player);
         helper.assertTrue(menu.getCarried().isEmpty(), "Returning to the now-active slot consumes the cursor exactly once");
         assertStack(helper, bag.stack(), expected, "The full resize and transfer sequence conserves the original backpack snapshot");
@@ -197,7 +197,7 @@ final class MenuGameTests {
         var menu = (BackpackMenu) player.containerMenu;
         helper.assertValueEqual(bag.getContainerSize(), 256, "A valid retained storage extent is not reduced to configured defaults");
         helper.assertValueEqual(menu.pages(), 4, "Twenty-two saved rows initially span four six-row pages");
-        helper.assertValueEqual(menu.imageHeight(), 222, "A retained upgrade extent does not create a multi-thousand-pixel screen");
+        helper.assertValueEqual(menu.imageHeight(), menu.layout().inventoryY() + 82, "A retained upgrade extent does not create a multi-thousand-pixel screen");
         menu.setUpgradeWindow(0, 0);
         helper.assertTrue(menu.getSlot(menu.upgradeSlotStart() + 127).isActive(), "Client rail-window hints cannot restrict authoritative server upgrade slots");
         button(player, menu.containerId, 1127);
@@ -266,6 +266,7 @@ final class MenuGameTests {
         var chest = (net.minecraft.world.Container) helper.getLevel().getBlockEntity(pos);
         player.setPos(pos.getX() + .5, pos.getY(), pos.getZ() - 2.5);
         player.setYRot(0);
+        player.setYHeadRot(0);
         player.setXRot((float) Math.toDegrees(Math.atan2(player.getEyeY() - (pos.getY() + .5), 3)));
         helper.assertTrue(player.pick(player.blockInteractionRange(), 1F, false) instanceof net.minecraft.world.phys.BlockHitResult hit
                         && hit.getBlockPos().equals(pos),

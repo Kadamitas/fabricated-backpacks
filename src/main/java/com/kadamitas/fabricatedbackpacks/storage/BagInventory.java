@@ -1,29 +1,29 @@
 package com.kadamitas.fabricatedbackpacks.storage;
 
+import com.kadamitas.fabricatedbackpacks.domain.BackpackLayout;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.domain.StackCapacity;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
+import com.kadamitas.fabricatedbackpacks.resource.FluidFilters;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.CustomModelData;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.lang.ref.WeakReference;
@@ -34,6 +34,9 @@ public final class BagInventory extends ComponentInventory {
     private static final Map<ItemStack, WeakReference<BagInventory>> HANDLES = new WeakHashMap<>();
     private final BackpackTier tier;
     private final ComponentInventory upgrades;
+    private UpgradeLayout layout;
+    private CustomData captureSettings = CustomData.EMPTY;
+    private final BitSet capturedSlots = new BitSet();
     private final Map<Integer, ComponentInventory> auxiliary = new HashMap<>();
     private Runnable changeListener;
     private boolean clientMirror;
@@ -120,16 +123,24 @@ public final class BagInventory extends ComponentInventory {
     private void refreshUpgrades() { if (upgrades != null) upgrades.refreshFromOwner(); }
     public ItemStack stack() { return owner; }
     public BackpackTier tier() { return tier; }
-    public int columns() { return getContainerSize() <= 81 ? 9 : 12; }
+    public int columns() { return BackpackLayout.columnsForSlots(getContainerSize()); }
     public int rows() { return Math.ceilDiv(getContainerSize(), columns()); }
     public String identity() { return owner.getOrDefault(BagComponents.IDENTITY, ""); }
     public Container upgrades() { refreshUpgrades(); return upgrades; }
-    public boolean has(UpgradeKind kind) { return installedUpgrades().stream().anyMatch(u -> u.kind() == kind); }
-
-    public UpgradeKind infinityKind() {
-        return installedUpgrades().stream().map(InstalledUpgrade::kind)
-                .filter(kind -> kind.family().equals("infinity")).findFirst().orElse(null);
+    private UpgradeLayout layout() {
+        var rules = BackpackConfig.get().upgrades();
+        List<ItemStack> slots = upgrades.getItems();
+        if (layout == null || !layout.matches(slots, rules)) layout = UpgradeLayout.read(slots, rules);
+        return layout;
     }
+
+    public List<InstalledUpgrade> installedUpgrades() { return layout().installed(); }
+    public InstalledUpgrade upgradeAt(int slot) { return UpgradeLayout.at(upgrades.getItems(), slot); }
+    public boolean has(UpgradeKind kind) {
+        for (InstalledUpgrade installed : installedUpgrades()) if (installed.kind() == kind) return true;
+        return false;
+    }
+    public UpgradeKind infinityKind() { return layout().infinity(); }
 
     public boolean isInfiniteSlot(int slot) {
         return slot >= 0 && slot < getContainerSize() && infinityKind() != null && !super.getItem(slot).isEmpty();
@@ -168,19 +179,9 @@ public final class BagInventory extends ComponentInventory {
     /** Trusted transaction rollback only; ordinary mutation must use the seed-protecting setters. */
     public void restoreStorageSlot(int slot, ItemStack previous) { super.setItem(slot, previous.copy()); }
 
-    public List<InstalledUpgrade> installedUpgrades() {
-        if (upgrades == null) return List.of();
-        refreshUpgrades();
-        List<InstalledUpgrade> result = new ArrayList<>();
-        for (int slot = 0; slot < upgrades.getContainerSize(); slot++) {
-            ItemStack item = upgrades.getItem(slot);
-            UpgradeKind kind = BackpackRegistry.kind(item).orElse(null);
-            if (kind != null) result.add(new InstalledUpgrade(slot, kind, item));
-        }
-        return List.copyOf(result);
-    }
+    public Container upgradeInventory(InstalledUpgrade upgrade) { return auxiliaryInventory(upgrade); }
 
-    public Container upgradeInventory(InstalledUpgrade upgrade) {
+    private ComponentInventory auxiliaryInventory(InstalledUpgrade upgrade) {
         int size = inventorySlots(upgrade);
         ComponentInventory existing = auxiliary.get(upgrade.slot());
         if (existing != null && existing.owner == upgrade.stack() && existing.getContainerSize() == size) return existing;
@@ -194,6 +195,21 @@ public final class BagInventory extends ComponentInventory {
         return inventory;
     }
 
+    /** Commit a workstation grid once, leaving any saved slots beyond the current grid alone. */
+    public void storeUpgradeInputs(InstalledUpgrade upgrade, Container inputs) {
+        ComponentInventory inventory = auxiliaryInventory(upgrade);
+        var slots = inventory.getItems();
+        boolean changed = false;
+        for (int slot = 0; slot < Math.min(slots.size(), inputs.getContainerSize()); slot++) {
+            ItemStack next = inputs.getItem(slot);
+            if (!ItemStack.matches(slots.get(slot), next)) {
+                slots.set(slot, next.copy());
+                changed = true;
+            }
+        }
+        if (changed) inventory.setChanged();
+    }
+
     /** A smaller server default never discards physical records or persisted workstation inputs. */
     public int inventorySlots(InstalledUpgrade upgrade) {
         refreshUpgrades();
@@ -201,39 +217,30 @@ public final class BagInventory extends ComponentInventory {
                 upgrade.stack().getOrDefault(BagComponents.CONTENTS, InventorySnapshot.EMPTY).size());
     }
     public int inventoryColumns(InstalledUpgrade upgrade) {
-        return upgrade.kind().family().equals("jukebox") ? BackpackConfig.get().upgrades().jukebox().rowWidth() : 4;
+        return BackpackConfig.get().upgrades().inventoryColumns(upgrade.kind());
     }
     public int filterColumns(InstalledUpgrade upgrade) { return BackpackConfig.get().upgrades().filterColumns(upgrade.kind()); }
     public int filterSlots(InstalledUpgrade upgrade) {
         refreshUpgrades();
-        if (automaticCooking(upgrade)) return cookingInputFilters(upgrade) + cookingFuelFilters(upgrade);
+        if (upgrade.kind().automaticCooking()) return cookingFilters(upgrade).size();
+        int saved = upgrade.stack().getOrDefault(BagComponents.FILTERS, InventorySnapshot.EMPTY).size();
+        if (upgrade.kind().hasLiquidFilters()) saved = Math.max(saved, FluidFilters.entries(upgrade).size());
         return Math.min(com.kadamitas.fabricatedbackpacks.config.UpgradeConfig.MAX_FILTERS,
-                Math.max(BackpackConfig.get().upgrades().filterSlots(upgrade.kind()),
-                        upgrade.stack().getOrDefault(BagComponents.FILTERS, InventorySnapshot.EMPTY).size()));
+                Math.max(BackpackConfig.get().upgrades().filterSlots(upgrade.kind()), saved));
     }
-    private static boolean automaticCooking(InstalledUpgrade upgrade) {
-        return upgrade.kind().family().equals("cooking") && upgrade.kind().filterSlots() > 0;
-    }
-    private int savedCookingInputFilters(InstalledUpgrade upgrade) {
+    private CookingFilters savedCookingFilters(InstalledUpgrade upgrade) {
         refreshUpgrades();
         if (upgrade.stack().getOrDefault(BagComponents.FILTERS, InventorySnapshot.EMPTY).size() == 0) {
-            return BackpackConfig.get().upgrades().cooking().inputFilters();
+            var rules = BackpackConfig.get().upgrades().cooking();
+            return new CookingFilters(rules.inputFilters(), rules.fuelFilters());
         }
-        return Math.clamp(settings(upgrade).getIntOr("cooking_input_filter_slots", 8), 1, 32);
+        return CookingFilters.saved(settingsOf(upgrade.stack()));
     }
-    private int savedCookingFuelFilters(InstalledUpgrade upgrade) {
-        refreshUpgrades();
-        if (upgrade.stack().getOrDefault(BagComponents.FILTERS, InventorySnapshot.EMPTY).size() == 0) {
-            return BackpackConfig.get().upgrades().cooking().fuelFilters();
-        }
-        return Math.clamp(settings(upgrade).getIntOr("cooking_fuel_filter_slots", 4), 1, 32);
+    public CookingFilters cookingFilters(InstalledUpgrade upgrade) {
+        return savedCookingFilters(upgrade).expand(BackpackConfig.get().upgrades().cooking());
     }
-    public int cookingInputFilters(InstalledUpgrade upgrade) {
-        return Math.max(BackpackConfig.get().upgrades().cooking().inputFilters(), savedCookingInputFilters(upgrade));
-    }
-    public int cookingFuelFilters(InstalledUpgrade upgrade) {
-        return Math.max(BackpackConfig.get().upgrades().cooking().fuelFilters(), savedCookingFuelFilters(upgrade));
-    }
+    public int cookingInputFilters(InstalledUpgrade upgrade) { return cookingFilters(upgrade).inputs(); }
+    public int cookingFuelFilters(InstalledUpgrade upgrade) { return cookingFilters(upgrade).fuel(); }
 
     public CompoundTag settings() { return settingsOf(owner); }
     public CompoundTag settings(InstalledUpgrade upgrade) { refreshUpgrades(); return settingsOf(upgrade.stack()); }
@@ -257,51 +264,42 @@ public final class BagInventory extends ComponentInventory {
         return owner.getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).items();
     }
     public ItemStack ghost(InstalledUpgrade upgrade, int slot) {
-        if (slot < 0 || slot >= filterSlots(upgrade)) return ItemStack.EMPTY;
-        int stored = slot;
-        if (automaticCooking(upgrade)) {
-            int inputs = cookingInputFilters(upgrade), savedInputs = savedCookingInputFilters(upgrade);
-            if (slot >= inputs) stored = slot - inputs + savedInputs;
-            else if (slot >= savedInputs) return ItemStack.EMPTY;
-        }
-        final int savedSlot = stored;
-        return upgrade.stack().getOrDefault(BagComponents.FILTERS, InventorySnapshot.EMPTY).entries().stream()
-                .filter(entry -> entry.slot() == savedSlot).findFirst().map(InventorySnapshot.Entry::create).orElse(ItemStack.EMPTY);
+        if (slot < 0) return ItemStack.EMPTY;
+        if (upgrade.kind().automaticCooking()) {
+            CookingFilters saved = savedCookingFilters(upgrade);
+            slot = saved.expand(BackpackConfig.get().upgrades().cooking()).mapSlot(slot, saved);
+            if (slot < 0) return ItemStack.EMPTY;
+        } else if (slot >= filterSlots(upgrade)) return ItemStack.EMPTY;
+        return upgrade.stack().getOrDefault(BagComponents.FILTERS, InventorySnapshot.EMPTY).itemAt(slot);
     }
     public void setFilter(InstalledUpgrade upgrade, int slot, ItemStack exemplar) {
-        if (slot < 0 || slot >= filterSlots(upgrade)) return;
+        int slots = filterSlots(upgrade);
+        if (slot < 0 || slot >= slots) return;
         var old = upgrade.stack().getOrDefault(BagComponents.FILTERS, InventorySnapshot.EMPTY);
-        List<InventorySnapshot.Entry> entries = new ArrayList<>(old.entries());
-        int inputs = cookingInputFilters(upgrade), fuel = cookingFuelFilters(upgrade);
-        if (automaticCooking(upgrade)) {
-            int savedInputs = savedCookingInputFilters(upgrade);
-            entries.replaceAll(entry -> entry.slot() < savedInputs ? entry
-                    : new InventorySnapshot.Entry(entry.slot() - savedInputs + inputs, entry.item(), entry.count()));
+        CookingFilters saved = upgrade.kind().automaticCooking() ? savedCookingFilters(upgrade) : null;
+        CookingFilters expanded = saved == null ? null : saved.expand(BackpackConfig.get().upgrades().cooking());
+        if (expanded != null && expanded.inputs() != saved.inputs()) {
+            int shift = expanded.inputs() - saved.inputs();
+            old = new InventorySnapshot(old.size(), old.entries().stream().map(entry -> entry.slot() < saved.inputs() ? entry
+                    : new InventorySnapshot.Entry(entry.slot() + shift, entry.item(), entry.count())).toList());
         }
-        if (!exemplar.isEmpty() && entries.stream().anyMatch(entry -> entry.slot() != slot
+        if (!exemplar.isEmpty() && old.entries().stream().anyMatch(entry -> entry.slot() != slot
                 && ItemStack.isSameItemSameComponents(entry.create(), exemplar))) return;
-        entries.removeIf(entry -> entry.slot() == slot);
-        if (!exemplar.isEmpty()) entries.add(new InventorySnapshot.Entry(slot,
-                ItemStackTemplate.fromNonEmptyStack(exemplar.copyWithCount(1)), 1));
-        upgrade.stack().set(BagComponents.FILTERS, new InventorySnapshot(Math.max(old.size(), filterSlots(upgrade)), entries));
-        if (automaticCooking(upgrade)) {
-            updateSettings(upgrade, state -> {
-                state.putInt("cooking_input_filter_slots", inputs);
-                state.putInt("cooking_fuel_filter_slots", fuel);
-            });
-        }
+        FluidFilters.clearPumpRow(upgrade, slot);
+        upgrade.stack().set(BagComponents.FILTERS, old.withExemplar(Math.max(old.size(), slots), slot, exemplar));
+        if (expanded != null) CustomData.update(BagComponents.SETTINGS, upgrade.stack(), expanded::write);
         if (upgrade.kind().family().equals("alchemy")) {
             if (exemplar.isEmpty()) {
-                updateSettings(upgrade, state -> { state.remove("alchemy_condition_" + slot); state.remove("alchemy_health_" + slot); });
+                CustomData.update(BagComponents.SETTINGS, upgrade.stack(), state -> { state.remove("alchemy_condition_" + slot); state.remove("alchemy_health_" + slot); });
             } else if (old.entries().stream().noneMatch(entry -> entry.slot() == slot)) {
-                updateSettings(upgrade, state -> state.putString("alchemy_condition_" + slot,
+                CustomData.update(BagComponents.SETTINGS, upgrade.stack(), state -> state.putString("alchemy_condition_" + slot,
                         com.kadamitas.fabricatedbackpacks.upgrade.AlchemyRuntime.defaultCondition(exemplar).name()));
             }
         }
         upgrades.setChanged();
     }
 
-    public double multiplier() { return BackpackConfig.get().upgrades().stack().multiplier(installedUpgrades().stream().map(InstalledUpgrade::kind).toList()); }
+    public double multiplier() { return layout().multiplier(); }
     private int itemCapacity(ItemStack item, double multiplier) {
         return BackpackRegistry.isBackpack(item) ? 1 : StackCapacity.itemLimit(item.getMaxStackSize(), multiplier,
                 !com.kadamitas.fabricatedbackpacks.config.RuleMatchers.item(item, BackpackConfig.get().upgrades().stack().excludedItems()));
@@ -310,14 +308,21 @@ public final class BagInventory extends ComponentInventory {
     @Override public int getMaxStackSize(ItemStack item) { return capacity(item); }
     @Override public boolean stillValid(Player player) { return !owner.isEmpty(); }
 
-    public int reservedColumns() {
-        return (int) installedUpgrades().stream().filter(upgrade -> upgrade.kind() == UpgradeKind.TANK
-                || upgrade.kind() == UpgradeKind.BATTERY).count() * 2;
-    }
+    public List<InstalledUpgrade> resourceUpgrades() { return layout().resources(); }
+    public int panelColumns() { return layout().panelColumns(); }
+    public int reservedColumns() { return layout().reservedColumns(); }
     public boolean blocked(int slot) {
-        int column = slot % columns();
-        if (column >= columns() - reservedColumns()) return true;
-        return Arrays.stream(settings().getIntArray("captured_slots").orElseGet(() -> new int[0])).anyMatch(index -> index == slot);
+        if (slot < 0 || slot >= getContainerSize() || slot % columns() >= columns() - reservedColumns()) return true;
+        // CustomData is immutable. A replacement (including a client correction) invalidates all reservations.
+        CustomData current = owner.getOrDefault(BagComponents.SETTINGS, CustomData.EMPTY);
+        if (captureSettings != current) {
+            capturedSlots.clear();
+            current.copyTag().getIntArray("captured_slots").ifPresent(slots -> {
+                for (int index : slots) if (index >= 0 && index < getContainerSize()) capturedSlots.set(index);
+            });
+            captureSettings = current;
+        }
+        return capturedSlots.get(slot);
     }
 
     @Override public boolean canPlaceItem(int slot, ItemStack item) { return canPlaceItem(slot, item, null); }
@@ -336,14 +341,11 @@ public final class BagInventory extends ComponentInventory {
             if (item.getOrDefault(BagComponents.UPGRADES, InventorySnapshot.EMPTY).items().stream()
                     .anyMatch(upgrade -> BackpackRegistry.kind(upgrade).orElse(null) == UpgradeKind.INCEPTION)) return false;
         }
-        var remembered = owner.getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).entries().stream()
-                .filter(entry -> entry.slot() == slot).findFirst();
-        if (remembered.isPresent()) {
-            ItemStack memory = remembered.get().create();
+        ItemStack memory = owner.getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).itemAt(slot);
+        if (!memory.isEmpty()) {
             CompoundTag preferences = actor instanceof net.minecraft.server.level.ServerPlayer serverPlayer
                     ? com.kadamitas.fabricatedbackpacks.settings.SettingsRuntime.effective(this, serverPlayer) : settings();
-            if (preferences.getBooleanOr("memory_components", false)
-                    ? !ItemStack.isSameItemSameComponents(memory, item) : !ItemStack.isSameItem(memory, item)) return false;
+            if (!memoryMatches(memory, item, preferences.getBooleanOr("memory_components", false))) return false;
         }
         return UpgradeEngine.acceptsInput(this, item);
     }
@@ -404,39 +406,37 @@ public final class BagInventory extends ComponentInventory {
     }
 
     private boolean fits(List<InstalledUpgrade> after) {
-        double nextMultiplier = BackpackConfig.get().upgrades().stack().multiplier(after.stream().map(InstalledUpgrade::kind).toList());
-        int columns = (int) after.stream().filter(u -> u.kind() == UpgradeKind.TANK || u.kind() == UpgradeKind.BATTERY).count() * 2;
+        var next = UpgradeLayout.of(after, BackpackConfig.get().upgrades());
+        double nextMultiplier = next.multiplier();
+        int availableColumns = columns() - next.reservedColumns();
         for (int slot = 0; slot < getContainerSize(); slot++) {
             ItemStack item = getItem(slot);
-            if (!item.isEmpty() && (slot % columns() >= columns() - columns
+            if (!item.isEmpty() && (slot % columns() >= availableColumns
                     || item.getCount() > itemCapacity(item, nextMultiplier))) return false;
         }
         for (InstalledUpgrade upgrade : after) {
-            long amount = settings(upgrade).getLongOr("amount", 0);
+            var settings = settings(upgrade);
+            long amount = settings.getLongOr("amount", 0);
             long limit = upgrade.kind() == UpgradeKind.TANK ? BackpackConfig.get().upgrades().tank().capacity(rows(), nextMultiplier)
                     : upgrade.kind() == UpgradeKind.BATTERY ? BackpackConfig.get().upgrades().battery().capacity(rows(), nextMultiplier) : Long.MAX_VALUE;
-            if (amount > limit || amount == limit && settings(upgrade).getLongOr("amount_droplets", 0) > 0) return false;
+            if (amount > limit || amount == limit && settings.getLongOr("amount_droplets", 0) > 0) return false;
         }
         return true;
     }
 
     public void remember(int slot, ItemStack item) {
         if (slot < 0 || slot >= getContainerSize()) return;
-        List<InventorySnapshot.Entry> entries = new ArrayList<>(owner.getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).entries());
-        entries.removeIf(entry -> entry.slot() == slot);
-        if (!item.isEmpty()) entries.add(new InventorySnapshot.Entry(slot,
-                ItemStackTemplate.fromNonEmptyStack(item.copyWithCount(1)), 1));
-        owner.set(BagComponents.MEMORY, new InventorySnapshot(getContainerSize(), entries));
+        var memory = owner.getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY);
+        owner.set(BagComponents.MEMORY, memory.withExemplar(getContainerSize(), slot, item));
         save();
     }
 
     public void toggleNoSort(int slot) {
         if (slot < 0 || slot >= getContainerSize()) return;
         updateSettings(tag -> {
-            Set<Integer> locked = new HashSet<>();
-            for (int old : tag.getIntArray("no_sort").orElseGet(() -> new int[0])) locked.add(old);
-            if (!locked.add(slot)) locked.remove(slot);
-            tag.putIntArray("no_sort", locked.stream().sorted().mapToInt(Integer::intValue).toArray());
+            var locked = SlotSelection.read(tag, "no_sort", getContainerSize());
+            locked.flip(slot);
+            tag.putIntArray("no_sort", locked.stream().toArray());
         });
     }
 
@@ -444,8 +444,7 @@ public final class BagInventory extends ComponentInventory {
 
     public void sort(String order, Player actor) {
         if (infinityKind() != null) return;
-        Set<Integer> excluded = new HashSet<>();
-        for (int slot : settings().getIntArray("no_sort").orElseGet(() -> new int[0])) excluded.add(slot);
+        var excluded = SlotSelection.read(settings(), "no_sort", getContainerSize());
         Map<Integer, ItemStack> memories = new HashMap<>();
         for (var entry : owner.getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).entries()) {
             if (entry.slot() >= 0 && entry.slot() < getContainerSize()) memories.putIfAbsent(entry.slot(), entry.create());
@@ -456,15 +455,15 @@ public final class BagInventory extends ComponentInventory {
         List<Integer> memorySlots = new ArrayList<>();
         List<Integer> ordinarySlots = new ArrayList<>();
         List<Integer> mutableSlots = new ArrayList<>();
-        List<ItemStack> before = getItems().stream().map(ItemStack::copy).toList();
+        List<ItemStack> before = getItems();
         List<ItemStack> planned = new ArrayList<>(before);
         List<ItemStack> collected = new ArrayList<>();
         for (int slot = 0; slot < getContainerSize(); slot++) {
-            if (excluded.contains(slot) || blocked(slot)) continue;
+            if (excluded.get(slot) || blocked(slot)) continue;
             mutableSlots.add(slot);
             if (memories.containsKey(slot)) memorySlots.add(slot); else ordinarySlots.add(slot);
             planned.set(slot, ItemStack.EMPTY);
-            if (!getItem(slot).isEmpty()) collected.add(getItem(slot).copy());
+            if (!before.get(slot).isEmpty()) collected.add(before.get(slot).copy());
         }
         Comparator<ItemStack> comparator = switch (order) {
             case "count" -> Comparator.<ItemStack>comparingInt(ItemStack::getCount).reversed();
@@ -493,9 +492,10 @@ public final class BagInventory extends ComponentInventory {
         List<ItemStack> packed = new ArrayList<>();
         for (ItemStack source : collected) {
             if (source.isEmpty()) continue;
+            int limit = capacity(source);
             for (ItemStack destination : packed) {
                 if (!ItemStack.isSameItemSameComponents(source, destination)) continue;
-                int moved = Math.min(source.getCount(), Math.max(0, capacity(source) - destination.getCount()));
+                int moved = Math.min(source.getCount(), Math.max(0, limit - destination.getCount()));
                 destination.grow(moved);
                 source.shrink(moved);
                 if (source.isEmpty()) break;
@@ -504,7 +504,7 @@ public final class BagInventory extends ComponentInventory {
                 // A newly changed reservation or server capacity can make sorting impossible.
                 // Nothing is written until every physical item has a legal destination.
                 if (packed.size() >= ordinarySlots.size()) return;
-                int moved = Math.min(source.getCount(), capacity(source));
+                int moved = Math.min(source.getCount(), limit);
                 packed.add(source.copyWithCount(moved));
                 source.shrink(moved);
             }
@@ -520,16 +520,16 @@ public final class BagInventory extends ComponentInventory {
     }
 
     private static ItemStack sortMemoryTemplate(ItemStack remembered, ItemStack previous, List<ItemStack> available, boolean components) {
-        if (!previous.isEmpty() && sortMemoryMatches(remembered, previous, components)) {
+        if (!previous.isEmpty() && memoryMatches(remembered, previous, components)) {
             for (ItemStack candidate : available) if (!candidate.isEmpty() && ItemStack.isSameItemSameComponents(previous, candidate))
                 return candidate.copyWithCount(1);
         }
-        for (ItemStack candidate : available) if (!candidate.isEmpty() && sortMemoryMatches(remembered, candidate, components))
+        for (ItemStack candidate : available) if (!candidate.isEmpty() && memoryMatches(remembered, candidate, components))
             return candidate.copyWithCount(1);
         return ItemStack.EMPTY;
     }
 
-    private static boolean sortMemoryMatches(ItemStack remembered, ItemStack candidate, boolean components) {
+    private static boolean memoryMatches(ItemStack remembered, ItemStack candidate, boolean components) {
         return components ? ItemStack.isSameItemSameComponents(remembered, candidate) : ItemStack.isSameItem(remembered, candidate);
     }
 
@@ -538,5 +538,6 @@ public final class BagInventory extends ComponentInventory {
         owner.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(old.floats(), old.flags(), old.strings(), List.of(body & 0xffffff, trim & 0xffffff)));
         save();
     }
-    public void save() { setChanged(); upgrades.setChanged(); }
+    // Writing upgrades calls this inventory's setChanged, so contents and listeners run once.
+    public void save() { upgrades.setChanged(); }
 }

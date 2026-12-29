@@ -1,12 +1,17 @@
 package com.kadamitas.fabricatedbackpacks.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.kadamitas.fabricatedbackpacks.client.browser.RegistryPickerScreen;
+import com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackScreen;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackSettingsScreen;
 import com.kadamitas.fabricatedbackpacks.client.screen.StorageToolsScreen;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.menu.BackpackMenu;
+import com.kadamitas.fabricatedbackpacks.menu.BackpackMenus;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
+import com.kadamitas.fabricatedbackpacks.resource.ResourceRuntime;
 import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InventorySnapshot;
@@ -21,7 +26,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-
 import java.util.List;
 import java.util.Set;
 
@@ -31,6 +35,319 @@ import static com.kadamitas.fabricatedbackpacks.gametest.BackpackTestSupport.*;
 /** Actual storage search, bulk settings and modifier-key transfer acceptance in the rendered client. */
 final class StorageClientAcceptance {
     private StorageClientAcceptance() {}
+
+    /** A short standalone path for checking the first-use menus and a small window. */
+    static void firstOpen(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> {
+            var player = player(world);
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, bag(BackpackTier.LEATHER).stack());
+            player.getInventory().setItem(9, new ItemStack(Items.APPLE, 5));
+            player.getInventory().setItem(10, new ItemStack(Items.EMERALD, 3));
+            player.getInventory().setItem(11, new ItemStack(Items.OAK_LOG, 12));
+            player.getInventory().setItem(12, new ItemStack(BackpackRegistry.item(UpgradeKind.ADVANCED_MAGNET)));
+            var large = bag(BackpackTier.NETHERITE, UpgradeKind.ADVANCED_PUMP, UpgradeKind.TANK, UpgradeKind.AUTO_SMELTING,
+                    UpgradeKind.ADVANCED_JUKEBOX, UpgradeKind.ADVANCED_REFILL, UpgradeKind.ADVANCED_ALCHEMY);
+            large.setItem(large.getContainerSize() - 1, new ItemStack(Items.DIAMOND, 7));
+            player.getInventory().setItem(2, large.stack());
+            player.inventoryMenu.broadcastChanges();
+        });
+        world.getConnection().waitForClientboundPackets();
+        hideCaptureHud(context, true);
+        context.getInput().lookAt(new net.minecraft.core.BlockPos(0, 80, 4));
+        context.getInput().pressKey(InputConstants.KEY_B);
+        context.waitForScreen(BackpackScreen.class);
+        ConfiguredClientAcceptance.awaitLayout(context);
+        capture(context, "first-open");
+        clickButton(context, "Help");
+        capture(context, "quick-guide");
+        clickButton(context, "Back to bag");
+        clickPlayerSlot(context, 9);
+        clickSlot(context, 0);
+        world.getServer().waitFor(server -> player(world).containerMenu.getSlot(0).getItem().getCount() == 5);
+        searchBrowser(context, "apple");
+        capture(context, "find-apples");
+        clickButton(context, "Clear");
+        context.waitFor(client -> !((BackpackScreen) client.gui.screen()).getMenu().filtering());
+        clickButton(context, "Put in");
+        capture(context, "move-items");
+        clickButton(context, "Back to bag");
+        clickButton(context, "Settings");
+        capture(context, "bag-settings");
+        clickButton(context, "Decorate my bag");
+        clickButton(context, "Show Apple from spot 1");
+        world.getServer().waitFor(server -> ((BackpackMenu) player(world).containerMenu).bag().settings().getIntOr("display_slot", -1) == 0);
+        clickButton(context, "Hide");
+        world.getServer().waitFor(server -> ((BackpackMenu) player(world).containerMenu).bag().settings().getIntOr("display_slot", 0) == -1);
+        clickButton(context, "+");
+        clickButton(context, "Show item");
+        world.getServer().waitFor(server -> ((BackpackMenu) player(world).containerMenu).bag().settings().getIntOr("display_slot", -1) == 0);
+        clickButton(context, "Pull out");
+        world.getServer().waitFor(server -> ((BackpackMenu) player(world).containerMenu).bag().settings().getIntOr("display_depth", 0) == 1);
+        clickButton(context, "Push in");
+        world.getServer().waitFor(server -> ((BackpackMenu) player(world).containerMenu).bag().settings().getIntOr("display_depth", -1) == 0);
+        capture(context, "front-pocket");
+        clickButton(context, "Back");
+        clickButton(context, "How my bag works");
+        capture(context, "bag-preferences");
+        clickButton(context, "Share my worn bag  •  Off");
+        context.waitFor(client -> ((BackpackMenu) client.player.containerMenu).bag().settings().getBooleanOr("share_access", false));
+        clickButton(context, "Back");
+        clickButton(context, "Saved settings");
+        capture(context, "saved-settings");
+        searchBrowser(context, "Adventures");
+        clickButton(context, "Save");
+        clickButton(context, "Load");
+        context.waitFor(client -> ((BackpackMenu) client.player.containerMenu).bag().settings()
+                .getStringOr("template_preview", "").startsWith("Adventures: "));
+        check(context.computeOnClient(client -> ((BackpackMenu) client.player.containerMenu).bag().settings()
+                .getBooleanOr("ui_preview_share", false)), "A template with sharing on must warn that others can take items");
+        capture(context, "check-sharing");
+        clickButton(context, "Cancel");
+        clickButton(context, "Delete");
+        clickButton(context, "Delete");
+        world.getServer().waitFor(server -> !com.kadamitas.fabricatedbackpacks.settings.SettingsRuntime.names(player(world)).contains("Adventures"));
+        clickButton(context, "Back");
+        clickButton(context, "How my bag works");
+        clickButton(context, "Share my worn bag  •  On");
+        context.waitFor(client -> !((BackpackMenu) client.player.containerMenu).bag().settings().getBooleanOr("share_access", true));
+        clickButton(context, "Back");
+        clickButton(context, "Organize my bag");
+        capture(context, "organize-items");
+        clickButton(context, "Save filled");
+        context.waitFor(client -> ((BackpackMenu) client.player.containerMenu).bag().stack()
+                .getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY).itemAt(0).is(Items.APPLE));
+        clickButton(context, "Back");
+        clickButton(context, "Back to bag");
+        clickSlot(context, 0);
+        clickPlayerSlot(context, 9);
+        context.waitFor(client -> ((BackpackMenu) client.player.containerMenu).bag().getItem(0).isEmpty());
+        clickButton(context, "Settings");
+        clickButton(context, "Decorate my bag");
+        clickButton(context, "Hide");
+        clickButton(context, "Show saved Apple from spot 1");
+        context.waitFor(client -> ((BackpackMenu) client.player.containerMenu).bag().settings().getIntOr("display_slot", -1) == 0);
+        capture(context, "empty-saved-spot");
+        context.runOnClient(client -> {
+            var state = new net.minecraft.client.renderer.state.gui.GuiRenderState();
+            client.gui.screen().extractRenderState(new net.minecraft.client.gui.GuiGraphicsExtractor(client, state, -1, -1));
+            var labels = new java.util.ArrayList<String>();
+            state.forEachText(run -> labels.add(ConfiguredClientAcceptance.plain(ConfiguredClientAcceptance.nativeText(run))));
+            check(labels.contains("Saved spot: Apple"), "The empty front pocket previews its saved apple " + labels);
+        });
+        clickButton(context, "Back");
+        clickButton(context, "Back to bag");
+        clickPlayerSlot(context, 9);
+        clickSlot(context, 0);
+        clickButton(context, "Settings");
+        clickButton(context, "Organize my bag");
+        clickButton(context, "Pin spots");
+        context.waitFor(client -> client.gui.screen() instanceof BackpackScreen screen && screen.getMenu().editMode() == 2);
+        clickSlot(context, 0);
+        world.getServer().waitFor(server -> ((BackpackMenu) player(world).containerMenu).bag().settings().getIntArray("no_sort").map(a -> a.length == 1).orElse(false));
+        capture(context, "pin-apple");
+        clickButton(context, "Done");
+        context.waitFor(client -> ((BackpackScreen) client.gui.screen()).getMenu().editMode() == 0);
+        context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+        clickPlayerSlot(context, 12);
+        context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+        selectUpgrade(context, 0);
+        capture(context, "first-upgrade");
+        clickGhost(context, 0);
+        context.waitForScreen(RegistryPickerScreen.class);
+        searchBrowser(context, "apple");
+        clickButton(context, "Apple");
+        context.waitFor(client -> client.gui.screen() instanceof BackpackScreen bag
+                && bag.getMenu().bag().ghost(bag.getMenu().selected().orElseThrow(), 0).is(Items.APPLE));
+        clickButton(context, "Options");
+        capture(context, "magnet-options");
+        clickButton(context, "Next page");
+        chooseGroup(context, world, "item", "Logs");
+        clickButton(context, "Back to bag");
+        closeBag(context);
+        BrowserClientAcceptance.openHovered(context, 2);
+        ConfiguredClientAcceptance.awaitLayout(context);
+        capture(context, "large-bag");
+        clickButton(context, "Settings");
+        clickButton(context, "Decorate my bag");
+        clickButton(context, "Previous spots");
+        clickButton(context, "Show Diamond from spot 120");
+        world.getServer().waitFor(server -> {
+            var menu = (BackpackMenu) player(world).containerMenu;
+            return menu.bag().settings().getIntOr("display_slot", 0) == 119
+                    && menu.bag().getItem(119).getCount() == 7 && menu.getCarried().isEmpty();
+        });
+        capture(context, "last-spot");
+        clickButton(context, "Back to bag");
+        selectUpgrade(context, 0);
+        capture(context, "pump");
+        clickGhost(context, 0);
+        context.waitForScreen(RegistryPickerScreen.class);
+        context.waitTicks(6);
+        capture(context, "pick-liquid");
+        clickButton(context, "Liquid XP");
+        context.waitFor(client -> client.gui.screen() instanceof BackpackScreen bag
+                && ResourceRuntime.fluidFilter(bag.getMenu().bag(), 0, 0).getFluid() == com.kadamitas.fabricatedbackpacks.resource.ExperienceFluid.INSTANCE);
+        clickGhost(context, 0);
+        context.waitForScreen(RegistryPickerScreen.class);
+        clickButton(context, "Water");
+        context.waitFor(client -> client.gui.screen() instanceof BackpackScreen bag
+                && ResourceRuntime.fluidFilter(bag.getMenu().bag(), 0, 0).getFluid() == net.minecraft.world.level.material.Fluids.WATER);
+        capture(context, "pump-water");
+        clickButton(context, "Options");
+        capture(context, "pump-options");
+        clickButton(context, "Next page");
+        capture(context, "pump-options-more");
+        clickButton(context, "Next page");
+        chooseGroup(context, world, "liquid", "Water");
+        clickButton(context, "Back to bag");
+        selectUpgrade(context, 2);
+        capture(context, "smelting");
+        context.getInput().resizeWindow(640, 480);
+        ConfiguredClientAcceptance.awaitLayout(context);
+        capture(context, "small-smelting");
+        selectUpgrade(context, 3);
+        capture(context, "small-jukebox");
+        selectUpgrade(context, 4);
+        capture(context, "small-refill");
+        clickButton(context, "Settings");
+        capture(context, "small-settings");
+        clickButton(context, "Back to bag");
+        closeBag(context);
+        checkUpgradeMenus(context, world);
+        hideCaptureHud(context, false);
+    }
+
+    private static void chooseGroup(ClientGameTestContext context, TestSingleplayerContext world, String type, String group) {
+        clickButton(context, "Choose " + type + " groups");
+        clickButton(context, "Add  •  " + group);
+        clickButton(context, "Use groups");
+        String id = "minecraft:" + group.toLowerCase(java.util.Locale.ROOT);
+        world.getServer().waitFor(server -> {
+            var menu = (BackpackMenu) player(world).containerMenu;
+            var state = menu.bag().settings(menu.selected().orElseThrow());
+            return state.getStringOr("filter_match", "").equals("TAGS") && state.getStringOr("tags", "").equals(id);
+        });
+        capture(context, type + "-groups");
+        clickButton(context, "Groups  •  On");
+        clickButton(context, "Remove  •  " + group);
+        world.getServer().waitFor(server -> {
+            var menu = (BackpackMenu) player(world).containerMenu;
+            var state = menu.bag().settings(menu.selected().orElseThrow());
+            return state.getStringOr("filter_match", "").equals("ITEM") && state.getStringOr("tags", "").isEmpty();
+        });
+        clickButton(context, "Back");
+    }
+
+    /** Use the same real menu path for every registered upgrade, including operator-created infinity bags. */
+    private static void checkUpgradeMenus(ClientGameTestContext context, TestSingleplayerContext world) {
+        int checked = 0;
+        var ordered = new java.util.ArrayList<>(List.of(UpgradeKind.values()));
+        java.util.Collections.rotate(ordered, -ordered.indexOf(UpgradeKind.TANK));
+        for (var kind : ordered) {
+            world.getServer().waitFor(server -> player(world).containerMenu == player(world).inventoryMenu);
+            world.getServer().runOnServer(server -> {
+                var bag = bag(BackpackTier.NETHERITE);
+                bag.upgrades().setItem(0, new ItemStack(BackpackRegistry.item(kind)));
+                var player = player(world);
+                player.getInventory().setItem(0, bag.stack());
+                if (kind == UpgradeKind.TANK) player.getInventory().setItem(9, new ItemStack(Items.WATER_BUCKET));
+                player.inventoryMenu.broadcastChanges();
+                BackpackMenus.openInventory(player, 0);
+            });
+            context.waitForScreen(BackpackScreen.class);
+            ConfiguredClientAcceptance.awaitLayout(context);
+            try {
+                context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+                selectUpgrade(context, 0);
+                if (kind == UpgradeKind.TANK) bucketRoundTrip(context, world);
+                context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+                if (context.computeOnClient(client -> client.gui.screen().children().stream()
+                        .anyMatch(child -> child instanceof Button b && b.getMessage().getString().equals("Options")))) {
+                    clickButton(context, "Options");
+                    if (kind == UpgradeKind.ADVANCED_VOID) {
+                        clickButton(context, "Choose liquids");
+                        clickButton(context, "1. Choose liquid");
+                        context.waitForScreen(RegistryPickerScreen.class);
+                        clickButton(context, "Water");
+                        world.getServer().waitFor(server -> ResourceRuntime.fluidFilter(
+                                ((BackpackMenu) player(world).containerMenu).bag(), 0, 0).getFluid() == net.minecraft.world.level.material.Fluids.WATER);
+                        capture(context, "trash-liquid");
+                        clickButton(context, "Clear");
+                        world.getServer().waitFor(server -> ResourceRuntime.fluidFilter(
+                                ((BackpackMenu) player(world).containerMenu).bag(), 0, 0).isBlank());
+                        clickButton(context, "Back");
+                    }
+                    int pages = context.computeOnClient(client -> client.gui.screen().children().stream()
+                            .filter(StringWidget.class::isInstance).map(StringWidget.class::cast)
+                            .map(label -> label.getMessage().getString()).filter(text -> text.startsWith("1/"))
+                            .mapToInt(text -> Integer.parseInt(text.substring(2))).findFirst().orElse(1));
+                    for (int page = 0; page < pages; page++) {
+                        if (page > 0) clickButton(context, "Next page");
+                        context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+                        checked++;
+                    }
+                    clickButton(context, "Back to bag");
+                }
+                closeBag(context);
+            } catch (AssertionError failure) {
+                context.takeScreenshot("small-" + kind.id());
+                throw new AssertionError("Small window with " + kind + ": " + failure.getMessage(), failure);
+            }
+        }
+        System.out.println("Checked " + UpgradeKind.values().length + " upgrade panels and " + checked + " option pages.");
+    }
+
+    private static void bucketRoundTrip(ClientGameTestContext context, TestSingleplayerContext world) {
+        int start = context.computeOnClient(client -> ((BackpackMenu) client.player.containerMenu).auxiliaryStart());
+        clickPlayerSlot(context, 9);
+        clickSlot(context, start);
+        context.waitFor(client -> client.player.containerMenu.getSlot(start + 2).getItem().is(Items.BUCKET));
+        // The other bag has an active pump. Prove where this bucket went before filling it.
+        world.getServer().waitFor(server -> tankAmount(world, 2, 1) == 1000 && tankAmount(world, 0, 0) == 0);
+        closeBag(context);
+        BrowserClientAcceptance.openHovered(context, 2);
+        selectUpgrade(context, 0);
+        clickButton(context, "Options");
+        clickButton(context, "Move liquid  •  Into bag");
+        world.getServer().waitFor(server -> tankAmount(world, 2, 1) == 0 && tankAmount(world, 0, 0) == 1000);
+        clickButton(context, "Include held bags  •  On");
+        clickButton(context, "Move liquid  •  Out of bag");
+        capture(context, "pump-held-bags");
+        clickButton(context, "Back to bag");
+        closeBag(context);
+        BrowserClientAcceptance.openHovered(context, 0);
+        selectUpgrade(context, 0);
+        capture(context, "small-tank");
+        clickSlot(context, start + 2);
+        clickSlot(context, start + 1);
+        context.waitFor(client -> client.player.containerMenu.getSlot(start + 3).getItem().is(Items.WATER_BUCKET));
+        clickSlot(context, start + 3);
+        clickPlayerSlot(context, 9);
+        world.getServer().waitFor(server -> {
+            var player = player(world);
+            var menu = (BackpackMenu) player.containerMenu;
+            return player.getInventory().getItem(9).is(Items.WATER_BUCKET) && menu.getCarried().isEmpty()
+                    && menu.bag().upgradeInventory(upgrade(menu.bag(), 0)).isEmpty()
+                    && ResourceRuntime.tankStoredMb(menu.bag(), 0) == 0 && tankAmount(world, 2, 1) == 0;
+        });
+    }
+
+    private static long tankAmount(TestSingleplayerContext world, int slot, int tank) {
+        return ResourceRuntime.tankStoredMb(BagInventory.of(player(world).getInventory().getItem(slot)), tank);
+    }
+
+    private static void closeBag(ClientGameTestContext context) {
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitFor(client -> client.gui.screen() == null);
+    }
+
+    private static void capture(ClientGameTestContext context, String name) {
+        context.getInput().setCursorPos(4, 4);
+        context.waitTicks(3);
+        context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+        context.takeScreenshot(name);
+    }
 
     static void run(ClientGameTestContext context, TestSingleplayerContext world) {
         int previousScale = context.computeOnClient(client -> client.options.guiScale().get());
@@ -85,96 +402,67 @@ final class StorageClientAcceptance {
         context.waitFor(client -> !((BackpackScreen) client.gui.screen()).getMenu().filtering());
         check(storagePageEnabled(context), "Clearing search restores multi-page storage navigation");
         check(!noResultsVisible(context), "Clearing search removes the empty-state label");
-        clickButton(context, "Prefs");
-        context.waitForScreen(BackpackSettingsScreen.class);
-        checkSettingsTooltips(context);
-        clickButton(context, "Slot tools");
-        context.waitForScreen(StorageToolsScreen.class);
-        clickButton(context, "Remember occupied");
+        clickButton(context, "Clear");
+        openOrganizer(context);
+        clickButton(context, "Save filled");
         world.getServer().waitFor(server -> storage(world).stack().get(BagComponents.MEMORY).entries().size() == 2);
-        clickButton(context, "Exclude all from sort");
+        clickButton(context, "Pin all");
         world.getServer().waitFor(server -> storage(world).settings().getIntArray("no_sort").orElseThrow().length == 120);
-        clickButton(context, "Clear sort exclusions");
+        clickButton(context, "Unpin all");
+        clickButton(context, "Change pin color");
         searchBrowser(context, "#25BC8A");
-        clickButton(context, "Set overlay color");
+        clickButton(context, "Use color");
         world.getServer().waitFor(server -> storage(world).settings().getIntOr("no_sort_color", 0) == 0x25bc8a);
-        clickButton(context, "Store matching");
+        context.takeScreenshot("storage-bulk-controls-and-color");
+        clickButton(context, "Back to bag");
+        clickButton(context, "Put in");
+        clickButton(context, "Only matching items");
         world.getServer().waitFor(server -> count(storage(world), Items.DIAMOND) == 1);
         check(world.getServer().computeOnServer(server -> count(storage(world), Items.GOLD_INGOT)) == 0, "Ordinary bulk clicks transfer matching contents and memory only");
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
-        clickButton(context, "Store matching");
-        context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
+        context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+        clickButton(context, "Put in");
+        context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
         world.getServer().waitFor(server -> count(storage(world), Items.GOLD_INGOT) == 4);
         check(world.getServer().computeOnServer(server -> count(storage(world), Items.EMERALD)) == 47, "Shift bulk-store preserves all emeralds across multiple input stacks");
-        clickButton(context, "Exclude all from sort");
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
-        clickButton(context, "Take matching");
-        context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
+        openOrganizer(context);
+        clickButton(context, "Pin all");
+        clickButton(context, "Back to bag");
+        context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+        clickButton(context, "Take out");
+        context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
         check(world.getServer().computeOnServer(server -> count(storage(world), Items.EMERALD)) == 47, "Excluded cells remain protected even in all-transfer mode");
-        clickButton(context, "Clear sort exclusions");
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
-        clickButton(context, "Take matching");
-        context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
+        openOrganizer(context);
+        clickButton(context, "Unpin all");
+        clickButton(context, "Back to bag");
+        context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+        clickButton(context, "Take out");
+        context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
         world.getServer().waitFor(server -> storage(world).isEmpty());
         check(world.getServer().computeOnServer(server -> count(player(world).getInventory(), Items.EMERALD)) == 47, "Actual all-transfer output conserves the full quantity");
-        context.takeScreenshot("storage-bulk-controls-and-color");
-        clickButton(context, "Back");
-        clickButton(context, "Back to backpack");
         context.waitForScreen(BackpackScreen.class);
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
     }
 
+    private static void openOrganizer(ClientGameTestContext context) {
+        clickButton(context, "Settings");
+        context.waitForScreen(BackpackSettingsScreen.class);
+        checkSettingsTooltips(context);
+        clickButton(context, "Organize my bag");
+        context.waitForScreen(StorageToolsScreen.class);
+        context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
+    }
+
     static void checkSettingsTooltips(ClientGameTestContext context) {
-        context.waitTicks(2);
-        checkSettingsTooltips(context, false);
-        context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
-        try {
-            context.waitTicks(2);
-            checkSettingsTooltips(context, true);
-        } finally {
-            context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT);
-        }
-        context.waitTicks(2);
-        checkSettingsTooltips(context, false);
-    }
-
-    private static void checkSettingsTooltips(ClientGameTestContext context, boolean expected) {
         context.runOnClient(client -> {
-            check(client.gui.screen() instanceof BackpackSettingsScreen, "Context-help checks run on the real backpack settings screen");
-            List<AbstractWidget> widgets = client.gui.screen().children().stream()
-                    .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                    .filter(widget -> widget instanceof Button || widget instanceof EditBox).filter(widget -> widget.visible).toList();
-            Set<String> expectedLabels = Set.of("Edit slots", "Equipment", "Slot tools", "Backpack name", "Rename",
-                    "Keep search", "Keep tab", "Exact memory", "Shift into tab", "Share worn bag", "Use my defaults",
-                    "Displayed storage slot", "Display slot", "Rotate45°", "Depth -", "Depth +", "Settings template name",
-                    "<", ">", "Save", "Preview", "Load", "Delete", "Export pack", "Save as my defaults", "Back to backpack");
-            Set<String> actualLabels = widgets.stream().map(StorageClientAcceptance::canonicalSettingLabel)
-                    .collect(java.util.stream.Collectors.toSet());
-            check(widgets.size() == 26 && actualLabels.equals(expectedLabels),
-                    "Every settings control is included in contextual-help coverage: " + actualLabels);
-            for (AbstractWidget widget : widgets) {
-                String label = canonicalSettingLabel(widget);
-                var tooltip = UiInspection.tooltip(widget);
-                if (!expected) {
-                    check(tooltip == null, "Settings context help stays hidden without Shift: " + label);
-                    continue;
-                }
-                check(tooltip != null, "Holding Shift attaches context help to settings control: " + label);
-                String help = tooltip.toCharSequence(client).stream().map(ConfiguredClientAcceptance::plain)
-                        .collect(java.util.stream.Collectors.joining(" ")).replaceAll("\\s+", " ").strip();
-                check(!help.isBlank() && !help.equalsIgnoreCase(widget.getMessage().getString()),
-                        "Settings help explains the control instead of repeating its label: " + label + " -> " + help);
-                if (label.equals("Depth -")) check(help.contains("outward") && help.contains("1/16") && help.contains("-16") && help.contains("16"),
-                        "Depth - explains direction, step size, and bounded range: " + help);
-                if (label.equals("Depth +")) check(help.contains("deeper") && help.contains("1/16") && help.contains("-16") && help.contains("16"),
-                        "Depth + explains direction, step size, and bounded range: " + help);
-            }
+            var screen = client.gui.screen();
+            ConfiguredClientAcceptance.checkControls(screen);
+            var controls = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                    .map(button -> button.getMessage().getString()).toList();
+            check(controls.size() <= 8 && controls.containsAll(List.of("Organize my bag", "Decorate my bag",
+                    "Wear a bag", "How my bag works", "Saved settings", "Back to bag")),
+                    "The settings home has one short list of visible tasks");
         });
-    }
-
-    private static String canonicalSettingLabel(AbstractWidget widget) {
-        return widget.getMessage().getString().replaceFirst(": (?:On|Off)$", "");
     }
 
     private static void largeStorageDrag(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -246,7 +534,7 @@ final class StorageClientAcceptance {
             int firstIndex = releaseOutside ? 2 : 0; // Distinct starts avoid vanilla's time-based double-click path.
             double[] first = storageSlotPosition(context, firstIndex);
             context.getInput().setCursorPos(first[0] + 1, first[1]);
-            context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+            context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
             try {
                 context.getInput().setCursorPos(first[0], first[1]);
                 context.waitTick();
@@ -262,13 +550,13 @@ final class StorageClientAcceptance {
                 world.getServer().waitFor(server -> player(world).containerMenu instanceof BackpackMenu menu && menu.visibleRows() == newRows);
                 double[] release = releaseOutside ? new double[]{1, 1} : storageSlotPosition(context, 0);
                 if (releaseOutside) context.runOnClient(client -> {
-                    var origin = UiInspection.container(client.gui.screen());
-                    check(origin.left() > 1 && origin.top() > 1,
+                    var origin = (ContainerScreenAccess) (Object) client.gui.screen();
+                    check(origin.fabricatedBackpacks$left() > 1 && origin.fabricatedBackpacks$top() > 1,
                             "The second release is genuinely outside the resized container");
                 });
                 context.getInput().setCursorPos(release[0], release[1]);
                 context.waitTick();
-            } finally { context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT); }
+            } finally { context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT); }
             world.getConnection().waitForServerboundPackets();
             world.getConnection().waitForClientboundPackets();
             context.waitTicks(2);
@@ -279,7 +567,7 @@ final class StorageClientAcceptance {
                         && ItemStack.matches(menu.getCarried(), expectedCursor)
                         && count(player(world).getInventory(), Items.COBBLESTONE) == otherCobble
                         && nearbyDroppedCobble(world) == originalDrops;
-            }), "A resized held drag cannot place or drop any of the1000 cursor items; outside=" + releaseOutside);
+            }), "A resized held drag cannot place or drop any of the 1000 cursor items; outside=" + releaseOutside);
             check(context.computeOnClient(client -> {
                 var menu = (BackpackMenu) client.player.containerMenu;
                 return menu.bag().isEmpty() && ItemStack.matches(menu.getCarried(), expectedCursor)
@@ -301,7 +589,8 @@ final class StorageClientAcceptance {
             var targets = AbstractContainerScreen.class.getDeclaredField("quickCraftSlots");
             active.setAccessible(true);
             targets.setAccessible(true);
-            var actualTargets = (java.util.Set<?>) targets.get(screen);
+            var actualTargets = ((java.util.Set<?>) targets.get(screen)).stream()
+                    .map(widget -> ((net.minecraft.client.gui.components.inventory.SlotWidget) widget).slot()).toList();
             check(active.getBoolean(screen) && actualTargets.size() == 2
                             && actualTargets.contains(screen.getMenu().getSlot(first)) && actualTargets.contains(screen.getMenu().getSlot(first + 1)),
                     "Actual held mouse input must enter native quick-crafting across both real cells before resize");
@@ -312,10 +601,10 @@ final class StorageClientAcceptance {
         return context.computeOnClient(client -> {
             var screen = (BackpackScreen) client.gui.screen();
             var slot = screen.getMenu().getSlot(index);
-            var origin = UiInspection.container(screen);
+            var origin = (ContainerScreenAccess) (Object) screen;
             check(slot.isActive() && slot.container == screen.getMenu().bag(), "The drag uses an active physical storage cell: " + index);
-            return new double[]{(origin.left() + slot.x + 8.0) * client.getWindow().getScreenWidth() / client.getWindow().getGuiScaledWidth(),
-                    (origin.top() + slot.y + 8.0) * client.getWindow().getScreenHeight() / client.getWindow().getGuiScaledHeight()};
+            return new double[]{(origin.fabricatedBackpacks$left() + slot.x + 8.0) * client.getWindow().getScreenWidth() / client.getWindow().getGuiScaledWidth(),
+                    (origin.fabricatedBackpacks$top() + slot.y + 8.0) * client.getWindow().getScreenHeight() / client.getWindow().getGuiScaledHeight()};
         });
     }
 
@@ -326,15 +615,15 @@ final class StorageClientAcceptance {
             check(client.getWindow().getGuiScale() == 2, "The real drag runs at GUI scale 2");
             check(menu.bag().getContainerSize() == 144 && menu.bag().columns() == 12 && menu.visibleRows() == 12
                     && menu.pages() == 1 && menu.page() == 0, "All 144 storage cells are visible without paging");
-            var origin = UiInspection.container(screen);
+            var origin = (ContainerScreenAccess) (Object) screen;
             var distinct = new java.util.HashSet<String>();
             double[][] points = new double[144][2];
             for (int index = 0; index < points.length; index++) {
                 var slot = menu.getSlot(index);
                 check(slot.isActive() && slot.container == menu.bag() && slot.getContainerSlot() == index,
                         "The drag target is the actual active physical storage cell " + index);
-                int x = origin.left() + slot.x;
-                int y = origin.top() + slot.y;
+                int x = origin.fabricatedBackpacks$left() + slot.x;
+                int y = origin.fabricatedBackpacks$top() + slot.y;
                 check(x >= 0 && y >= 0 && x + 16 <= screen.width && y + 16 <= screen.height,
                         "Every drag target fits the rendered viewport: " + index);
                 check(distinct.add(x + "," + y), "Distinct physical storage cells have distinct mouse targets");
@@ -347,7 +636,7 @@ final class StorageClientAcceptance {
 
     private static void dragAcrossStorage(ClientGameTestContext context, double[][] points) {
         context.getInput().setCursorPos(points[0][0] + 1, points[0][1]);
-        context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
         try {
             for (int row = 0; row < 12; row++) for (int column = 0; column < 12; column++) {
                 int slot = row * 12 + (row % 2 == 0 ? column : 11 - column);
@@ -356,7 +645,7 @@ final class StorageClientAcceptance {
             }
             context.takeScreenshot("storage-drag144-held-preview");
         } finally {
-            context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+            context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
         }
     }
 
@@ -390,7 +679,7 @@ final class StorageClientAcceptance {
                 && client.getConnection().getConnection().isConnected());
         if (connected) {
             if (context.computeOnClient(client -> client.gui.screen() instanceof BackpackScreen)) {
-                context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+                context.getInput().pressKey(InputConstants.KEY_ESCAPE);
                 context.waitFor(client -> client.gui.screen() == null);
             }
             world.getServer().waitFor(server -> player(world).containerMenu == player(world).inventoryMenu);
@@ -407,12 +696,12 @@ final class StorageClientAcceptance {
 
     private static boolean storagePageEnabled(ClientGameTestContext context) {
         return context.computeOnClient(client -> client.gui.screen().children().stream().filter(Button.class::isInstance)
-                .map(Button.class::cast).filter(button -> button.getMessage().getString().equals(">")).findFirst().orElseThrow().active);
+                .map(Button.class::cast).filter(button -> button.getMessage().getString().equals("Next page")).findFirst().orElseThrow().active);
     }
     private static boolean noResultsVisible(ClientGameTestContext context) {
         return context.computeOnClient(client -> client.gui.screen().children().stream().filter(StringWidget.class::isInstance)
-                .map(StringWidget.class::cast).filter(label -> label.getMessage().getString().equals("No matching items"))
-                .findFirst().orElseThrow().visible);
+                .map(StringWidget.class::cast).filter(label -> label.getMessage().getString().startsWith("No matches."))
+                .findFirst().orElseThrow().isVisible());
     }
     private static BagInventory storage(TestSingleplayerContext world) { return BagInventory.of(player(world).getInventory().getItem(5)); }
 }

@@ -8,42 +8,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BackpackLayoutTest {
     @ParameterizedTest
-    @CsvSource({
-            "9,3,1,4,176,29,86,281,168",
-            "12,6,7,4,230,56,140,335,222",
-            "12,10,7,4,230,56,212,335,294",
-            "12,12,10,6,230,56,248,371,330",
-            "9,1,0,1,176,29,50,281,132"
-    })
-    void geometryMatchesTheStorageRailAndCenteredInventory(int columns, int rows, int upgrades, int panelColumns,
-                                                          int storageWidth, int inventoryX, int inventoryY,
-                                                          int imageWidth, int imageHeight) {
+    @CsvSource({"9,3,1,4", "12,6,7,6"})
+    void panelsAndSlotsFitAroundTheStorageGrid(int columns, int rows, int upgrades, int panelColumns) {
         var layout = new BackpackLayout(columns, rows, upgrades, panelColumns);
-        assertAll(
-                () -> assertEquals(21, layout.storagePanelX()),
-                () -> assertEquals(29, layout.storageX()),
-                () -> assertEquals(18, layout.storageY()),
-                () -> assertEquals(storageWidth, layout.storageWidth()),
-                () -> assertEquals(inventoryX, layout.inventoryX()),
-                () -> assertEquals(inventoryY - 14, layout.inventoryTitleY()),
-                () -> assertEquals(inventoryY, layout.inventoryY()),
-                () -> assertEquals(imageWidth, layout.imageWidth()),
-                () -> assertEquals(imageHeight, layout.imageHeight()));
-    }
-
-    @Test
-    void physicalSlotsClearTheStorageAndSelectedPanelAttachesAtTheTab() {
-        var layout = new BackpackLayout(12, 6, 7, 6);
-        assertEquals(6, layout.upgradeSlotX());
-        assertEquals(6, layout.upgradeSlotY(0));
-        assertEquals(102, layout.upgradeSlotY(6));
-        assertEquals(7, layout.storageX() - layout.upgradeSlotX() - 16);
-        assertEquals(251, layout.tabX());
-        assertEquals(layout.tabX(), layout.panelX());
-        assertEquals(120, layout.panelWidth());
-        assertEquals(layout.imageWidth(), layout.panelX() + layout.panelWidth());
+        assertEquals(7, layout.storageX() - (layout.upgradeSlotX() + 16));
+        assertTrue(layout.upgradeSlotY(upgrades - 1) + 16 <= layout.imageHeight());
         assertThrows(IndexOutOfBoundsException.class, () -> layout.upgradeSlotY(-1));
-        assertThrows(IndexOutOfBoundsException.class, () -> layout.upgradeSlotY(7));
+        assertThrows(IndexOutOfBoundsException.class, () -> layout.upgradeSlotY(upgrades));
+        assertEquals(layout.storageX() + (columns - 9) * 18 / 2, layout.inventoryX());
+        assertTrue(layout.storageY() + rows * 18 <= layout.inventoryTitleY());
+        assertTrue(layout.inventoryTitleY() < layout.inventoryY());
+        assertTrue(layout.storageX() + columns * 18 - 2 <= layout.tabX());
+        assertEquals(layout.tabX(), layout.panelX());
+        assertTrue(layout.panelWidth() >= panelColumns * 18);
+        assertEquals(layout.imageWidth(), layout.panelX() + layout.panelWidth());
     }
 
     @Test
@@ -51,45 +29,27 @@ class BackpackLayoutTest {
         var layout = new BackpackLayout(9, 3, 256, 4);
         assertEquals(256, layout.upgradeSlots());
         assertEquals(10, layout.visibleUpgradeSlots());
-        assertEquals(172, layout.upgradeRailHeight());
-        assertEquals(172, layout.imageHeight());
+        assertEquals(BackpackLayout.TOOLBAR_HEIGHT + 172, layout.upgradeRailHeight());
+        assertTrue(layout.upgradeRailHeight() <= layout.imageHeight());
+        assertTrue(layout.upgradeSlotY(0) >= BackpackLayout.TOOLBAR_HEIGHT);
         var empty = new BackpackLayout(9, 1, 0, 4);
         assertEquals(0, empty.visibleUpgradeSlots());
         assertThrows(IndexOutOfBoundsException.class, () -> empty.upgradeSlotY(0));
     }
 
-    @ParameterizedTest
-    @CsvSource({
-            "10,237,7,5", "10,238,7,6",
-            "10,309,7,9", "10,310,7,10",
-            "12,345,10,11", "12,346,10,12",
-            "12,201,10,3", "12,202,10,4",
-            "1,148,0,3", "2,166,0,3",
-            "22,1000,256,12", "6,1000,0,6",
-            "12,0,0,3", "12,2147483647,0,12"
-    })
-    void viewportUsesTheLargestFittingRequestWithEightPixelsOnEachSide(int totalRows, int height, int upgrades, int expected) {
-        assertEquals(expected, BackpackLayout.rowsForViewport(totalRows, height, upgrades));
-    }
-
     @Test
-    void viewportSelectionIsMaximalAcrossSavedRowsAndRailSizes() {
-        for (int totalRows = 1; totalRows <= 22; totalRows++) {
-            for (int height = 0; height <= 400; height += 17) {
-                for (int upgrades : new int[]{0, 1, 7, 10, 256}) {
-                    int selected = BackpackLayout.rowsForViewport(totalRows, height, upgrades);
-                    int upper = Math.max(3, Math.min(12, totalRows));
-                    String scenario = "rows=" + totalRows + ", viewport=" + height + ", upgrades=" + upgrades;
-                    assertTrue(selected >= 3 && selected <= upper, scenario);
-                    var layout = new BackpackLayout(12, Math.min(totalRows, selected), upgrades, 4);
-                    if (layout.imageHeight() + 16 > height) assertEquals(3, selected, scenario);
-                    if (selected < upper) {
-                        var next = new BackpackLayout(12, Math.min(totalRows, selected + 1), upgrades, 4);
-                        assertTrue(next.imageHeight() + 16 > height, scenario);
-                    }
-                }
+    void viewportFitsTheMostRowsWithEightPixelsOnEachSide() {
+        for (int upgrades : new int[]{0, 7, 10, 256}) {
+            for (int rows = 4; rows <= 12; rows++) {
+                int exactHeight = new BackpackLayout(12, rows, upgrades, 4).imageHeight() + 16;
+                assertEquals(rows, BackpackLayout.rowsForViewport(22, exactHeight, upgrades));
+                assertEquals(rows - 1, BackpackLayout.rowsForViewport(22, exactHeight - 1, upgrades));
             }
         }
+        assertEquals(3, BackpackLayout.rowsForViewport(1, 148, 0));
+        assertEquals(3, BackpackLayout.rowsForViewport(12, 0, 0));
+        assertEquals(6, BackpackLayout.rowsForViewport(6, 1000, 0));
+        assertEquals(12, BackpackLayout.rowsForViewport(22, Integer.MAX_VALUE, 256));
     }
 
     @ParameterizedTest

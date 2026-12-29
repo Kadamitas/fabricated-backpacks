@@ -53,7 +53,7 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.SelectableRecipe;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.world.item.crafting.display.RecipeDisplay;
@@ -67,6 +67,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -595,67 +596,47 @@ public final class BrowserGameTests {
             Identifier recipeId = stationRecipe(BrowserWorkstation.STONECUTTER);
             teach(fixture.player, recipeId);
             menu.getSlot(0).set(new ItemStack(Items.STONE, 8));
-            for (int index = 0; index < menu.getNumberOfVisibleRecipes(); index++) {
-                if (menu.getVisibleRecipes().entries().get(index).recipe().recipe()
-                        .map(recipe -> recipe.id().identifier().equals(recipeId)).orElse(false)) menu.clickMenuButton(fixture.player, index);
-            }
-            helper.assertTrue(menu.getSlot(1).getItem().is(Items.STONE_SLAB), "The live native menu first caches the original recipe");
-            RecipeManager manager = helper.getLevel().getServer().getRecipeManager();
-            List<RecipeHolder<?>> originals = new ArrayList<>(manager.getRecipes());
-            RecipeHolder<?> original = manager.byKey(ResourceKey.create(Registries.RECIPE, recipeId)).orElseThrow();
-            var replacement = new RecipeHolder<>(original.id(), new StonecutterRecipe(new Recipe.CommonInfo(false),
-                    ((StonecutterRecipe) original.value()).input(), new ItemStackTemplate(Items.COPPER_INGOT, 3)));
-            List<RecipeHolder<?>> changed = new ArrayList<>(originals);
-            changed.set(changed.indexOf(original), replacement);
-            // Rebuild vanilla's registry-backed recipe manager without yielding. Restore the original
-            // recipe values in finally so this cache fixture cannot affect other live tests.
+            var manager = helper.getLevel().getServer().getRecipeManager();
+            var current = manager.byKey(ResourceKey.create(Registries.RECIPE, recipeId)).orElseThrow();
+            Identifier removed = Identifier.fromNamespaceAndPath("fabricated_backpacks_tests", "removed_stonecutting");
+            StonecutterRecipe stale = new StonecutterRecipe(new Recipe.CommonInfo(false),
+                    ((StonecutterRecipe) current.value()).input(), new ItemStackTemplate(Items.COPPER_INGOT, 3));
             try {
-                applyRecipes(helper, manager, changed);
-                helper.assertTrue(menu.getSlot(1).getItem().is(Items.STONE_SLAB), "Same input keeps vanilla's old preview until the cache is refreshed");
+                // Model an open menu across a reload without replacing the whole server's live recipe registry.
+                var cache = StonecutterMenu.class.getDeclaredField("recipesForInput");
+                cache.setAccessible(true);
+                cache.set(menu, new SelectableRecipe.SingleInputSet<>(List.of(cached(recipeId, stale), cached(removed, stale))));
+                menu.clickMenuButton(fixture.player, 1);
+                helper.assertTrue(menu.getSlot(1).getItem().is(Items.COPPER_INGOT), "The removed recipe still has a cached preview");
+                List<ItemStack> before = snapshot(fixture.player.getInventory());
+                helper.assertFalse(WorkstationMenus.transfer(fixture.player, removed, true), "An old preview cannot authorize a removed recipe");
+                helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 8, "Removing a recipe preserves the current input");
+                for (int slot = 0; slot < before.size(); slot++)
+                    assertStack(helper, fixture.player.getInventory().getItem(slot), before.get(slot), "Removed recipe preserves player slot " + slot);
+
+                menu.clickMenuButton(fixture.player, 0);
+                helper.assertTrue(menu.getSlot(1).getItem().is(Items.COPPER_INGOT), "The same input retains the old preview until refreshed");
                 helper.assertTrue(WorkstationMenus.transfer(fixture.player, recipeId, true), "A current recipe transfer refreshes a same-item native stonecutter cache");
-                helper.assertTrue(menu.getSlot(1).getItem().is(Items.COPPER_INGOT) && menu.getSlot(1).getItem().getCount() == 3,
-                        "The refreshed result comes from the replacement holder, not the stale output");
+                helper.assertTrue(menu.getSlot(1).getItem().is(Items.STONE_SLAB) && menu.getSlot(1).getItem().getCount() == 2,
+                        "The refreshed result comes from the current holder");
                 helper.assertTrue(menu.getVisibleRecipes().entries().get(menu.getSelectedRecipeIndex()).recipe().recipe()
-                        .map(recipe -> recipe.value() == replacement.value()).orElse(false), "The selected cache entry is the current server recipe object");
+                        .map(recipe -> recipe.value() == current.value()).orElse(false), "The selected cache entry is the current server recipe object");
                 helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 8, "Refreshing a same-count transfer does not consume its inputs");
                 menu.clicked(1, 0, ContainerInput.PICKUP, fixture.player);
-                helper.assertTrue(menu.getCarried().is(Items.COPPER_INGOT) && menu.getCarried().getCount() == 3, "A real result take uses the updated output");
+                helper.assertTrue(menu.getCarried().is(Items.STONE_SLAB) && menu.getCarried().getCount() == 2, "A real result take uses the updated output");
                 helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 7, "The updated recipe consumes one owned input");
-                ItemStack produced = menu.getCarried();
-                menu.setCarried(ItemStack.EMPTY);
-                fixture.player.getInventory().placeItemBackInInventory(produced, net.minecraft.util.Prediction.SERVER_ONLY);
-                List<ItemStack> before = snapshot(fixture.player.getInventory());
-                changed.remove(replacement);
-                applyRecipes(helper, manager, changed);
-                helper.assertFalse(WorkstationMenus.transfer(fixture.player, recipeId, true), "A recipe removed by the apply phase cannot transfer from an old cache");
-                helper.assertValueEqual(menu.getSlot(0).getItem().getCount(), 7, "Removed-recipe rejection preserves the current input");
-                for (int slot = 0; slot < before.size(); slot++) assertStack(helper, fixture.player.getInventory().getItem(slot), before.get(slot), "Removed recipe preserves player slot " + slot);
+            } catch (ReflectiveOperationException invalidFixture) {
+                throw new AssertionError("Cannot seed the native stonecutter menu's recipe cache", invalidFixture);
             } finally {
-                applyRecipes(helper, manager, originals);
                 fixture.close();
             }
             helper.succeed();
         });
     }
 
-    private static void applyRecipes(GameTestHelper helper, RecipeManager manager, List<RecipeHolder<?>> recipes) {
-        try {
-            var registry = new net.minecraft.core.MappedRegistry<net.minecraft.world.item.crafting.Recipe<?>>(
-                    Registries.RECIPE, com.mojang.serialization.Lifecycle.stable());
-            for (var recipe : recipes) net.minecraft.core.Registry.register(registry, recipe.id(), recipe.value());
-            registry.freeze();
-            var replacement = new RecipeManager(net.minecraft.core.HolderLookup.Provider.create(java.util.stream.Stream.of(registry)));
-            // 26.3 removed apply(): construction now consumes the reloadable registry.
-            // Keep the live manager identity for existing menus while replacing its recipe snapshot.
-            for (String name : List.of("recipes", "learnableRecipes")) {
-                var field = RecipeManager.class.getDeclaredField(name);
-                field.setAccessible(true);
-                field.set(manager, field.get(replacement));
-            }
-            manager.finalizeRecipeLoading(helper.getLevel().enabledFeatures());
-        } catch (ReflectiveOperationException invalidFixture) {
-            throw new AssertionError("Cannot install the rebuilt vanilla recipe manager snapshot", invalidFixture);
-        }
+    private static SelectableRecipe.SingleInputEntry<StonecutterRecipe> cached(Identifier id, StonecutterRecipe recipe) {
+        var holder = new RecipeHolder<>(ResourceKey.create(Registries.RECIPE, id), recipe);
+        return new SelectableRecipe.SingleInputEntry<>(recipe.input(), new SelectableRecipe<>(recipe.resultDisplay(), Optional.of(holder)));
     }
 
     private static BrowserWorkstation station(UpgradeKind kind) {

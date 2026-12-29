@@ -33,10 +33,6 @@ public record Playlist(int slotCount, List<Integer> occupiedSlots, int activeSlo
         }
     }
 
-    public static Playlist empty(int slots) {
-        return stopped(slots, List.of(), false, Repeat.OFF);
-    }
-
     /** Loading saved preferences never resumes an audio instance that no longer exists. */
     public static Playlist stopped(int slots, Collection<Integer> occupiedSlots, boolean shuffle, Repeat repeat) {
         return new Playlist(slots, List.copyOf(occupiedSlots), -1, List.of(), List.of(), shuffle, repeat);
@@ -100,11 +96,6 @@ public record Playlist(int slotCount, List<Integer> occupiedSlots, int activeSlo
      * changedSlots includes a replacement even when the slot remains occupied. Changing the
      * active GUI slot stops audio; changes elsewhere cannot leave a stale queue/history entry.
      */
-    public Playlist updateSlots(Collection<Integer> occupied, Set<Integer> changedSlots, RandomGenerator random) {
-        return updateSlots(slotCount, occupied, changedSlots, random);
-    }
-
-    /** Resizing keeps unchanged active audio and valid history; removed/replaced active discs stop. */
     public Playlist updateSlots(int newSlotCount, Collection<Integer> occupied, Set<Integer> changedSlots, RandomGenerator random) {
         Objects.requireNonNull(random, "random");
         if (newSlotCount < 1 || newSlotCount > MAX_SLOTS) throw new IllegalArgumentException("Disc slot count must be 1..256");

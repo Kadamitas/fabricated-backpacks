@@ -16,7 +16,6 @@ import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InventorySnapshot;
 import com.kadamitas.fabricatedbackpacks.world.MobLoot;
 import com.kadamitas.fabricatedbackpacks.world.WorldComponents;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -56,15 +55,20 @@ public final class AdminGameTests {
         player.level().getServer().getPlayerList().op(player.nameAndId(), Optional.of(LevelBasedPermissionSet.GAMEMASTER), Optional.of(false));
     }
     private static void ordinary(ServerPlayer player) { player.level().getServer().getPlayerList().deop(player.nameAndId()); }
+    private static Integer execute(ServerPlayer player, String command) {
+        Integer[] result = {null};
+        var source = player.createCommandSourceStack().withCallback((success, value) -> result[0] = value);
+        player.level().getServer().getCommands().performPrefixedCommand(source, command);
+        return result[0];
+    }
     private static int command(ServerPlayer player, String command) {
-        try { return player.level().getServer().getCommands().getDispatcher().execute(command, player.createCommandSourceStack()); }
-        catch (CommandSyntaxException exception) { throw new AssertionError("Valid command failed: " + command, exception); }
+        Integer result = execute(player, command);
+        if (result == null) throw new AssertionError("No result for valid command: " + command);
+        return result;
     }
     private static void denied(GameTestHelper helper, ServerPlayer player, String command) {
-        try {
-            int result = player.level().getServer().getCommands().getDispatcher().execute(command, player.createCommandSourceStack());
-            helper.assertValueEqual(result, 0, "A denied command cannot report success: " + command);
-        } catch (CommandSyntaxException expected) { }
+        Integer result = execute(player, command);
+        helper.assertTrue(result == null || result == 0, "A denied command cannot report success: " + command);
     }
     private static List<ItemStack> bags(ServerPlayer player) {
         List<ItemStack> result = new ArrayList<>();

@@ -1,0 +1,38 @@
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
+// Keep optional mods out of the compile classpath, normal client and release artifacts.
+def modFile = file(providers.gradleProperty('interopMod').get())
+def target = project.minecraft_version
+def loader = configurations.compileClasspath.filter { it.name == "fabric-loader-${project.loader_version}.jar" }
+def verifyMod = tasks.register('checkInteropMod') {
+    group = 'verification'
+    inputs.file(modFile)
+    inputs.files(loader)
+    inputs.property('minecraft', target)
+    doLast {
+        def metadata = new ZipFile(modFile).withCloseable { archive ->
+            def entry = archive.getEntry('fabric.mod.json')
+            if (entry == null || entry.size > 1048576) throw new GradleException("Expected a Fabric mod JAR at $modFile")
+            new JsonSlurper().parse(archive.getInputStream(entry), 'UTF-8')
+        }
+        if (!metadata.id || metadata.id in ['fabricated_backpacks', 'fabricated_backpacks_tests'])
+            throw new GradleException('Select a separate interoperability mod.')
+        // Use the pinned loader's version parser. The optional JAR itself is only read as data.
+        new URLClassLoader([loader.singleFile.toURI().toURL()] as URL[], ClassLoader.platformClassLoader).withCloseable { api ->
+            def version = api.loadClass('net.fabricmc.loader.api.Version').parse(target)
+            def predicate = api.loadClass('net.fabricmc.loader.api.metadata.version.VersionPredicate')
+            def rules = metadata.depends?.minecraft ?: '*'
+            def alternatives = rules instanceof List ? rules : [rules]
+            if (!alternatives.any { rule -> predicate.parse(rule).test(version) })
+                throw new GradleException("${metadata.id} ${metadata.version} requires Minecraft $rules. This client uses $target.")
+        }
+        logger.lifecycle("Checked ${metadata.id} ${metadata.version} for Minecraft $target")
+    }
+}
+
+tasks.named('runProductionClient') {
+    dependsOn verifyMod
+    runDir = layout.projectDirectory.dir(".codex-local/interop-client/$target")
+    mods.from(modFile)
+}

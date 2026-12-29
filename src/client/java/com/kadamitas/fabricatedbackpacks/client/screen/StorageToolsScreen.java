@@ -1,85 +1,92 @@
 package com.kadamitas.fabricatedbackpacks.client.screen;
 
+import com.kadamitas.fabricatedbackpacks.client.screen.BackpackIconButton.Icon;
+import com.kadamitas.fabricatedbackpacks.client.screen.BagButton.Tone;
 import com.kadamitas.fabricatedbackpacks.menu.BackpackMenu;
-import com.kadamitas.fabricatedbackpacks.network.MenuAction;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
-/** Bulk settings and inventory actions share the same server-authorized backpack session. */
-public final class StorageToolsScreen extends Screen {
-    private final Screen previous;
-    private final BackpackMenu menu;
-    private final ShiftTooltips tooltips = new ShiftTooltips();
-    private int left, top;
+public final class StorageToolsScreen extends BagPage {
+    private BagButton order;
+    StorageToolsScreen(BagPage parent) { super(parent, "Organize my bag"); }
 
-    StorageToolsScreen(Screen previous, BackpackMenu menu) {
-        super(Component.literal("Storage tools"));
-        this.previous = previous;
-        this.menu = menu;
-    }
-    @Override protected void init() {
-        left = (width - 312) / 2;
-        top = Math.max(2, (height - 228) / 2);
-        tooltips.clear();
-        explain(button("Remember occupied", 12, 30, 142, () -> menuButton(6)),
-                "Remember the current item type in every occupied storage slot. Remembered empty slots accept only their matching item.");
-        explain(button("Clear all memory", 158, 30, 142, () -> menuButton(7)),
-                "Remove every remembered slot assignment from this backpack without moving or deleting stored items.");
-        explain(button("Exclude all from sort", 12, 54, 142, () -> menuButton(8)),
-                "Mark every storage slot as fixed so sorting leaves its contents in place.");
-        explain(button("Clear sort exclusions", 158, 54, 142, () -> menuButton(9)),
-                "Allow sorting to move every storage slot again. This does not clear remembered item assignments.");
-        String[] sorts = {"Name", "Count", "Mod", "Tags"};
+    @Override void buildPage() {
+        order = button("Sort by", 12, 30, FULL, Icon.SORT, Tone.TEAL, () -> menuButton(10))
+                .hint("Change what the Sort button on your bag does.");
+        String[] labels = {"Name", "Most first", "Mod", "Tag"};
+        String[] hints = {"A to Z", "Big stacks first", "Group by the mod that adds the item", "Group by Minecraft item tags"};
         int[] actions = {0, 3, 4, 5};
-        String[] sortHelp = {
-                "Sort movable storage slots alphabetically by item name.",
-                "Sort movable storage slots by total stack count.",
-                "Sort movable storage slots by the item's mod namespace, then by item name.",
-                "Sort movable storage slots by item tags, then by item name."
-        };
-        for (int index = 0; index < sorts.length; index++) {
-            final int action = actions[index];
-            explain(button(sorts[index], 12 + index * 73, 91, 69, () -> menuButton(action)), sortHelp[index]);
+        for (int i = 0; i < labels.length; i++) {
+            int action = actions[i];
+            button(labels[i], 12 + i * 71, 53, 67, null, Tone.PAPER, () -> {
+                menuButton(action);
+                backToBag();
+            }).hint("Sort now. " + hints[i] + ".");
         }
-        var color = explain(addRenderableWidget(new EditBox(font, left + 12, top + 132, 100, 18, Component.literal("No-sort overlay color"))),
-                "Enter the six-digit RGB hex color used to mark no-sort slots, for example #DB8C39.");
-        color.setMaxLength(7);
-        color.setValue("#%06X".formatted(menu.bag().settings().getIntOr("no_sort_color", 0xdb8c39) & 0xffffff));
-        explain(button("Set overlay color", 116, 132, 184, () -> send("no_sort_color", 0, color.getValue())),
-                "Apply the entered RGB color to the overlay drawn on storage slots excluded from sorting.");
-        explain(button("Store matching", 12, 159, 142, () -> send("bulk_store", minecraft.hasShiftDown() ? 1 : 0, "")),
-                "Move matching main-inventory stacks into this backpack. While Shift is held, move all eligible stacks; the hotbar stays put.");
-        explain(button("Take matching", 158, 159, 142, () -> send("bulk_take", minecraft.hasShiftDown() ? 1 : 0, "")),
-                "Move matching backpack stacks into your main inventory. While Shift is held, move all eligible stacks; exclusions and infinite seeds stay put.");
-        explain(button("Back", 12, 198, 288, this::onClose), "Return to backpack settings. Completed actions are already applied.");
-        tooltips.refresh(minecraft);
+        button("Pick spots", 12, 91, 90, Icon.MEMORY, Tone.TEAL, () -> edit(BackpackMenu.REMEMBER_SPOTS))
+                .hint("Click an item in your bag to save its spot. Right-click to forget it.");
+        button("Save filled", 106, 91, 92, null, Tone.PAPER, () -> menuButton(6))
+                .hint("Save a spot for every item in the bag.");
+        button("Forget all", 202, 91, 90, null, Tone.PAPER, () -> menuButton(7))
+                .hint("Forget every saved spot. Your items stay in your bag.");
+        button("Pin spots", 12, 130, 90, Icon.PLUS, Tone.TEAL, () -> edit(BackpackMenu.PIN_SPOTS))
+                .hint("Click a spot to pin it. Click again to unpin it.");
+        button("Pin all", 106, 130, 92, null, Tone.PAPER, () -> menuButton(8))
+                .hint("Keep everything in place when you sort or take items out in bulk.");
+        button("Unpin all", 202, 130, 90, null, Tone.PAPER, () -> menuButton(9))
+                .hint("Let sorting move every spot again. This keeps saved spots.");
+        button("Change pin color", 12, 157, FULL, Icon.SETTINGS, Tone.PAPER,
+                () -> minecraft.gui.setScreen(new PinColor(this)));
+        back();
     }
-    private Button button(String text, int x, int y, int width, Runnable action) {
-        return addRenderableWidget(Button.builder(Component.literal(text), ignored -> action.run()).bounds(left + x, top + y, width, 18).build());
+    private void edit(int mode) {
+        menuButton(mode);
+        backToBag();
     }
-    private <T extends net.minecraft.client.gui.components.AbstractWidget> T explain(T widget, String help) {
-        return tooltips.add(widget, help);
+    static String orderName(String key) {
+        return switch (key) {
+            case "count" -> "Most first";
+            case "mod" -> "Mod";
+            case "tags" -> "Tag";
+            default -> "Name";
+        };
     }
-    private void menuButton(int action) { minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action); }
-    private void send(String action, int value, String text) { ClientPlayNetworking.send(new MenuAction(menu.containerId, action, 0, value, text)); }
-    @Override public void tick() {
-        if (minecraft.player == null || minecraft.player.containerMenu != menu || !minecraft.player.isAlive()) minecraft.gui.setScreen(null);
-        else tooltips.refresh(minecraft);
+    @Override void updatePage() {
+        order.label("Sort button  •  " + orderName(settings().getStringOr("sort_order", "name")) + "   (change)");
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(left, top, left + 312, top + 228, 0xffccb996);
-        graphics.outline(left, top, 312, 228, 0xff493326);
-        graphics.text(font, title, left + 12, top + 10, 0xff302a21, false);
-        graphics.text(font, "Sort", left + 12, top + 79, 0xff302a21, false);
-        graphics.text(font, "No-sort overlay: RGB hex color", left + 12, top + 120, 0xff302a21, false);
-        graphics.text(font, "Hold Shift when transferring to move all", left + 12, top + 183, 0xff302a21, false);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    @Override void drawPage(GuiGraphicsExtractor g) {
+        label(g, "Save spots for the same item next time", 12, 79);
+        label(g, "Pin spots to keep them still when sorting", 12, 118);
     }
-    @Override public void onClose() { minecraft.gui.setScreen(minecraft.player != null && minecraft.player.containerMenu == menu ? previous : null); }
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public boolean isInGameUi() { return true; }
+
+    private static final class PinColor extends BagPage {
+        private EditBox color;
+        private BagButton apply;
+        PinColor(BagPage parent) { super(parent, "Pin color"); }
+
+        @Override void buildPage() {
+            String[] labels = {"Gold", "Green", "Blue", "Pink"};
+            String[] colors = {"#DB8C39", "#9AE86A", "#63D6FF", "#FF94BD"};
+            for (int i = 0; i < colors.length; i++) {
+                String value = colors[i];
+                button(labels[i], 12 + i * 71, 61, 67, null, Tone.PAPER, () -> {
+                    color.setValue(value);
+                    apply();
+                });
+            }
+            color = field("Custom color", 12, 110, 148, "#%06X".formatted(settings().getIntOr("no_sort_color", 0xdb8c39) & 0xffffff),
+                    7, "Use six color digits, like #DB8C39.");
+            apply = button("Use color", 166, 109, 126, null, Tone.TEAL, this::apply);
+            back();
+        }
+        private void apply() { send("no_sort_color", 0, color.getValue()); }
+        @Override void updatePage() { apply.active = color.getValue().matches("#?[0-9a-fA-F]{6}"); }
+        @Override void drawPage(GuiGraphicsExtractor g) {
+            label(g, "Pick a color for pinned spots.", 12, 36);
+            label(g, "Or enter a color code", 12, 96);
+            BackpackStyle.slot(g, left + 13, top + 148, false);
+            g.outline(left + 12, top + 147, 18, 18, 0xff000000 | settings().getIntOr("no_sort_color", 0xdb8c39));
+            label(g, apply.active ? "Current pin color" : "Use six digits like #DB8C39.", 40, 153);
+        }
+    }
 }

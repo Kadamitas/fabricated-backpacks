@@ -1,5 +1,7 @@
 package com.kadamitas.fabricatedbackpacks.automation.conduit;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -12,6 +14,28 @@ import java.util.stream.LongStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConduitTopologyTest {
+    @Test
+    void chunkEventsOnlyVisitNearbyPipesAndRetireTheirUnloadFences() {
+        var index = new ConduitChunkIndex();
+        for (int i = 2; i < 10_002; i++) index.track(new BlockPos(i * 16, 64, 8), true);
+        var face = new BlockPos(-1, 64, 5);
+        var corner = new BlockPos(-2, 64, -2);
+        var chunk = new ChunkPos(0, 0);
+        index.track(face, true);
+        index.track(corner, true);
+        var nearby = index.changed(chunk, false);
+        assertEquals(2, nearby.size());
+        assertTrue(nearby.contains(face.asLong()) && nearby.contains(corner.asLong()));
+        assertTrue(ConduitChunkIndex.touchesFace(face, chunk));
+        assertFalse(ConduitChunkIndex.touchesFace(corner, chunk));
+        index.track(face, false);
+        assertTrue(index.unloading(BlockPos.ZERO));
+        index.track(corner, false);
+        assertFalse(index.unloading(BlockPos.ZERO));
+        assertTrue(index.changed(chunk, false).isEmpty());
+        assertFalse(index.unloading(BlockPos.ZERO));
+    }
+
     @Test
     void incrementalWorkNeverPublishesAnIncompleteLoop() {
         Map<Long, long[]> graph = Map.of(1L, new long[]{2, 4}, 2L, new long[]{1, 3},

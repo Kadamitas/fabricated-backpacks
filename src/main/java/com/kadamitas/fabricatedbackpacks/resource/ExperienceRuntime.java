@@ -2,7 +2,6 @@ package com.kadamitas.fabricatedbackpacks.resource;
 
 import com.kadamitas.fabricatedbackpacks.domain.ExperienceMath;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
-import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.mixin.ExperienceOrbAccessor;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
@@ -84,8 +83,7 @@ final class ExperienceRuntime {
         long before = ledger.points();
         long limit = Math.min(Math.max(0, requested), intoTank ? before : Long.MAX_VALUE - before);
         try (Transaction transaction = Transaction.openOuter()) {
-            long moved = intoTank ? ResourceRuntime.insertExperience(bag, limit, transaction)
-                    : ResourceRuntime.extractExperience(bag, limit, transaction);
+            long moved = transferPoints(bag, limit, intoTank, transaction);
             if (moved > 0 && ledger.setPoints(intoTank ? before - moved : before + moved, transaction)) {
                 transaction.commit();
                 return moved;
@@ -94,23 +92,46 @@ final class ExperienceRuntime {
         return 0;
     }
 
+    /** Round the simulation down to whole points, then require an exact transfer before committing. */
+    static long transferPoints(BagInventory bag, long points, boolean intoTank, TransactionContext transaction) {
+        if (points < 0) throw new IllegalArgumentException("Negative experience");
+        if (points == 0) return 0;
+        long unit = FluidAmount.DROPLETS_PER_XP;
+        long requested = Math.min(points, Long.MAX_VALUE / unit) * unit;
+        Storage<FluidVariant> storage = ResourceRuntime.fluids(bag, false);
+        FluidVariant experience = ResourceComponents.experience();
+        long simulated = intoTank ? StorageUtil.simulateInsert(storage, experience, requested, transaction)
+                : StorageUtil.simulateExtract(storage, experience, requested, transaction);
+        long wholePoints = simulated / unit;
+        if (wholePoints == 0) return 0;
+        try (Transaction nested = transaction.openNested()) {
+            long exact = wholePoints * unit;
+            long moved = intoTank ? storage.insert(experience, exact, nested) : storage.extract(experience, exact, nested);
+            if (moved != exact) return 0;
+            nested.commit();
+            return wholePoints;
+        }
+    }
+
     static void collect(BagInventory bag, ServerLevel level, BlockPos position, LivingEntity carrier) {
         long now = level.getGameTime();
         for (InstalledUpgrade upgrade : bag.installedUpgrades()) {
+            boolean cooking = upgrade.kind().family().equals("cooking") && upgrade.kind().id().startsWith("auto_");
+            if (!cooking && !upgrade.kind().family().equals("magnet")) continue;
             CompoundTag settings = bag.settings(upgrade);
             if (!settings.getBooleanOr("enabled", true)) continue;
-            if (upgrade.kind().family().equals("cooking") && upgrade.kind().id().startsWith("auto_")) {
+            if (cooking) {
                 if (now % BackpackConfig.get().upgrades().cooking().retryMinimum() != 0) continue;
                 double stored = settings.getDoubleOr("experience", 0);
                 if (!Double.isFinite(stored) || stored < 1) continue;
                 try (Transaction transaction = Transaction.openOuter()) {
-                    long accepted = ResourceRuntime.insertExperience(bag, (long) Math.floor(stored), transaction);
+                    long accepted = transferPoints(bag, (long) Math.floor(stored), true, transaction);
                     if (accepted > 0) {
                         new CookingExperience(bag, upgrade).subtract(accepted, transaction);
                         transaction.commit();
                     }
                 }
-            } else if (upgrade.kind().family().equals("magnet") && settings.getBooleanOr("magnet_xp", true)) {
+            } else if (settings.getBooleanOr("magnet_xp", true)) {
                 var rules = BackpackConfig.get().upgrades().magnet();
                 long next = settings.getLongOr("magnet_xp_next", 0);
                 if (next > now && next - now <= Math.max(rules.activeTicks(), rules.idleTicks())) continue;
@@ -122,7 +143,7 @@ final class ExperienceRuntime {
                     long available = ledger.points();
                     if (available <= 0) continue;
                     try (Transaction transaction = Transaction.openOuter()) {
-                        long accepted = ResourceRuntime.insertExperience(bag, available, transaction);
+                        long accepted = transferPoints(bag, available, true, transaction);
                         if (accepted > 0 && ledger.take(accepted, transaction)) { transaction.commit(); moved = true; }
                     }
                 }

@@ -953,7 +953,7 @@
             16,
             16
           ],
-          "texture": "#body",
+          "texture": "#pocket",
           "tintindex": 0
         },
         "up": {
@@ -1312,7 +1312,7 @@
             16,
             16
           ],
-          "texture": "#body",
+          "texture": "#pocket",
           "tintindex": 0
         },
         "west": {
@@ -2710,6 +2710,85 @@
       }
     },
     {
+      "name": "buckle_left_tongue",
+      "from": [
+        5.625,
+        9.27,
+        3.625
+      ],
+      "to": [
+        5.875,
+        10,
+        3.86
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          11.25,
+          11.75
+        ],
+        "axis": "x",
+        "angle": 45,
+        "rescale": false
+      }
+    },
+    {
       "name": "buckle_left_top",
       "from": [
         4.875,
@@ -3097,6 +3176,85 @@
           ],
           "texture": "#trim",
           "tintindex": 1
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          11.25,
+          11.75
+        ],
+        "axis": "x",
+        "angle": 45,
+        "rescale": false
+      }
+    },
+    {
+      "name": "buckle_right_tongue",
+      "from": [
+        10.125,
+        9.27,
+        3.625
+      ],
+      "to": [
+        10.375,
+        10,
+        3.86
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#fittings"
         }
       },
       "rotation": {

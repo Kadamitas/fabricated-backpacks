@@ -107,13 +107,13 @@ public final class WorkstationChoiceScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public boolean isInGameUi() { return true; }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xd0111c24);
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xff24343c);
         graphics.outline(left, top, panelWidth, panelHeight, 0xffb49359);
         graphics.text(font, Component.literal("Recipe results"), left + 10, top + 10, 0xffe8c89a);
         graphics.centeredText(font, (page + 1) + " / " + pages, left + panelWidth / 2, top + panelHeight - 22, 0xffe3e1d5);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private final class ResultButton extends AbstractButton {
@@ -123,11 +123,12 @@ public final class WorkstationChoiceScreen extends Screen {
             if (valid()) ClientPlayNetworking.send(new MenuAction(containerId, "workstation_choice", 0, 0, choice.id().toString()));
             onClose();
         }
-        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fill(getX(), getY(), getRight(), getBottom(), isHoveredOrFocused() ? 0xff708b89 : 0xff17262d);
+        @Override protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            graphics.fill(getX(), getY(), getRight(), getBottom(), (isHovered() || isFocused()) ? 0xff708b89 : 0xff17262d);
             graphics.fakeItem(choice.result(), getX() + 2, getY() + 2);
             graphics.itemDecorations(font, choice.result(), getX() + 2, getY() + 2);
-            if (isHoveredOrFocused()) graphics.setComponentTooltipForNextFrame(font,
+            if ((isHovered() || isFocused())) graphics.setComponentTooltipForNextFrame(font,
                     List.of(choice.result().getHoverName(), Component.literal(choice.id().toString())), mouseX, mouseY);
         }
         @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }

@@ -163,7 +163,7 @@ public final class ConduitGeometry {
         return result;
     }
 
-    private static double lane(int mask, ConduitKind kind) { return Integer.bitCount(mask) <= 1 ? 8 : 5 + kind.ordinal() * 3; }
+    public static double lane(int mask, ConduitKind kind) { return Integer.bitCount(mask) <= 1 ? 8 : 5 + kind.ordinal() * 3; }
     private static int axis(Direction side) { return switch (side.getAxis()) { case X -> 0; case Y -> 1; case Z -> 2; }; }
     private static void segment(List<Part> parts, ConduitKind kind, Direction side, double[] from, double[] to, double radius) {
         double[] low = new double[3], high = new double[3];

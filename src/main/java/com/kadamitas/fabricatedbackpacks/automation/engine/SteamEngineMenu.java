@@ -14,8 +14,8 @@ import net.minecraft.world.item.ItemStack;
 
 /** Native slot synchronization and signed-short-safe counters; all changes remain on the server. */
 public final class SteamEngineMenu extends AbstractContainerMenu {
-    public static final int WIDTH = 176, HEIGHT = 176;
-    public static final int ENABLED_DATA = 24, ACTIVE_DATA = 25, DATA_COUNT = 26;
+    public static final int WIDTH = 176, HEIGHT = 212;
+    public static final int ENABLED_DATA = 24, ACTIVE_DATA = 25, STATUS_DATA = 26, DATA_COUNT = 27;
     private final Player owner;
     private final SteamEngineBlockEntity engine;
     private final Container inventory;
@@ -36,7 +36,7 @@ public final class SteamEngineMenu extends AbstractContainerMenu {
 
     private SteamEngineMenu(int id, Inventory playerInventory, SteamEngineBlockEntity engine,
                            Container inventory, ContainerData data, BlockPos position) {
-        super(SteamEngineMenus.STEAM_ENGINE, id);
+        super(SteamEngineMenus.STEAM_ENGINE.type(), id);
         this.owner = playerInventory.player;
         this.engine = engine;
         this.inventory = inventory;
@@ -44,20 +44,23 @@ public final class SteamEngineMenu extends AbstractContainerMenu {
         this.position = position.immutable();
         checkContainerSize(inventory, SteamEngineBlockEntity.SLOT_COUNT);
         checkContainerDataCount(data, DATA_COUNT);
-        addMachineSlot(SteamEngineBlockEntity.FUEL, 44, 55);
-        addMachineSlot(SteamEngineBlockEntity.WATER_INPUT, 44, 23);
-        addMachineSlot(SteamEngineBlockEntity.FUEL_REMAINDER, 116, 55);
-        addMachineSlot(SteamEngineBlockEntity.WATER_REMAINDER, 116, 23);
-        addStandardInventorySlots(playerInventory, 8, 94);
+        addMachineSlot(SteamEngineBlockEntity.FUEL, 50, 68);
+        addMachineSlot(SteamEngineBlockEntity.WATER_INPUT, 50, 36);
+        addMachineSlot(SteamEngineBlockEntity.FUEL_REMAINDER, 110, 68);
+        addMachineSlot(SteamEngineBlockEntity.WATER_REMAINDER, 110, 36);
+        addStandardInventorySlots(playerInventory, 8, 129);
         addDataSlots(data);
     }
 
     private void addMachineSlot(int index, int x, int y) {
-        addSlot(new Slot(inventory, index, x, y) {
+        Slot.Section section = switch (index) {
+            case SteamEngineBlockEntity.FUEL -> Slot.Section.FUEL;
+            case SteamEngineBlockEntity.WATER_INPUT -> Slot.Section.INPUT;
+            default -> Slot.Section.RESULT;
+        };
+        addSlot(new Slot(inventory, index, x, y, section) {
             @Override public boolean mayPlace(ItemStack stack) {
-                if (stack.isEmpty()) return false;
-                return index == SteamEngineBlockEntity.FUEL ? com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.isFuel(stack)
-                        : index == SteamEngineBlockEntity.WATER_INPUT && SteamEngineStorage.containsWater(stack);
+                return SteamEngineBlockEntity.accepts(owner.level(), index, stack);
             }
             @Override public boolean mayPickup(Player player) { return validInteraction(player); }
         });
@@ -67,12 +70,15 @@ public final class SteamEngineMenu extends AbstractContainerMenu {
     public long waterDroplets() { return counter(0); }
     public long waterCapacityDroplets() { return counter(1); }
     public long energy() { return counter(2); }
-    public long storedEnergy() { return energy(); }
     public long energyCapacity() { return counter(3); }
     public int burnRemaining() { return (int) Math.min(Integer.MAX_VALUE, counter(4)); }
     public int burnDuration() { return (int) Math.min(Integer.MAX_VALUE, counter(5)); }
     public boolean enabled() { return data.get(ENABLED_DATA) != 0; }
     public boolean active() { return data.get(ACTIVE_DATA) != 0; }
+    private static final SteamEngineCycle.Status[] STATES = SteamEngineCycle.Status.values();
+    public SteamEngineCycle.Status status() {
+        return STATES[Math.floorMod(data.get(STATUS_DATA), STATES.length)];
+    }
     private long counter(int index) {
         int start = index * 4;
         return Math.max(0, SteamEngineWords.join(data.get(start), data.get(start + 1), data.get(start + 2), data.get(start + 3)));
@@ -107,8 +113,8 @@ public final class SteamEngineMenu extends AbstractContainerMenu {
         if (index < SteamEngineBlockEntity.SLOT_COUNT) {
             if (!moveItemStackTo(slot.getItem(), SteamEngineBlockEntity.SLOT_COUNT, slots.size(), true)) return ItemStack.EMPTY;
         } else {
-            int destination = com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.isFuel(original) ? SteamEngineBlockEntity.FUEL
-                    : SteamEngineStorage.containsWater(original) ? SteamEngineBlockEntity.WATER_INPUT : -1;
+            int destination = SteamEngineBlockEntity.accepts(owner.level(), SteamEngineBlockEntity.FUEL, original) ? SteamEngineBlockEntity.FUEL
+                    : SteamEngineBlockEntity.accepts(owner.level(), SteamEngineBlockEntity.WATER_INPUT, original) ? SteamEngineBlockEntity.WATER_INPUT : -1;
             if (destination < 0 || !moveItemStackTo(slot.getItem(), destination, destination + 1, false)) return ItemStack.EMPTY;
         }
         if (slot.getItem().isEmpty()) slot.setByPlayer(ItemStack.EMPTY); else slot.setChanged();

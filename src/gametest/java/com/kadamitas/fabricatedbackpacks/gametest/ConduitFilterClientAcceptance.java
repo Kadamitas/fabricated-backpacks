@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.kadamitas.fabricatedbackpacks.automation.AutomationRegistry;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitBundleBlockEntity;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitFilterMode;
@@ -8,6 +9,7 @@ import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitMode;
 import com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity;
 import com.kadamitas.fabricatedbackpacks.client.automation.ConduitScreen;
 import com.kadamitas.fabricatedbackpacks.client.browser.RegistryPickerScreen;
+import com.kadamitas.fabricatedbackpacks.client.mixin.ContainerScreenAccess;
 import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
@@ -16,7 +18,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
@@ -33,7 +34,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
-
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,16 +59,16 @@ final class ConduitFilterClientAcceptance {
         // The searchable registry also includes this mod, and ghost clearing consumes nothing.
         pick(context, ConduitKind.ITEM, 8, "@fabricated_backpacks \"steam engine\"", "Steam Engine");
         var last = context.computeOnClient(client -> ((ConduitScreen) client.gui.screen()).filterTargets().get(8).bounds());
-        clickAt(context, last.left() + 8, last.top() + 8, com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+        clickAt(context, last.left() + 8, last.top() + 8, InputConstants.MOUSE_BUTTON_RIGHT);
         context.waitFor(client -> ((ConduitScreen) client.gui.screen()).getMenu().filter(ConduitKind.ITEM).entry(8).isEmpty());
         check(context.computeOnClient(client -> client.player.containerMenu == nativeMenu), "Searching and returning preserves the exact live conduit menu");
-        checkWidgets(context);
+        context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
         context.takeScreenshot("automation-backpack-item-whitelist");
         checkTitleTooltip(context);
         int scale = context.computeOnClient(client -> client.options.guiScale().get());
         try {
             context.runOnClient(client -> { client.options.guiScale().set(3); client.resizeGui(); });
-            checkWidgets(context);
+            context.runOnClient(client -> ConfiguredClientAcceptance.checkControls(client.gui.screen()));
             context.takeScreenshot("automation-backpack-filter-gui-three");
             checkTitleTooltip(context);
         } finally { context.runOnClient(client -> { client.options.guiScale().set(scale); client.resizeGui(); }); }
@@ -123,9 +123,9 @@ final class ConduitFilterClientAcceptance {
         context.getInput().lookAt(PIPE);
         context.waitTicks(3);
         context.takeScreenshot("automation-backpack-three-resource-link");
-        return List.of("Backpack-to-backpack: actual native interface searches set item/fluid whitelists; cobblestone and exact water droplets pass while iron/lava remain. All1,000 FE reaches the input-only receiving bag.",
+        return List.of("Backpack-to-backpack: actual native interface searches set item/fluid whitelists; cobblestone and exact water droplets pass while iron/lava remain. All 1,000 FE reaches the input-only receiving bag.",
                 "Live blacklist: actual mode buttons reverse permission; named iron/lava move, fresh cobblestone/water remain, both bag totals conserve every resource and item component.",
-                "Filter UI: native and modded registry search, exact same live menu after picker return, sparse ghost clear, unchanged player inventory/cursor, face isolation and GUI scales2/3.");
+                "Filter UI: native and modded registry search, exact same live menu after picker return, sparse ghost clear, unchanged player inventory/cursor, face isolation and GUI scales 2/3.");
     }
 
     static void prepare(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -152,7 +152,7 @@ final class ConduitFilterClientAcceptance {
             player(world).getInventory().setSelectedSlot(8);
             player(world).inventoryMenu.broadcastChanges();
         });
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_9);
+        context.getInput().pressKey(InputConstants.KEY_9);
         context.waitFor(client -> client.player.getMainHandItem().isEmpty());
     }
 
@@ -190,23 +190,18 @@ final class ConduitFilterClientAcceptance {
     }
 
     static void close(ClientGameTestContext context) {
-        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitFor(client -> client.gui.screen() == null);
     }
     private static String prefix(ConduitKind kind) { return title(kind.name()) + " Conduit: North: "; }
     private static String title(String value) { return value.substring(0, 1) + value.substring(1).toLowerCase(java.util.Locale.ROOT); }
-    private static void checkWidgets(ClientGameTestContext context) {
-        check(context.computeOnClient(client -> client.gui.screen().children().stream().filter(AbstractWidget.class::isInstance)
-                        .map(AbstractWidget.class::cast).filter(widget -> widget.visible).allMatch(widget -> widget.getX() >= 0 && widget.getY() >= 0
-                                && widget.getRight() <= client.gui.screen().width && widget.getBottom() <= client.gui.screen().height)),
-                "The actual attached filter panel and all nine ghost controls fit the viewport");
-    }
+
     private static void checkTitleTooltip(ClientGameTestContext context) {
         double[] pointer = context.computeOnClient(client -> {
-            var origin = UiInspection.container(client.gui.screen());
-            return new double[]{(origin.left() + 20) * client.getWindow().getScreenWidth()
+            var origin = (ContainerScreenAccess) (Object) client.gui.screen();
+            return new double[]{(origin.fabricatedBackpacks$left() + 20) * client.getWindow().getScreenWidth()
                     / (double) client.getWindow().getGuiScaledWidth(),
-                    (origin.top() + 9) * client.getWindow().getScreenHeight()
+                    (origin.fabricatedBackpacks$top() + 9) * client.getWindow().getScreenHeight()
                             / (double) client.getWindow().getGuiScaledHeight()};
         });
         context.getInput().setCursorPos(pointer[0], pointer[1]);
@@ -214,15 +209,15 @@ final class ConduitFilterClientAcceptance {
         context.takeScreenshot("automation-conduit-help-gui-" + context.computeOnClient(client -> client.getWindow().getGuiScale()));
         context.runOnClient(client -> {
             var screen = (ConduitScreen) client.gui.screen();
-            var origin = UiInspection.container(screen);
-            int mouseX = origin.left() + 20, mouseY = origin.top() + 9;
+            var origin = (ContainerScreenAccess) (Object) screen;
+            int mouseX = origin.fabricatedBackpacks$left() + 20, mouseY = origin.fabricatedBackpacks$top() + 9;
             var state = new GuiRenderState();
             var graphics = new GuiGraphicsExtractor(client, state, mouseX, mouseY);
-            screen.extractBackground(graphics, mouseX, mouseY, 0);
-            screen.extractRenderState(graphics, mouseX, mouseY, 0);
+            screen.extractBackground(graphics);
+            screen.extractRenderState(graphics);
             var before = new ArrayList<GuiTextRenderState>();
             state.forEachText(before::add);
-            graphics.extractDeferredElements(mouseX, mouseY, 0);
+            graphics.extractDeferredElements();
             var after = new ArrayList<GuiTextRenderState>();
             state.forEachText(after::add);
             var tooltip = after.subList(before.size(), after.size());

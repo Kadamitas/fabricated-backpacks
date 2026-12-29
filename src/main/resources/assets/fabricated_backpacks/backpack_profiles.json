@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "coordinate_system": "block units; +Y up; backpack front -Z; straps +Z",
+  "coordinate_system": "model pixels, +Y up, backpack front -Z, straps +Z",
   "body_color": 12154947,
   "trim_color": 5258038,
   "atlas_size": [
@@ -61,6 +61,16 @@
     "open_angle": 45,
     "duration_ticks": 8
   },
+  "buckle_hinge": {
+    "origin": [
+      8,
+      11.15,
+      4.25
+    ],
+    "axis": "x",
+    "closed_angle": 0,
+    "open_angle": 24
+  },
   "tiers": [
     {
       "id": "backpack",
@@ -72,11 +82,27 @@
         "flap_top",
         "flap_lip",
         "flap_tab_left",
+        "buckle_left_tongue",
         "buckle_left_top",
         "buckle_left_bottom",
         "buckle_left_left",
         "buckle_left_right",
         "flap_tab_right",
+        "buckle_right_tongue",
+        "buckle_right_top",
+        "buckle_right_bottom",
+        "buckle_right_left",
+        "buckle_right_right"
+      ],
+      "buckle_parts": [
+        "flap_tab_left",
+        "buckle_left_tongue",
+        "buckle_left_top",
+        "buckle_left_bottom",
+        "buckle_left_left",
+        "buckle_left_right",
+        "flap_tab_right",
+        "buckle_right_tongue",
         "buckle_right_top",
         "buckle_right_bottom",
         "buckle_right_left",
@@ -589,6 +615,20 @@
           "texture": "trim"
         },
         {
+          "name": "buckle_left_tongue",
+          "from": [
+            5.625,
+            9.27,
+            3.625
+          ],
+          "to": [
+            5.875,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
+        },
+        {
           "name": "buckle_left_top",
           "from": [
             4.875,
@@ -659,6 +699,20 @@
           "texture": "trim"
         },
         {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.125,
+            9.27,
+            3.625
+          ],
+          "to": [
+            10.375,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
+        },
+        {
           "name": "buckle_right_top",
           "from": [
             9.375,
@@ -726,11 +780,27 @@
         "flap_top",
         "flap_lip",
         "flap_tab_left",
+        "buckle_left_tongue",
         "buckle_left_top",
         "buckle_left_bottom",
         "buckle_left_left",
         "buckle_left_right",
         "flap_tab_right",
+        "buckle_right_tongue",
+        "buckle_right_top",
+        "buckle_right_bottom",
+        "buckle_right_left",
+        "buckle_right_right"
+      ],
+      "buckle_parts": [
+        "flap_tab_left",
+        "buckle_left_tongue",
+        "buckle_left_top",
+        "buckle_left_bottom",
+        "buckle_left_left",
+        "buckle_left_right",
+        "flap_tab_right",
+        "buckle_right_tongue",
         "buckle_right_top",
         "buckle_right_bottom",
         "buckle_right_left",
@@ -1243,6 +1313,20 @@
           "texture": "trim"
         },
         {
+          "name": "buckle_left_tongue",
+          "from": [
+            5.625,
+            9.27,
+            3.625
+          ],
+          "to": [
+            5.875,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
+        },
+        {
           "name": "buckle_left_top",
           "from": [
             4.875,
@@ -1311,6 +1395,20 @@
             4.5
           ],
           "texture": "trim"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.125,
+            9.27,
+            3.625
+          ],
+          "to": [
+            10.375,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
@@ -1436,11 +1534,27 @@
         "flap_top",
         "flap_lip",
         "flap_tab_left",
+        "buckle_left_tongue",
         "buckle_left_top",
         "buckle_left_bottom",
         "buckle_left_left",
         "buckle_left_right",
         "flap_tab_right",
+        "buckle_right_tongue",
+        "buckle_right_top",
+        "buckle_right_bottom",
+        "buckle_right_left",
+        "buckle_right_right"
+      ],
+      "buckle_parts": [
+        "flap_tab_left",
+        "buckle_left_tongue",
+        "buckle_left_top",
+        "buckle_left_bottom",
+        "buckle_left_left",
+        "buckle_left_right",
+        "flap_tab_right",
+        "buckle_right_tongue",
         "buckle_right_top",
         "buckle_right_bottom",
         "buckle_right_left",
@@ -1953,6 +2067,20 @@
           "texture": "trim"
         },
         {
+          "name": "buckle_left_tongue",
+          "from": [
+            5.625,
+            9.27,
+            3.625
+          ],
+          "to": [
+            5.875,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
+        },
+        {
           "name": "buckle_left_top",
           "from": [
             4.875,
@@ -2021,6 +2149,20 @@
             4.5
           ],
           "texture": "trim"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.125,
+            9.27,
+            3.625
+          ],
+          "to": [
+            10.375,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
@@ -2174,11 +2316,27 @@
         "flap_top",
         "flap_lip",
         "flap_tab_left",
+        "buckle_left_tongue",
         "buckle_left_top",
         "buckle_left_bottom",
         "buckle_left_left",
         "buckle_left_right",
         "flap_tab_right",
+        "buckle_right_tongue",
+        "buckle_right_top",
+        "buckle_right_bottom",
+        "buckle_right_left",
+        "buckle_right_right"
+      ],
+      "buckle_parts": [
+        "flap_tab_left",
+        "buckle_left_tongue",
+        "buckle_left_top",
+        "buckle_left_bottom",
+        "buckle_left_left",
+        "buckle_left_right",
+        "flap_tab_right",
+        "buckle_right_tongue",
         "buckle_right_top",
         "buckle_right_bottom",
         "buckle_right_left",
@@ -2691,6 +2849,20 @@
           "texture": "trim"
         },
         {
+          "name": "buckle_left_tongue",
+          "from": [
+            5.625,
+            9.27,
+            3.625
+          ],
+          "to": [
+            5.875,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
+        },
+        {
           "name": "buckle_left_top",
           "from": [
             4.875,
@@ -2759,6 +2931,20 @@
             4.5
           ],
           "texture": "trim"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.125,
+            9.27,
+            3.625
+          ],
+          "to": [
+            10.375,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
@@ -2926,11 +3112,27 @@
         "flap_top",
         "flap_lip",
         "flap_tab_left",
+        "buckle_left_tongue",
         "buckle_left_top",
         "buckle_left_bottom",
         "buckle_left_left",
         "buckle_left_right",
         "flap_tab_right",
+        "buckle_right_tongue",
+        "buckle_right_top",
+        "buckle_right_bottom",
+        "buckle_right_left",
+        "buckle_right_right"
+      ],
+      "buckle_parts": [
+        "flap_tab_left",
+        "buckle_left_tongue",
+        "buckle_left_top",
+        "buckle_left_bottom",
+        "buckle_left_left",
+        "buckle_left_right",
+        "flap_tab_right",
+        "buckle_right_tongue",
         "buckle_right_top",
         "buckle_right_bottom",
         "buckle_right_left",
@@ -3443,6 +3645,20 @@
           "texture": "trim"
         },
         {
+          "name": "buckle_left_tongue",
+          "from": [
+            5.625,
+            9.27,
+            3.625
+          ],
+          "to": [
+            5.875,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
+        },
+        {
           "name": "buckle_left_top",
           "from": [
             4.875,
@@ -3511,6 +3727,20 @@
             4.5
           ],
           "texture": "trim"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.125,
+            9.27,
+            3.625
+          ],
+          "to": [
+            10.375,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
         },
         {
           "name": "buckle_right_top",
@@ -3688,16 +3918,32 @@
         "flap_top",
         "flap_lip",
         "flap_tab_left",
+        "buckle_left_tongue",
         "buckle_left_top",
         "buckle_left_bottom",
         "buckle_left_left",
         "buckle_left_right",
         "flap_tab_right",
+        "buckle_right_tongue",
         "buckle_right_top",
         "buckle_right_bottom",
         "buckle_right_left",
         "buckle_right_right",
         "netherite_flap_guard"
+      ],
+      "buckle_parts": [
+        "flap_tab_left",
+        "buckle_left_tongue",
+        "buckle_left_top",
+        "buckle_left_bottom",
+        "buckle_left_left",
+        "buckle_left_right",
+        "flap_tab_right",
+        "buckle_right_tongue",
+        "buckle_right_top",
+        "buckle_right_bottom",
+        "buckle_right_left",
+        "buckle_right_right"
       ],
       "fittings_texture": "fabricated_backpacks:entity/backpack/netherite_fittings",
       "parts": [
@@ -4206,6 +4452,20 @@
           "texture": "trim"
         },
         {
+          "name": "buckle_left_tongue",
+          "from": [
+            5.625,
+            9.27,
+            3.625
+          ],
+          "to": [
+            5.875,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
+        },
+        {
           "name": "buckle_left_top",
           "from": [
             4.875,
@@ -4274,6 +4534,20 @@
             4.5
           ],
           "texture": "trim"
+        },
+        {
+          "name": "buckle_right_tongue",
+          "from": [
+            10.125,
+            9.27,
+            3.625
+          ],
+          "to": [
+            10.375,
+            10,
+            3.86
+          ],
+          "texture": "fittings"
         },
         {
           "name": "buckle_right_top",

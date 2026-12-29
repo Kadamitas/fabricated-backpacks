@@ -44,6 +44,19 @@ public record InventorySnapshot(int size, List<Entry> entries) {
 
     public List<ItemStack> items() { return entries.stream().map(Entry::create).toList(); }
 
+    public ItemStack itemAt(int slot) {
+        for (Entry entry : entries) if (entry.slot == slot) return entry.create();
+        return ItemStack.EMPTY;
+    }
+
+    /** Remembered items and ghost filters always store a single exemplar. */
+    public InventorySnapshot withExemplar(int size, int slot, ItemStack exemplar) {
+        List<Entry> changed = new ArrayList<>(entries);
+        changed.removeIf(entry -> entry.slot == slot);
+        if (!exemplar.isEmpty()) changed.add(new Entry(slot, ItemStackTemplate.fromNonEmptyStack(exemplar.copyWithCount(1)), 1));
+        return new InventorySnapshot(size, changed);
+    }
+
     public record Entry(int slot, ItemStackTemplate item, int count) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.intRange(0, MAX_SLOTS - 1).fieldOf("slot").forGetter(Entry::slot),

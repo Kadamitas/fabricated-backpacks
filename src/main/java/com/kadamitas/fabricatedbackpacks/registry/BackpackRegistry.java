@@ -6,7 +6,7 @@ import com.kadamitas.fabricatedbackpacks.domain.BackpackTier;
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
 import com.kadamitas.fabricatedbackpacks.item.BackpackItem;
 import com.kadamitas.fabricatedbackpacks.item.UpgradeItem;
-import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import com.kadamitas.fabricatedbackpacks.platform.Registration;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -29,20 +29,27 @@ public final class BackpackRegistry {
     private static final Map<BackpackTier, Item> BACKPACKS = new EnumMap<>(BackpackTier.class);
     private static final Map<UpgradeKind, Item> UPGRADES = new EnumMap<>(UpgradeKind.class);
     private static final Map<String, Item> ITEMS = new LinkedHashMap<>();
+    public static final Identifier BACKPACK_ID = id("backpack");
     public static BlockEntityType<BackpackBlockEntity> BLOCK_ENTITY;
 
     private BackpackRegistry() {}
     public static Identifier id(String path) { return Identifier.fromNamespaceAndPath("fabricated_backpacks", path); }
 
-    public static void initialize() {
+    public static void registerBlocks() {
         for (BackpackTier tier : BackpackTier.values()) {
             var properties = BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id(tier.id())))
-                    .strength(1.5F).noOcclusion().sound(SoundType.WOOL).mapColor(MapColor.COLOR_BROWN);
+                    .strength(1.5F).noOcclusion().sound(BlockSoundSets.WOOL).mapColor(MapColor.COLOR_BROWN);
             var block = Registry.register(BuiltInRegistries.BLOCK, id(tier.id()), new BackpackBlock(properties));
             BLOCKS.put(tier, block);
-            Item.Properties itemProperties = properties(tier.id()).stacksTo(1);
+        }
+    }
+
+    public static void registerItems() {
+        for (BackpackTier tier : BackpackTier.values()) {
+            Item.Properties itemProperties = properties(tier.id()).stacksTo(1)
+                    .dispensed(net.minecraft.core.dispenser.DispenseBehaviorIds.SHULKER_BOX);
             if (tier == BackpackTier.NETHERITE) itemProperties.fireResistant();
-            BACKPACKS.put(tier, register(tier.id(), new BackpackItem(block, itemProperties)));
+            BACKPACKS.put(tier, register(tier.id(), new BackpackItem(BLOCKS.get(tier), itemProperties)));
         }
         for (UpgradeKind kind : UpgradeKind.values()) {
             UPGRADES.put(kind, register(kind.id(), new UpgradeItem(properties(kind.id()).stacksTo(1), kind)));
@@ -55,8 +62,11 @@ public final class BackpackRegistry {
                 register(path, new Item(properties(path)));
             }
         }
-        BLOCK_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("backpack"),
-                FabricBlockEntityTypeBuilder.create(BackpackBlockEntity::new, BLOCKS.values().toArray(Block[]::new)).build());
+    }
+
+    public static void registerBlockEntities() {
+        BLOCK_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, BACKPACK_ID,
+                Registration.blockEntity(BackpackBlockEntity::new, BLOCKS.values().toArray(Block[]::new)));
     }
 
     private static Item.Properties properties(String path) {

@@ -1,6 +1,9 @@
 package com.kadamitas.fabricatedbackpacks.client.screen;
 
 import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
+import com.kadamitas.fabricatedbackpacks.upgrade.CookingRuntime;
+import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeEngine;
+import com.kadamitas.fabricatedbackpacks.upgrade.UpgradeFilters;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
 import com.kadamitas.fabricatedbackpacks.client.screen.BackpackIconButton.Icon;
@@ -19,6 +22,11 @@ final class UpgradeControls {
             case BLASTING -> "Blast";
             case AUTO_BLASTING -> "Auto-blast";
             default -> switch (kind.family()) {
+                case "void" -> "Trash";
+                case "inception" -> "Inner bags";
+                case "alchemy" -> "Potions";
+                case "compacting" -> "Pack blocks";
+                case "everlasting" -> "Protection";
                 case "tool_swapper" -> "Tool swap";
                 case "mob_catcher" -> "Mob catcher";
                 case "xp_pump" -> "XP pump";
@@ -27,18 +35,32 @@ final class UpgradeControls {
             };
         };
     }
+    static String title(UpgradeKind kind, int available, net.minecraft.client.gui.Font font) {
+        String full = title(kind);
+        if (font.width(full) <= available) return full;
+        return switch (kind.family()) {
+            case "cooking" -> full.replace("Auto-", "");
+            case "tool_swapper" -> "Tools";
+            case "mob_catcher" -> "Catch";
+            case "inception" -> "Bags";
+            case "everlasting" -> "Protect";
+            case "compacting" -> "Pack";
+            case "stack" -> "Stacks";
+            case "stonecutter" -> "Cut stone";
+            default -> full;
+        };
+    }
     static List<String> actions(BagInventory bag, InstalledUpgrade upgrade) {
         UpgradeKind kind = upgrade.kind();
         if (kind.family().equals("cooking") && bag.filterSlots(upgrade) > 0)
-            return List.of("input_filter_mode", "input_filter_match", "input_match_damage", "input_match_components",
-                    "toggle", "input_tag_match", "input_tags", "fuel_filter_mode");
+            return List.of("toggle", "input_filter_mode", "fuel_filter_mode", "input_filter_match", "input_match_damage",
+                    "input_match_components", "input_tag_match", "input_tags", "claim_xp");
         List<String> actions = new ArrayList<>();
         if (kind.family().equals("jukebox")) actions.addAll(kind.advanced() ? List.of("play", "stop", "previous", "next", "shuffle", "repeat") : List.of("play", "stop"));
-        else if (!List.of("stack", "tank", "battery", "crafting", "stonecutter", "anvil", "smithing", "infinity", "inception", "mob_catcher", "everlasting").contains(kind.family())) actions.add("toggle");
-        if (bag.filterSlots(upgrade) > 0 && !kind.family().equals("cooking")) {
-            actions.add("filter_mode");
-            if (kind.advanced()) actions.addAll(List.of("filter_match", "match_damage", "match_components", "tag_match", "tags"));
-        }
+        if (UpgradeEngine.canToggle(kind)) actions.add("toggle");
+        if (kind.family().equals("cooking")) actions.add("claim_xp");
+        if (kind.family().equals("alchemy") || kind == UpgradeKind.ADVANCED_REFILL) actions.add("slot_rules");
+        if (kind.hasItemRules()) actions.add("filter_rows");
         actions.addAll(switch (kind.family()) {
             case "filter" -> List.of("filter_direction");
             case "inception" -> List.of("inception_outer_inventory", "inception_inner_upgrades", "inception_nested_first");
@@ -50,148 +72,215 @@ final class UpgradeControls {
             case "alchemy" -> kind.advanced() ? List.of("alchemy_targets", "alchemy_match_duration", "alchemy_match_amplifier", "alchemy_match_all", "alchemy_all_missing") : List.of();
             case "tank" -> List.of("container");
             case "battery" -> List.of("container", "external_output");
-            case "pump" -> kind.advanced() ? List.of("direction", "handlers", "hands", "world") : List.of("direction", "handlers");
+            case "pump" -> kind.advanced() ? List.of("direction", "handlers", "hands", "held_bags", "world") : List.of("direction", "handlers");
             case "xp_pump" -> List.of("direction", "store", "take", "store_all", "take_all", "target_up", "target_down", "levels_up", "levels_down", "mending");
             default -> List.of();
         });
-        if (kind.family().equals("alchemy") || kind == UpgradeKind.ADVANCED_REFILL) actions.add("slot_rules");
+        if (bag.filterSlots(upgrade) > 0 && !kind.family().equals("cooking")) {
+            actions.add("filter_mode");
+            if (kind.advanced()) actions.addAll(List.of("filter_match", "match_damage", "match_components", "tag_match", "tags"));
+        }
         return List.copyOf(actions);
     }
 
-    /** Paint and accessible text derive from the same effective setting, including an absent key's default. */
-    record Presentation(Icon icon, String label, boolean selected) {}
+    record Presentation(Icon icon, String label, String help, boolean selected) {}
 
     static Presentation presentation(String action, UpgradeKind kind, CompoundTag settings) {
+        String prefix = action.startsWith("input_") ? "input_" : action.startsWith("fuel_") ? "fuel_" : "";
         String key = action.equals("toggle") ? "enabled" : action;
-        String operation = action.startsWith("input_") ? action.substring(6)
-                : action.startsWith("fuel_") ? action.substring(5) : action;
-        return switch (operation) {
+        String operation = action.substring(prefix.length());
+        String subject = prefix.isEmpty() ? "" : prefix.equals("input_") ? "Food and ore  •  " : "Fuel  •  ";
+        String label = label(operation, kind);
+        String value;
+        String help = help(operation, kind);
+        boolean pump = kind == UpgradeKind.ADVANCED_PUMP;
+        Icon icon = actionIcon(action);
+        boolean on = false;
+        switch (operation) {
             case "filter_mode" -> {
-                String initial = !operation.equals(action) || kind.family().equals("void") ? "ALLOW" : "BLOCK";
-                String value = settings.getStringOr(key, initial);
-                yield new Presentation(switch (value) {
-                    case "BLOCK" -> Icon.FILTER_BLOCK;
-                    case "CONTENTS" -> Icon.FILTER_CONTENTS;
-                    default -> Icon.FILTER_ALLOW;
-                }, label(action) + ": " + value, false);
+                String mode = settings.getStringOr(key, UpgradeFilters.defaultMode(kind, prefix));
+                if (mode.equals("BLOCK")) {
+                    icon = Icon.FILTER_BLOCK;
+                    value = "Skip these";
+                    help = pump ? "Move any liquid except the ones you picked." : "Use everything except the items you picked.";
+                } else if (mode.equals("CONTENTS")) {
+                    icon = Icon.FILTER_CONTENTS;
+                    value = kind.hasItemRules() ? "Saved spots" : pump ? "Match tanks" : kind.family().equals("deposit") ? "Match the chest" : "Match the bag";
+                    help = kind.hasItemRules() ? "Only use items that have saved spots in the bag." : pump ? "Move only liquids already in your bag’s tanks." : "Use the items already in the destination.";
+                } else {
+                    icon = Icon.FILTER_ALLOW;
+                    value = "Only these";
+                    help = pump ? "Leave empty to move any liquid." : prefix.equals("fuel_") ? "Leave empty to use any fuel."
+                            : prefix.equals("input_") ? "Pick items first so the bag knows what to cook."
+                            : "Use only the items you picked.";
+                }
             }
             case "filter_match" -> {
-                String value = settings.getStringOr(key, "ITEM");
-                yield new Presentation(switch (value) {
+                String mode = settings.getStringOr(key, "ITEM");
+                icon = switch (mode) {
                     case "NAMESPACE" -> Icon.MATCH_MOD;
                     case "TAGS" -> Icon.MATCH_TAGS;
-                    default -> Icon.MATCH_ITEM;
-                }, label(action) + ": " + value, false);
+                    default -> pump ? Icon.DROP : Icon.MATCH_ITEM;
+                };
+                value = switch (mode) {
+                    case "NAMESPACE" -> "Same mod";
+                    case "TAGS" -> pump ? "Liquid groups" : "Item groups";
+                    default -> pump ? "Same liquid" : "Same item";
+                };
             }
             case "match_damage", "match_components" -> {
-                boolean match = settings.getBooleanOr(key, false);
-                Icon icon = operation.equals("match_damage")
-                        ? match ? Icon.MATCH_DAMAGE : Icon.IGNORE_DAMAGE
-                        : match ? Icon.MATCH_COMPONENTS : Icon.IGNORE_COMPONENTS;
-                yield new Presentation(icon, label(action) + (match ? ": On" : ": Off"), false);
+                on = settings.getBooleanOr(key, pump && operation.equals("match_components"));
+                icon = operation.equals("match_damage") ? on ? Icon.MATCH_DAMAGE : Icon.IGNORE_DAMAGE
+                        : on ? Icon.MATCH_COMPONENTS : Icon.IGNORE_COMPONENTS;
+                if (pump) icon = operation.equals("match_damage") ? Icon.DAMAGE : Icon.COMPONENTS;
+                value = on ? "On" : "Off";
             }
-            case "tag_match" -> new Presentation(Icon.TAG, label(action) + ": " + settings.getStringOr(key, "ANY"), false);
+            case "tag_match" -> value = settings.getStringOr(key, "ANY").equals("ALL") ? "All groups" : "Any group";
+            case "claim_xp" -> value = Integer.toString(CookingRuntime.availableExperience(settings));
+            case "target_up", "target_down" -> value = "Level " + settings.getIntOr("target", 10);
+            case "levels_up", "levels_down" -> value = Integer.toString(settings.getIntOr("levels", 1));
             default -> {
                 Boolean initial = booleanDefault(key);
-                boolean booleanOption = initial != null || settings.getBoolean(key).isPresent();
-                boolean selected = booleanOption && settings.getBooleanOr(key, Boolean.TRUE.equals(initial));
-                String value = booleanOption ? selected ? "On" : "Off" : settings.getStringOr(key, enumDefault(key));
-                yield new Presentation(actionIcon(action), label(action) + (value.isEmpty() ? "" : ": " + value), selected);
+                on = initial != null && settings.getBooleanOr(key, initial);
+                value = initial == null ? valueName(settings.getStringOr(key, enumDefault(key)), key)
+                        : on ? "On" : "Off";
             }
+        }
+        return new Presentation(icon, subject + label + (value.isEmpty() ? "" : "  •  " + value), help, on);
+    }
+
+    private static String valueName(String value, String key) {
+        return switch (value) {
+            case "BOTH" -> key.equals("alchemy_targets") ? "Players and mobs" : "In and out";
+            case "INPUT", "input" -> "Into bag";
+            case "OUTPUT", "output" -> "Out of bag";
+            case "keep" -> "Keep target level";
+            case "OFF", "off" -> "Off";
+            case "ALL" -> "All discs";
+            case "ONE" -> "One disc";
+            case "STORAGE_OVERFLOW" -> "When bag is full";
+            case "SLOT_OVERFLOW" -> "When stack is full";
+            case "ALWAYS" -> "Always";
+            case "HALF" -> "Half a serving";
+            case "FULL" -> "Full serving";
+            case "ANY" -> "Any hunger";
+            case "AUTO" -> "Automatic";
+            case "MANUAL" -> "By hand";
+            case "ONLY_TOOLS" -> "Tools only";
+            case "PLAYERS" -> "Players";
+            case "NONPLAYERS" -> "Mobs";
+            default -> "";
         };
     }
 
-    /** Shift-only context help; the current effective value and explanation update together. */
-    static String help(String action, UpgradeKind kind, CompoundTag settings) {
-        String explanation = switch (action) {
-            case "toggle" -> "Turn this upgrade's automatic behavior on or off without removing it or clearing its settings.";
-            case "play" -> "Start playback at the first occupied disc slot. An empty jukebox does nothing.";
-            case "stop" -> "Stop this backpack's audio while keeping every disc and playback preference.";
-            case "previous" -> "Return to the previously played occupied disc. This does nothing when no playback history exists.";
-            case "next" -> "Advance to the next occupied disc; a manual next wraps at the end of the library.";
-            case "shuffle" -> "Randomize the remaining occupied-disc order. The disc already playing is not restarted.";
-            case "repeat" -> "Cycle OFF, ALL, and ONE. ALL restarts the library; ONE repeats the current disc after it finishes.";
-            case "filter_mode", "input_filter_mode", "fuel_filter_mode" ->
-                    "Cycle how this filter treats its choices: ALLOW accepts matches, BLOCK rejects matches, and CONTENTS derives choices from stored items when supported.";
-            case "filter_match", "input_filter_match" ->
-                    "Choose whether filter entries match the exact item, every item from the same mod namespace, or shared item tags.";
-            case "match_damage", "input_match_damage" ->
-                    "Choose whether durability and other damage values must match the filter entry.";
-            case "match_components", "input_match_components" ->
-                    "Choose whether components such as enchantments, potion contents, custom data, and names must match.";
-            case "tag_match", "input_tag_match" ->
-                    "Choose whether any selected tag may match or every selected tag must match.";
-            case "tags", "input_tags" ->
-                    "Open the namespaced item-tag editor for this filter, for example minecraft:logs.";
-            case "filter_direction" ->
-                    "Choose whether the storage filter controls items entering the backpack, leaving it, or both directions.";
-            case "inception_outer_inventory" ->
-                    "Allow an outer backpack to route storage operations through backpacks held inside it.";
-            case "inception_inner_upgrades" ->
-                    "Allow compatible upgrades installed in nested backpacks to participate in processing.";
-            case "inception_nested_first" ->
-                    "Try nested backpack storage before the outer backpack during routed insertion and extraction.";
-            case "magnet_items" -> "Choose whether the magnet attracts eligible nearby item entities.";
-            case "magnet_xp" -> "Choose whether the magnet attracts nearby experience orbs.";
-            case "hunger_mode" ->
-                    "Choose the hunger threshold for automatic feeding: half empty, fully empty, or any missing hunger.";
-            case "feed_when_hurt" ->
-                    "Allow automatic feeding while health is missing even when the selected hunger threshold is not met.";
-            case "void_mode" ->
-                    "Choose when matched items are destroyed: only when storage is full, when the target slot is full, or always when the server permits it.";
-            case "work_in_gui" ->
-                    "Allow this upgrade to continue automatic work while the backpack menu is open.";
-            case "fluids" ->
-                    "Open the fluid-filter editor. Rows copy the fluid in a filled cursor container without consuming it.";
-            case "tool_mode" ->
-                    "Choose how the tool swapper selects a stored tool for the block or entity being used.";
-            case "swap_weapons" ->
-                    "Allow the tool swapper to select matching weapons as well as mining tools.";
-            case "alchemy_targets" ->
-                    "Choose whether automatic potion use targets the wearer, nearby eligible entities, or both.";
-            case "alchemy_match_duration" ->
-                    "Require an existing effect's remaining duration to satisfy the configured potion rule.";
-            case "alchemy_match_amplifier" ->
-                    "Require an existing effect's strength to satisfy the configured potion rule.";
-            case "alchemy_match_all" ->
-                    "Require every effect on a multi-effect potion to pass before the potion is used.";
-            case "alchemy_all_missing" ->
-                    "Use a multi-effect potion only when all of its applicable effects are currently missing.";
-            case "container" -> kind.family().equals("tank")
-                    ? "Transfer fluid between this tank and the filled or empty container currently carried by the cursor."
-                    : "Transfer energy between this battery and the compatible item currently carried by the cursor.";
-            case "external_output" ->
-                    "Allow a placed backpack battery to push stored energy into compatible neighboring receivers.";
-            case "direction" -> kind.family().equals("xp_pump")
-                    ? "Choose whether the XP pump stores player experience in the backpack or returns stored experience to the player."
-                    : "Choose whether the pump imports fluid into the backpack tank or exports stored fluid.";
-            case "handlers" ->
-                    "Allow the pump to transfer with compatible adjacent fluid handlers.";
-            case "hands" ->
-                    "Allow the advanced pump to transfer with compatible containers held by the wearer.";
-            case "world" ->
-                    "Allow the advanced pump to collect or place fluid blocks in its configured world range.";
-            case "store" -> "Move one configured XP step from the player into backpack experience storage.";
-            case "take" -> "Move one configured XP step from backpack experience storage to the player.";
-            case "store_all" -> "Move as much player experience as capacity and server limits allow into the backpack.";
-            case "take_all" -> "Return as much stored backpack experience as the player can receive.";
-            case "target_up" -> "Raise the automatic XP target level used by the pump.";
-            case "target_down" -> "Lower the automatic XP target level used by the pump.";
-            case "levels_up" -> "Increase the number of experience levels moved by each manual step.";
-            case "levels_down" -> "Decrease the number of experience levels moved by each manual step.";
-            case "mending" ->
-                    "Allow stored experience to repair damaged equipment with Mending when the server setting permits it.";
-            case "slot_rules" ->
-                    "Open per-filter-slot rules such as refill limits or alchemy health conditions.";
-            default -> "Adjust this upgrade setting. The change applies to this installed upgrade only.";
+    private static String label(String action, UpgradeKind kind) {
+        return switch (action) {
+            case "toggle" -> title(kind);
+            case "filter_mode" -> kind.hasItemRules() ? "Filter list" : "Use";
+            case "filter_rows" -> "Pick items to filter";
+            case "filter_match" -> "Match by";
+            case "match_damage" -> kind == UpgradeKind.ADVANCED_PUMP ? "Check held container wear" : "Check wear";
+            case "match_components" -> kind == UpgradeKind.ADVANCED_PUMP ? "Check liquid details" : "Check item details";
+            case "tag_match" -> "Require";
+            case "tags" -> kind == UpgradeKind.ADVANCED_PUMP ? "Choose liquid groups" : "Choose item groups";
+            case "filter_direction" -> "Check items going";
+            case "inception_outer_inventory" -> "Use bags inside";
+            case "inception_inner_upgrades" -> "Use their upgrades";
+            case "inception_nested_first" -> "Try inner bags first";
+            case "magnet_items" -> "Pull in items";
+            case "magnet_xp" -> "Pull in XP";
+            case "hunger_mode" -> "Eat when missing";
+            case "feed_when_hurt" -> "Eat sooner when hurt";
+            case "void_mode" -> "Destroy items";
+            case "work_in_gui" -> "Work with bag open";
+            case "fluids" -> "Choose liquids";
+            case "tool_mode" -> "Switch tools";
+            case "swap_weapons" -> "Switch weapons";
+            case "alchemy_targets" -> "Use potions on";
+            case "alchemy_match_duration" -> "Check time left";
+            case "alchemy_match_amplifier" -> "Check strength";
+            case "alchemy_match_all" -> "Check all effects";
+            case "alchemy_all_missing" -> "Need all effects missing";
+            case "container" -> kind == UpgradeKind.TANK ? "Use bucket" : "Move power";
+            case "external_output" -> "Power nearby machines";
+            case "direction" -> kind == UpgradeKind.XP_PUMP ? "Move XP" : "Move liquid";
+            case "handlers" -> "Use nearby tanks";
+            case "hands" -> "Use held containers";
+            case "held_bags" -> "Include held bags";
+            case "world" -> "Use liquid blocks";
+            case "claim_xp" -> "Collect cooking XP";
+            case "store" -> "Store XP";
+            case "take" -> "Take XP";
+            case "store_all" -> "Store all XP";
+            case "take_all" -> "Take all XP";
+            case "target_up" -> "Raise target";
+            case "target_down" -> "Lower target";
+            case "levels_up" -> "Move more levels";
+            case "levels_down" -> "Move fewer levels";
+            case "slot_rules" -> kind.family().equals("alchemy") ? "When to drink" : "Where to refill";
+            default -> Character.toUpperCase(action.charAt(0)) + action.substring(1);
         };
-        return presentation(action, kind, settings).label() + ". " + explanation;
+    }
+
+    private static String help(String action, UpgradeKind kind) {
+        return switch (action) {
+            case "toggle" -> "Pause or start this upgrade. Your choices stay.";
+            case "play" -> "Play the first disc.";
+            case "stop" -> "Stop the music. Your discs stay here.";
+            case "previous" -> "Go back to the last disc you heard.";
+            case "next" -> "Skip to the next disc.";
+            case "shuffle" -> "Play the rest in a random order.";
+            case "repeat" -> "Play once, repeat every disc, or repeat one.";
+            case "filter_rows" -> "Limit the items you picked in the blue boxes.";
+            case "filter_match" -> kind == UpgradeKind.ADVANCED_PUMP ? "Compare liquid type, mod or group." : "Match by item, mod or group, like logs.";
+            case "match_damage" -> kind == UpgradeKind.ADVANCED_PUMP ? "Compare wear when using a held container." : "Tools must have the same wear.";
+            case "match_components" -> kind == UpgradeKind.ADVANCED_PUMP ? "Check details like a custom liquid name." : "Check names, enchantments and potion effects.";
+            case "tag_match" -> "Match one group or all the groups you chose.";
+            case "tags" -> kind == UpgradeKind.ADVANCED_PUMP ? "Pick a group of liquids, like water." : "Choose groups of items, like logs.";
+            case "filter_direction" -> "Choose which way the filter works.";
+            case "inception_outer_inventory" -> "Let items move to and from the bags inside.";
+            case "inception_inner_upgrades" -> "Let upgrades in the bags inside do their jobs.";
+            case "inception_nested_first" -> "Try the bags inside before the outer bag.";
+            case "magnet_items" -> "Pull nearby dropped items into the bag.";
+            case "magnet_xp" -> "Pull in little green experience orbs.";
+            case "hunger_mode" -> "Wait until you need this much of the food.";
+            case "feed_when_hurt" -> "Eat if hurt and hungry, even a little.";
+            case "void_mode" -> "Items that go in the trash are gone for good.";
+            case "work_in_gui" -> "Keep working while you look in your bag.";
+            case "fluids" -> "Pick which liquids the trash rule checks.";
+            case "tool_mode" -> "Decide when the bag picks a tool for you.";
+            case "swap_weapons" -> "Pick a weapon when you attack.";
+            case "alchemy_targets" -> "Choose who can get potion effects.";
+            case "alchemy_match_duration" -> "Check how long an effect will last.";
+            case "alchemy_match_amplifier" -> "Check how strong an effect is.";
+            case "alchemy_match_all" -> "Every effect on the potion must pass.";
+            case "alchemy_all_missing" -> "Wait until all the effects have worn off.";
+            case "container" -> kind == UpgradeKind.TANK ? "Click with a container to fill or empty it."
+                    : "Click with a tool or battery to move power.";
+            case "external_output" -> "Put the bag down to send power next door.";
+            case "direction" -> kind == UpgradeKind.XP_PUMP ? "Store XP, take XP, stay at one level or stop."
+                    : "Fill or empty the bag's tank.";
+            case "handlers" -> "Move liquid to or from a tank next door.";
+            case "hands" -> "Move liquid to or from containers in your hands.";
+            case "held_bags" -> "Let the pump use other bags in your hands too.";
+            case "world" -> "Pick up or place liquid in the world.";
+            case "claim_xp" -> "Take earned XP. Leftover bits stay in the bag.";
+            case "store" -> "Put some of your XP into a tank.";
+            case "take" -> "Take some XP back from a tank.";
+            case "store_all" -> "Store as much XP as fits.";
+            case "take_all" -> "Take as much XP as you can.";
+            case "target_up", "target_down" -> "Change the level the pump aims for.";
+            case "levels_up", "levels_down" -> "Set how many levels Store or Take moves.";
+            case "mending" -> "Use XP to fix gear with Mending.";
+            case "slot_rules" -> "Set a different rule for each item you pick.";
+            default -> "";
+        };
     }
 
     private static Boolean booleanDefault(String key) {
         return switch (key) {
             case "enabled", "external_output", "magnet_items", "magnet_xp", "feed_when_hurt", "swap_weapons",
-                    "handlers", "hands", "mending", "inception_outer_inventory", "inception_inner_upgrades",
+                    "handlers", "hands", "held_bags", "mending", "inception_outer_inventory", "inception_inner_upgrades",
                     "inception_nested_first", "alchemy_match_duration", "alchemy_match_amplifier",
                     "alchemy_match_all", "alchemy_all_missing" -> true;
             case "shuffle", "work_in_gui", "world", "grid_refill" -> false;
@@ -221,22 +310,14 @@ final class UpgradeControls {
             case "shuffle" -> Icon.SHUFFLE;
             case "repeat" -> Icon.REPEAT;
             case "toggle", "mending" -> Icon.POWER;
-            case "container", "store", "take", "store_all", "take_all" -> Icon.TRANSFER;
+            case "container", "claim_xp", "store", "take", "store_all", "take_all" -> Icon.TRANSFER;
             case "tags", "input_tags" -> Icon.TAG;
             case "direction", "filter_direction", "external_output" -> Icon.DIRECTION;
             case "target_up", "levels_up" -> Icon.PLUS;
             case "target_down", "levels_down" -> Icon.MINUS;
-            case "slot_rules" -> Icon.MEMORY;
+            case "slot_rules", "filter_rows" -> Icon.MEMORY;
             default -> Icon.FILTER;
         };
     }
-    static String label(String action) {
-        if (action.equals("toggle")) return "Enabled";
-        if (action.equals("container")) return "Use cursor container";
-        if (action.equals("external_output")) return "External energy output";
-        if (action.equals("fluids")) return "Fluid filters";
-        if (action.equals("slot_rules")) return "Slot rules";
-        String words = action.replace('_', ' ').replace(':', ' ');
-        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
-    }
+
 }

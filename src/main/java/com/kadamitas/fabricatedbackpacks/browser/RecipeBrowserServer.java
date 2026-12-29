@@ -2,9 +2,7 @@ package com.kadamitas.fabricatedbackpacks.browser;
 
 import com.kadamitas.fabricatedbackpacks.menu.WorkstationMenus;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -61,19 +59,23 @@ public final class RecipeBrowserServer {
         ServerPlayNetworking.registerGlobalReceiver(BrowserCatalogRequest.TYPE, (request, context) -> sendPage(context.player(), request));
         ServerPlayNetworking.registerGlobalReceiver(BrowserTransferRequest.TYPE, (request, context) -> transfer(context.player(), request));
         ServerPlayNetworking.registerGlobalReceiver(BrowserContextRequest.TYPE, (request, context) -> sendContext(context.player(), request));
-        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
-            if (!success) return;
-            CATALOGS.remove(server);
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (ServerPlayNetworking.canSend(player, BrowserCatalogInvalidated.TYPE)) ServerPlayNetworking.send(player, BrowserCatalogInvalidated.INSTANCE);
-            }
-        });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            CATALOGS.remove(server);
-            REQUESTS.clear();
-        });
-        ServerPlayConnectionEvents.DISCONNECT.register((connection, server) -> REQUESTS.remove(connection.player.getUUID()));
     }
+
+    public static void reload(MinecraftServer server) {
+        CATALOGS.remove(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (ServerPlayNetworking.canSend(player, BrowserCatalogInvalidated.TYPE)) {
+                ServerPlayNetworking.send(player, BrowserCatalogInvalidated.INSTANCE);
+            }
+        }
+    }
+
+    public static void stop(MinecraftServer server) {
+        CATALOGS.remove(server);
+        REQUESTS.clear();
+    }
+
+    public static void disconnect(ServerPlayer player) { REQUESTS.remove(player.getUUID()); }
 
     private static void sendContext(ServerPlayer player, BrowserContextRequest request) {
         if (!allowRequest(player) || !ServerPlayNetworking.canSend(player, BrowserContext.TYPE)) return;

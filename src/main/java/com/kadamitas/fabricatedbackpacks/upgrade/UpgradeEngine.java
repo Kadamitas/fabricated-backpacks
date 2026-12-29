@@ -1,5 +1,7 @@
 package com.kadamitas.fabricatedbackpacks.upgrade;
 
+import com.kadamitas.fabricatedbackpacks.domain.UpgradeKind;
+import com.kadamitas.fabricatedbackpacks.gameplay.CookingFuels;
 import com.kadamitas.fabricatedbackpacks.registry.BackpackRegistry;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.gameplay.BackpackTraversal;
@@ -37,13 +39,10 @@ import java.util.function.BiPredicate;
 public final class UpgradeEngine {
     private record Key(MinecraftServer server, String identity) { }
     private static final class Context {
-        ServerLevel level;
         BlockPos position;
         LivingEntity carrier;
-        int lastTick = Integer.MIN_VALUE;
-        int lastSeen;
+        int lastSeen = Integer.MIN_VALUE;
         boolean inserted;
-        final Set<Integer> manualChanges = new HashSet<>();
     }
     private static final Map<Key, Context> CONTEXTS = new HashMap<>();
     private static final Set<String> INSERTED = new HashSet<>();
@@ -60,40 +59,39 @@ public final class UpgradeEngine {
     public static void tick(BagInventory bag, ServerLevel level, BlockPos position, LivingEntity carrier) {
         Key key = new Key(level.getServer(), bag.identity());
         Context context = CONTEXTS.computeIfAbsent(key, ignored -> new Context());
-        context.level = level;
         context.position = position.immutable();
         context.carrier = carrier;
-        context.lastSeen = level.getServer().getTickCount();
-        if (context.lastTick == context.lastSeen) return;
-        context.lastTick = context.lastSeen;
+        int now = level.getServer().getTickCount();
+        if (context.lastSeen == now) return;
+        context.lastSeen = now;
         context.inserted |= INSERTED.remove(bag.identity());
         Set<Integer> manual = MANUAL_CHANGES.remove(bag.identity());
-        if (manual != null) context.manualChanges.addAll(manual);
         for (InstalledUpgrade upgrade : bag.installedUpgrades()) {
-            if (!UpgradeFilters.enabled(bag, upgrade)) {
-                JukeboxRuntime.stopUpgrade(bag, upgrade.slot(), level.getServer());
-                AlchemyRuntime.cancel(bag, upgrade.slot(), level.getServer());
-                if (bag.settings(upgrade).getBooleanOr("burning", false)) bag.updateSettings(upgrade, tag -> tag.putBoolean("burning", false));
+            CompoundTag settings = bag.settings(upgrade);
+            if (!settings.getBooleanOr("enabled", true)) {
+                pause(bag, upgrade, level.getServer(), settings);
                 continue;
             }
             switch (upgrade.kind().family()) {
-                case "cooking" -> CookingRuntime.tick(bag, upgrade, level);
+                case "cooking" -> CookingRuntime.tick(bag, upgrade, level, settings);
                 case "jukebox" -> JukeboxRuntime.tick(bag, upgrade, level, position, carrier);
-                case "magnet" -> magnet(bag, upgrade, level, position, carrier);
+                case "magnet" -> magnet(bag, upgrade, level, position, carrier, settings);
                 case "feeding" -> ConsumptionRuntime.feed(bag, upgrade, level, position, carrier);
                 case "refill" -> TransferRuntime.refill(bag, upgrade, level, position, carrier);
                 case "alchemy" -> AlchemyRuntime.tick(bag, upgrade, level, position, carrier);
                 case "compacting" -> {
                     var rules = BackpackConfig.get().upgrades().compacting();
-                    if ((context.inserted || bag.settings(upgrade).getBooleanOr("work_in_gui", false)) && level.getGameTime() % rules.interval() == 0) {
+                    if ((context.inserted || settings.getBooleanOr("work_in_gui", false)) && level.getGameTime() % rules.interval() == 0) {
                         CompactingRuntime.compact(bag, upgrade, level, rules.maximumOperations());
                     }
                 }
-                case "void" -> voidManualChanges(bag, upgrade, context.manualChanges);
+                case "void" -> {
+                    if (manual != null && alwaysVoidAllowed && settings.getBooleanOr("work_in_gui", false)
+                            && voidMode(settings).equals("ALWAYS")) voidManualChanges(bag, upgrade, manual);
+                }
                 default -> { /* Storage, workstations, protection and resource adapters own their separate entry points. */ }
             }
         }
-        context.manualChanges.clear();
     }
 
     public static boolean acceptsInput(BagInventory bag, ItemStack stack) { return accepts(bag, stack, true); }
@@ -101,10 +99,12 @@ public final class UpgradeEngine {
     private static boolean accepts(BagInventory bag, ItemStack stack, boolean input) {
         if (stack.isEmpty()) return false;
         for (InstalledUpgrade upgrade : bag.installedUpgrades()) {
-            if (!upgrade.kind().family().equals("filter") || !UpgradeFilters.enabled(bag, upgrade)) continue;
-            String direction = bag.settings(upgrade).getStringOr("filter_direction", "BOTH");
+            if (!upgrade.kind().family().equals("filter")) continue;
+            CompoundTag settings = bag.settings(upgrade);
+            if (!settings.getBooleanOr("enabled", true)) continue;
+            String direction = settings.getStringOr("filter_direction", "BOTH");
             if (direction.equals(input ? "OUTPUT" : "INPUT")) continue;
-            if (!UpgradeFilters.matches(bag, upgrade, stack)) return false;
+            if (!UpgradeFilters.matcher(bag, upgrade, settings, null).test(stack)) return false;
         }
         return true;
     }
@@ -114,10 +114,7 @@ public final class UpgradeEngine {
         if (supplied.isEmpty()) return ItemStack.EMPTY;
         if (simulate && BackpackTraversal.usesChildren(bag)) bag = BackpackTraversal.simulationCopy(bag);
         if (!acceptsInput(bag, supplied)) return supplied.copy();
-        BagInventory owner = bag;
-        InstalledUpgrade voider = BackpackRegistry.isBackpack(supplied) ? null : bag.installedUpgrades().stream()
-                .filter(upgrade -> upgrade.kind().family().equals("void") && UpgradeFilters.enabled(owner, upgrade)
-                        && UpgradeFilters.matches(owner, upgrade, supplied)).findFirst().orElse(null);
+        InstalledUpgrade voider = matchingVoid(bag, supplied);
         ItemStack remainder;
         if (voider == null) remainder = BackpackTraversal.insert(bag, supplied, simulate, null);
         else {
@@ -133,10 +130,23 @@ public final class UpgradeEngine {
         return remainder;
     }
 
+    /** Ordinary insertions and transactional item storage use the same first matching void upgrade. */
+    public static InstalledUpgrade matchingVoid(BagInventory bag, ItemStack supplied) {
+        if (supplied.isEmpty() || BackpackRegistry.isBackpack(supplied)) return null;
+        for (InstalledUpgrade upgrade : bag.installedUpgrades()) {
+            if (!upgrade.kind().family().equals("void")) continue;
+            CompoundTag settings = bag.settings(upgrade);
+            if (settings.getBooleanOr("enabled", true) && UpgradeFilters.matcher(bag, upgrade, settings, null).test(supplied)) return upgrade;
+        }
+        return null;
+    }
+
     public static String voidMode(CompoundTag settings) {
-        String mode = settings.getStringOr("void_mode", "STORAGE_OVERFLOW");
-        if (!Set.of("ALWAYS", "SLOT_OVERFLOW", "STORAGE_OVERFLOW").contains(mode)) return "STORAGE_OVERFLOW";
-        return mode.equals("ALWAYS") && (!alwaysVoidAllowed || !BackpackConfig.get().upgrades().allowAlwaysVoid()) ? "STORAGE_OVERFLOW" : mode;
+        return switch (settings.getStringOr("void_mode", "STORAGE_OVERFLOW")) {
+            case "SLOT_OVERFLOW" -> "SLOT_OVERFLOW";
+            case "ALWAYS" -> alwaysVoidAllowed && BackpackConfig.get().upgrades().allowAlwaysVoid() ? "ALWAYS" : "STORAGE_OVERFLOW";
+            default -> "STORAGE_OVERFLOW";
+        };
     }
 
     private static ItemStack insertSlotOverflow(BagInventory bag, InstalledUpgrade upgrade, ItemStack supplied, boolean simulate) {
@@ -163,16 +173,20 @@ public final class UpgradeEngine {
 
     public static void pause(BagInventory bag, MinecraftServer server) {
         for (InstalledUpgrade upgrade : bag.installedUpgrades()) {
-            stopUpgrade(bag, upgrade.slot(), server);
-            if (bag.settings(upgrade).getBooleanOr("burning", false)) bag.updateSettings(upgrade, tag -> tag.putBoolean("burning", false));
+            pause(bag, upgrade, server, bag.settings(upgrade));
         }
     }
 
+    private static void pause(BagInventory bag, InstalledUpgrade upgrade, MinecraftServer server, CompoundTag settings) {
+        stopUpgrade(bag, upgrade.slot(), server);
+        if (settings.getBooleanOr("burning", false)) bag.updateSettings(upgrade, tag -> tag.putBoolean("burning", false));
+    }
+
     private static void voidManualChanges(BagInventory bag, InstalledUpgrade upgrade, Set<Integer> changed) {
-        if (!alwaysVoidAllowed || !bag.settings(upgrade).getBooleanOr("work_in_gui", false) || !voidMode(bag.settings(upgrade)).equals("ALWAYS")) return;
+        var filter = UpgradeFilters.matcher(bag, upgrade);
         for (int slot : changed) {
             ItemStack stack = bag.getItem(slot);
-            if (!stack.isEmpty() && !BackpackRegistry.isBackpack(stack) && UpgradeFilters.matches(bag, upgrade, stack)) bag.setItem(slot, ItemStack.EMPTY);
+            if (!BackpackRegistry.isBackpack(stack) && filter.test(stack)) bag.setItem(slot, ItemStack.EMPTY);
         }
     }
 
@@ -224,14 +238,15 @@ public final class UpgradeEngine {
         return true;
     }
 
-    private static void magnet(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level, BlockPos position, LivingEntity carrier) {
-        CompoundTag state = bag.settings(upgrade);
+    private static void magnet(BagInventory bag, InstalledUpgrade upgrade, ServerLevel level, BlockPos position, LivingEntity carrier, CompoundTag state) {
         if (!state.getBooleanOr("magnet_items", true) || level.getGameTime() < state.getLongOr("magnet_next", 0)) return;
         var rules = BackpackConfig.get().upgrades().magnet();
         int range = rules.radius(upgrade.kind());
         boolean moved = false;
-        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(position).inflate(range), candidate -> canCollect(candidate, carrier, true))) {
-            if (UpgradeFilters.matches(bag, upgrade, item.getItem())) moved |= collect(bag, item, carrier);
+        var nearby = level.getEntitiesOfClass(ItemEntity.class, new AABB(position).inflate(range), candidate -> canCollect(candidate, carrier, true));
+        if (!nearby.isEmpty()) {
+            var filter = UpgradeFilters.matcher(bag, upgrade, state, null);
+            for (ItemEntity item : nearby) if (filter.test(item.getItem())) moved |= collect(bag, item, carrier);
         }
         int delay = moved ? rules.activeTicks() : rules.idleTicks();
         bag.updateSettings(upgrade, tag -> tag.putLong("magnet_next", level.getGameTime() + delay));
@@ -258,8 +273,8 @@ public final class UpgradeEngine {
     public static boolean pickBlock(BagInventory bag, ServerPlayer player, ItemStack desired) { return useFirst(bag, active -> TransferRuntime.pickBlock(active, player, desired)); }
 
     public static void outputTaken(BagInventory bag, int upgradeSlot, ServerPlayer player) {
-        bag.installedUpgrades().stream().filter(upgrade -> upgrade.slot() == upgradeSlot && upgrade.kind().family().equals("cooking"))
-                .findFirst().ifPresent(upgrade -> CookingRuntime.claimExperience(bag, upgrade, player));
+        InstalledUpgrade upgrade = bag.upgradeAt(upgradeSlot);
+        if (upgrade != null && upgrade.kind().family().equals("cooking")) CookingRuntime.claimExperience(bag, upgrade, player);
     }
 
     public static boolean isValidAuxiliary(BagInventory bag, InstalledUpgrade upgrade, int slot, ItemStack stack, ServerLevel level) {
@@ -268,7 +283,7 @@ public final class UpgradeEngine {
             case "jukebox" -> JukeboxRuntime.isDisc(stack);
             case "cooking" -> switch (slot) {
                 case CookingRuntime.INPUT -> CookingRuntime.recipe(level, upgrade.kind(), stack).isPresent();
-                case CookingRuntime.FUEL -> com.kadamitas.fabricatedbackpacks.upgrade.CookingFuels.isFuel(stack) || stack.is(Items.BUCKET);
+                case CookingRuntime.FUEL -> CookingFuels.accepts(stack) || stack.is(Items.BUCKET);
                 default -> false;
             };
             case "tank", "battery" -> com.kadamitas.fabricatedbackpacks.resource.ResourceRuntime.isValidAuxiliary(upgrade.kind(), slot, stack);
@@ -276,19 +291,18 @@ public final class UpgradeEngine {
         };
     }
 
+    public static boolean canToggle(UpgradeKind kind) { return !FIXED_UPGRADES.contains(kind.family()); }
+
     public static boolean action(BagInventory bag, int upgradeSlot, String action, ServerPlayer player) {
         if (action == null || action.length() > 160) return false;
-        InstalledUpgrade upgrade = bag.installedUpgrades().stream().filter(candidate -> candidate.slot() == upgradeSlot).findFirst().orElse(null);
+        InstalledUpgrade upgrade = bag.upgradeAt(upgradeSlot);
         if (upgrade == null) return false;
         CompoundTag state = bag.settings(upgrade);
         if (action.equals("toggle")) {
-            if (FIXED_UPGRADES.contains(upgrade.kind().family())) return false;
+            if (!canToggle(upgrade.kind())) return false;
             boolean enabled = !state.getBooleanOr("enabled", true);
             bag.updateSettings(upgrade, tag -> { tag.putBoolean("enabled", enabled); if (!enabled) tag.putBoolean("burning", false); });
-            if (!enabled) {
-                JukeboxRuntime.stopUpgrade(bag, upgradeSlot, player.level().getServer());
-                AlchemyRuntime.cancel(bag, upgradeSlot, player.level().getServer());
-            }
+            if (!enabled) stopUpgrade(bag, upgradeSlot, player.level().getServer());
             return true;
         }
         if (upgrade.kind().family().equals("jukebox") && Set.of("play", "stop", "next", "previous", "prev", "shuffle", "repeat").contains(action)) {
@@ -297,37 +311,47 @@ public final class UpgradeEngine {
             return JukeboxRuntime.action(bag, upgrade, player.level(), context == null ? player.blockPosition() : context.position,
                     context == null ? player : context.carrier, action);
         }
-        if (action.equals("claim_xp") && upgrade.kind().family().equals("cooking")) { outputTaken(bag, upgradeSlot, player); return true; }
+        if (action.equals("claim_xp") && upgrade.kind().family().equals("cooking")) { CookingRuntime.claimExperience(bag, upgrade, player); return true; }
         String prefix = action.startsWith("input_") ? "input_" : action.startsWith("fuel_") ? "fuel_" : "";
         String operation = action.substring(prefix.length());
         if (!prefix.isEmpty() && !CookingRuntime.automatic(upgrade.kind())) return false;
+        boolean advancedFilter = upgrade.kind().advanced() || prefix.equals("input_");
         if (operation.equals("filter_mode") && bag.filterSlots(upgrade) > 0) {
-            cycle(bag, upgrade, prefix + "filter_mode", prefix.isEmpty() && !upgrade.kind().family().equals("void") ? "BLOCK" : "ALLOW", "ALLOW", "BLOCK", "CONTENTS");
-            if (bag.settings(upgrade).getStringOr(prefix + "filter_mode", "BLOCK").equals("CONTENTS")
-                    && bag.settings(upgrade).getStringOr(prefix + "filter_match", "ITEM").equals("TAGS")) {
-                bag.updateSettings(upgrade, tag -> tag.putString(prefix + "filter_match", "ITEM"));
-            }
+            bag.updateSettings(upgrade, tag -> {
+                String mode = cycle(tag, action, UpgradeFilters.defaultMode(upgrade.kind(), prefix), "ALLOW", "BLOCK", "CONTENTS");
+                if (mode.equals("CONTENTS") && tag.getStringOr(prefix + "filter_match", "ITEM").equals("TAGS")) {
+                    tag.putString(prefix + "filter_match", "ITEM");
+                }
+            });
             return true;
         }
-        if (operation.equals("filter_match") && (upgrade.kind().advanced() || prefix.equals("input_"))) {
-            cycle(bag, upgrade, prefix + "filter_match", "ITEM", "ITEM", "NAMESPACE", "TAGS");
-            if (bag.settings(upgrade).getStringOr(prefix + "filter_match", "ITEM").equals("TAGS") && bag.settings(upgrade).getStringOr(prefix + "filter_mode", "BLOCK").equals("CONTENTS")) {
-                bag.updateSettings(upgrade, tag -> tag.putString(prefix + "filter_mode", "ALLOW"));
-            }
+        if ((operation.equals("filter_match") || operation.equals("use_groups")) && advancedFilter && bag.filterSlots(upgrade) > 0) {
+            String key = prefix + "filter_match";
+            boolean direct = operation.equals("use_groups");
+            boolean wasGroups = state.getStringOr(key, "ITEM").equals("TAGS");
+            if (direct && !wasGroups && state.getStringOr(prefix + "tags", "").isBlank()) return false;
+            bag.updateSettings(upgrade, tag -> {
+                if (direct) tag.putString(key, wasGroups ? "ITEM" : "TAGS");
+                else cycle(tag, key, "ITEM", "ITEM", "NAMESPACE", "TAGS");
+                String match = tag.getStringOr(key, "ITEM");
+                if (match.equals("TAGS") && tag.getStringOr(prefix + "filter_mode", "BLOCK").equals("CONTENTS")) {
+                    tag.putString(prefix + "filter_mode", "ALLOW");
+                }
+            });
             return true;
         }
-        if (Set.of("match_damage", "match_components", "tag_match").contains(operation) && (upgrade.kind().advanced() || prefix.equals("input_"))) {
-            if (operation.equals("tag_match")) cycle(bag, upgrade, prefix + operation, "ANY", "ANY", "ALL");
-            else toggle(bag, upgrade, prefix + operation, false);
+        if (advancedFilter && Set.of("match_damage", "match_components", "tag_match").contains(operation)) {
+            if (operation.equals("tag_match")) cycle(bag, upgrade, action, "ANY", "ANY", "ALL");
+            else toggle(bag, upgrade, action, upgrade.kind() == UpgradeKind.ADVANCED_PUMP && operation.equals("match_components"));
             return true;
         }
-        if (operation.startsWith("tag:") && (upgrade.kind().advanced() || prefix.equals("input_"))) {
+        if (operation.startsWith("tag:") && advancedFilter) {
             String tag = operation.substring(4);
             if (Identifier.tryParse(tag) == null || !tag.contains(":")) return false;
             Set<String> selected = new HashSet<>(Arrays.asList(state.getStringOr(prefix + "tags", "").split(",")));
             selected.remove("");
             if (!selected.add(tag)) selected.remove(tag);
-            if (selected.size() > 64) return false;
+            if (selected.size() > FilterTags.LIMIT) return false;
             bag.updateSettings(upgrade, data -> data.putString(prefix + "tags", String.join(",", selected.stream().sorted().toList())));
             return true;
         }
@@ -359,14 +383,22 @@ public final class UpgradeEngine {
         int row;
         try { row = Integer.parseInt(parts[1]); } catch (NumberFormatException invalid) { return false; }
         if (row < 0 || row >= bag.filterSlots(upgrade)) return false;
+        if (parts.length == 2 && parts[0].equals("filter_row") && upgrade.kind().hasItemRules()) {
+            if (bag.ghost(upgrade, row).isEmpty()) return false;
+            var selected = UpgradeFilters.filterRows(bag, upgrade, bag.settings(upgrade));
+            selected.flip(row);
+            bag.updateSettings(upgrade, tag -> tag.putIntArray("filter_rows", selected.stream().toArray()));
+            return true;
+        }
         if (parts[0].equals("refill_target") && upgrade.kind().family().equals("refill") && upgrade.kind().advanced()) {
             cycle(bag, upgrade, "refill_target_" + row, "ANY", "ANY", "MAIN_HAND", "OFF_HAND", "HOTBAR_1", "HOTBAR_2", "HOTBAR_3", "HOTBAR_4", "HOTBAR_5", "HOTBAR_6", "HOTBAR_7", "HOTBAR_8", "HOTBAR_9");
             return true;
         }
         if (!upgrade.kind().family().equals("alchemy")) return false;
         if (parts[0].equals("alchemy_condition")) {
-            if (bag.ghost(upgrade, row).isEmpty()) return false;
-            cycle(bag, upgrade, "alchemy_condition_" + row, AlchemyRuntime.defaultCondition(bag.ghost(upgrade, row)).name(),
+            ItemStack ghost = bag.ghost(upgrade, row);
+            if (ghost.isEmpty()) return false;
+            cycle(bag, upgrade, "alchemy_condition_" + row, AlchemyRuntime.defaultCondition(ghost).name(),
                     Arrays.stream(AlchemyRuntime.Condition.values()).map(Enum::name).toArray(String[]::new));
             return true;
         }
@@ -382,13 +414,16 @@ public final class UpgradeEngine {
     }
 
     private static void toggle(BagInventory bag, InstalledUpgrade upgrade, String key, boolean initial) {
-        boolean next = !bag.settings(upgrade).getBooleanOr(key, initial);
-        bag.updateSettings(upgrade, tag -> tag.putBoolean(key, next));
+        bag.updateSettings(upgrade, tag -> tag.putBoolean(key, !tag.getBooleanOr(key, initial)));
     }
     private static void cycle(BagInventory bag, InstalledUpgrade upgrade, String key, String initial, String... values) {
-        int index = Arrays.asList(values).indexOf(bag.settings(upgrade).getStringOr(key, initial));
+        bag.updateSettings(upgrade, tag -> cycle(tag, key, initial, values));
+    }
+    private static String cycle(CompoundTag tag, String key, String initial, String... values) {
+        int index = Arrays.asList(values).indexOf(tag.getStringOr(key, initial));
         String next = values[(index + 1) % values.length];
-        bag.updateSettings(upgrade, tag -> tag.putString(key, next));
+        tag.putString(key, next);
+        return next;
     }
 
     public static void stopUpgrade(BagInventory bag, int slot, MinecraftServer server) {

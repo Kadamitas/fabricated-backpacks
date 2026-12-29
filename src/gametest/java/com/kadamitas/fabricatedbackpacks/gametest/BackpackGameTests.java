@@ -83,7 +83,10 @@ public final class BackpackGameTests implements ModInitializer {
     @GameTest(structure = STRUCTURE, maxTicks = 240) public void conduitBranchedRoutingFairness(GameTestHelper helper) { ConduitGameTests.branchedRoutingFairness(helper); }
     @GameTest(structure = STRUCTURE, maxTicks = 160) public void conduitTransactionAbortAndReplacement(GameTestHelper helper) { ConduitGameTests.transactionAbortAndReplacement(helper); }
     @GameTest(structure = STRUCTURE, maxTicks = 160) public void conduitSplitModesAndChunkBoundaries(GameTestHelper helper) { ConduitGameTests.splitModesAndChunkBoundaries(helper); }
-    @GameTest(structure = STRUCTURE, maxTicks = 160) public void conduitForwardingAndSharedBudgets(GameTestHelper helper) { ConduitGameTests.forwardingAndSharedBudgets(helper); }
+    // This test observes a push and a scheduled pull in the same tick. Give it its own
+    // batch so unrelated stress networks cannot consume the level's work allowance first.
+    @GameTest(structure = STRUCTURE, maxTicks = 160, environment = "fabricated_backpacks_tests:shared_budget")
+    public void conduitForwardingAndSharedBudgets(GameTestHelper helper) { ConduitGameTests.forwardingAndSharedBudgets(helper); }
     @GameTest(structure = STRUCTURE, maxTicks = 160) public void conduitRedstoneAndPersistedConfiguration(GameTestHelper helper) { ConduitGameTests.redstoneAndPersistedConfiguration(helper); }
     @GameTest(structure = STRUCTURE, maxTicks = 100) public void conduitSourceCursorLifecycle(GameTestHelper helper) { ConduitGameTests.sourceCursorLifecycle(helper); }
     @GameTest(structure = STRUCTURE, maxTicks = 100) public void conduitReboundEndpointViews(GameTestHelper helper) { ConduitGameTests.reboundEndpointViews(helper); }

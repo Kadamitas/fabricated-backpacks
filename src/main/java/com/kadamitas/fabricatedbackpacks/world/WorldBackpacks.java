@@ -1,5 +1,6 @@
 package com.kadamitas.fabricatedbackpacks.world;
 
+import com.kadamitas.fabricatedbackpacks.platform.attachment.Attachments;
 import com.kadamitas.fabricatedbackpacks.config.BackpackConfig;
 import com.kadamitas.fabricatedbackpacks.config.RuleMatchers;
 import com.kadamitas.fabricatedbackpacks.config.ServerConfig;
@@ -10,8 +11,7 @@ import com.kadamitas.fabricatedbackpacks.storage.BagComponents;
 import com.kadamitas.fabricatedbackpacks.storage.BagInventory;
 import com.kadamitas.fabricatedbackpacks.storage.InstalledUpgrade;
 import com.kadamitas.fabricatedbackpacks.upgrade.JukeboxRuntime;
-import net.fabricmc.fabric.api.entity.FakePlayer;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import com.kadamitas.fabricatedbackpacks.platform.WorldAccess;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -49,28 +49,19 @@ public final class WorldBackpacks {
     private static final String CARRIER = "spawned_carrier";
     private WorldBackpacks() { }
 
-    public static void initialize() {
-        WorldComponents.initialize();
-        ChestLoot.initialize();
-        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (entity instanceof Mob mob) drop(mob, source);
-        });
-        ServerLivingEntityEvents.MOB_CONVERSION.register(WorldBackpacks::converted);
-    }
-
     public static void onFinalize(Mob mob, DifficultyInstance difficulty, EntitySpawnReason reason) {
         if (mob.level().isClientSide() || mob.getType().getCategory() != MobCategory.MONSTER
                 || reason == EntitySpawnReason.LOAD || reason == EntitySpawnReason.CONVERSION || reason == EntitySpawnReason.DIMENSION_TRAVEL
-                || mob.getAttachedOrElse(WorldComponents.SPAWN_CHECKED, false)) return;
+                || Attachments.spawnChecked(mob)) return;
         // Subclasses add ordinary armor after Mob.finalizeSpawn returns; inspect equipment next tick.
-        mob.setAttached(WorldComponents.PENDING_DIFFICULTY, difficulty.getEffectiveDifficulty());
+        Attachments.setPendingDifficulty(mob, difficulty.getEffectiveDifficulty());
     }
 
     public static void tick(Mob mob) {
         if (!(mob.level() instanceof ServerLevel level)) return;
-        Float pending = mob.getAttached(WorldComponents.PENDING_DIFFICULTY);
+        Float pending = Attachments.pendingDifficulty(mob);
         if (pending != null) {
-            mob.removeAttached(WorldComponents.PENDING_DIFFICULTY);
+            Attachments.clearPendingDifficulty(mob);
             evaluate(mob, pending, BackpackConfig.get().carriers(), mob.getRandom());
         }
         if (!mob.isAlive() || !isCarrier(mob)) return;
@@ -91,8 +82,8 @@ public final class WorldBackpacks {
     /** Deterministic entry point used by the deferred spawn hook and server tests. Never rerolls a mob. */
     public static boolean evaluate(Mob mob, double difficulty, ServerConfig.Carriers rules, RandomSource random) {
         rules.minimumTier(difficulty); // Validate before changing the persisted evaluation marker.
-        if (!(mob.level() instanceof ServerLevel) || mob.getAttachedOrElse(WorldComponents.SPAWN_CHECKED, false)) return false;
-        mob.setAttached(WorldComponents.SPAWN_CHECKED, true);
+        if (!(mob.level() instanceof ServerLevel) || Attachments.spawnChecked(mob)) return false;
+        Attachments.markSpawnChecked(mob);
         if (!mob.isAlive() || mob.getType().getCategory() != MobCategory.MONSTER || !mob.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
                 || mob instanceof Raider raider && raider.hasRaid() || random.nextDouble() >= rules.spawnChance()) return false;
         BackpackTier tier = CarrierSelection.choose(rules, difficulty, random::nextInt).orElse(null);
@@ -189,7 +180,7 @@ public final class WorldBackpacks {
         if (!weapon.isEmpty() && damage.value().canEnchant(weapon)) weapon.enchant(damage, level);
     }
 
-    private static void drop(Mob mob, DamageSource source) {
+    public static void drop(Mob mob, DamageSource source) {
         if (!(mob.level() instanceof ServerLevel level) || !isCarrier(mob)) return;
         BagInventory original = BagInventory.of(mob.getItemBySlot(EquipmentSlot.CHEST));
         if (original.settings().getBooleanOr("spawn_death_handled", false)) return;
@@ -200,7 +191,7 @@ public final class WorldBackpacks {
         Player killer = source.getEntity() instanceof Player player ? player
                 : mob.getLastHurtByPlayerMemoryTime() > 0 ? mob.getLastHurtByPlayer() : null;
         ServerConfig.Carriers rules = BackpackConfig.get().carriers();
-        if (killer == null || killer instanceof FakePlayer && !rules.fakePlayerDrops()) return;
+        if (killer == null || WorldAccess.simulated(killer) && !rules.fakePlayerDrops()) return;
         var looting = mob.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING);
         int lootingLevel = EnchantmentHelper.getEnchantmentLevel(looting, killer);
         if (mob.getRandom().nextDouble() >= rules.effectiveDropChance(original.tier(), lootingLevel)) return;
@@ -211,8 +202,8 @@ public final class WorldBackpacks {
 
     private static void prepareReward(BagInventory bag) {
         int musicSlot = bag.settings().getIntOr("spawn_music_slot", -1);
-        InstalledUpgrade music = bag.installedUpgrades().stream().filter(upgrade -> upgrade.slot() == musicSlot && upgrade.kind().family().equals("jukebox")).findFirst().orElse(null);
-        if (music != null) {
+        InstalledUpgrade music = bag.upgradeAt(musicSlot);
+        if (music != null && music.kind().family().equals("jukebox")) {
             List<ItemStack> extra = new ArrayList<>();
             var discs = bag.upgradeInventory(music);
             for (int slot = 0; slot < discs.getContainerSize(); slot++) if (!discs.getItem(slot).isEmpty()) extra.add(discs.getItem(slot).copy());
@@ -233,7 +224,7 @@ public final class WorldBackpacks {
         bag.save();
     }
 
-    private static void converted(Mob previous, Mob converted, ConversionParams context) {
+    public static void converted(Mob previous, Mob converted, ConversionParams context) {
         if (!context.type().shouldDiscardAfterConversion()) return; // A split must not multiply equipment.
         boolean oldCarrier = isCarrier(previous);
         boolean newCarrier = isCarrier(converted);
@@ -252,8 +243,8 @@ public final class WorldBackpacks {
         float fraction = previous.getMaxHealth() <= 0 ? 1 : previous.getHealth() / previous.getMaxHealth();
         applyHealth(converted, bag.settings().getDoubleOr("spawn_health", 0), fraction);
         converted.setDropChance(EquipmentSlot.CHEST, 0);
-        converted.setAttached(WorldComponents.SPAWN_CHECKED, true);
-        converted.removeAttached(WorldComponents.PENDING_DIFFICULTY);
+        Attachments.markSpawnChecked(converted);
+        Attachments.clearPendingDifficulty(converted);
     }
 
     /** Do not turn a carrier's permanent combat buffs into a collectible beneficial creeper cloud. */

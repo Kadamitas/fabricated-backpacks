@@ -1,5 +1,8 @@
 package com.kadamitas.fabricatedbackpacks.automation.engine;
 
+import com.kadamitas.fabricatedbackpacks.automation.LoadedEndpoint;
+import com.kadamitas.fabricatedbackpacks.resource.FluidAmount;
+import com.kadamitas.fabricatedbackpacks.resource.ResourceTransfers;
 import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitKind;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -20,8 +23,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import team.reborn.energy.api.EnergyStorage;
 
@@ -31,6 +32,7 @@ import java.util.List;
 
 /** Every retained endpoint rechecks physical ownership; internal work uses the same transaction system. */
 final class SteamEngineStorage {
+    private static final Direction[] SIDES = Direction.values();
     static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
     private final SteamEngineBlockEntity engine;
     private final ContainerStorage internal;
@@ -57,8 +59,8 @@ final class SteamEngineStorage {
         List<SlottedStorage<ItemVariant>> items = new ArrayList<>();
         List<SingleSlotStorage<FluidVariant>> fluids = new ArrayList<>();
         List<EnergyStorage> energy = new ArrayList<>();
-        for (int index = 0; index < 7; index++) {
-            Direction side = index < 6 ? Direction.values()[index] : null;
+        for (int index = 0; index <= SIDES.length; index++) {
+            Direction side = index < SIDES.length ? SIDES[index] : null;
             items.add(createItems(side));
             fluids.add(new WaterPort(side, false));
             energy.add(new EnergyPort(side));
@@ -107,7 +109,7 @@ final class SteamEngineStorage {
     SingleSlotStorage<FluidVariant> water(Direction side) { return waterPorts.get(sideIndex(side)); }
     EnergyStorage energy(Direction side) { return energyPorts.get(sideIndex(side)); }
     SingleSlotStorage<ItemVariant> internalSlot(int slot) { return internal.getSlot(slot); }
-    private static int sideIndex(Direction side) { return side == null ? 6 : side.ordinal(); }
+    private static int sideIndex(Direction side) { return side == null ? SIDES.length : side.ordinal(); }
     private boolean input(ConduitKind kind, Direction side) { return engine.current() && engine.sideConfig().allowsInput(kind, side); }
     private boolean output(ConduitKind kind, Direction side) { return engine.current() && engine.sideConfig().allowsOutput(kind, side); }
 
@@ -128,65 +130,38 @@ final class SteamEngineStorage {
     }
 
     void drainWaterContainer() {
-        if (!engine.currentServer() || engine.getItem(SteamEngineBlockEntity.WATER_INPUT).isEmpty()) return;
+        if (engine.getItem(SteamEngineBlockEntity.WATER_INPUT).isEmpty()
+                || engine.snapshot().waterDroplets() >= engine.waterCapacityDroplets() || !engine.currentServer()) return;
         SingleSlotStorage<ItemVariant> input = internalSlot(SteamEngineBlockEntity.WATER_INPUT);
         SingleSlotStorage<ItemVariant> output = internalSlot(SteamEngineBlockEntity.WATER_REMAINDER);
-        ContainerItemContext context = new ContainerItemContext() {
-            @Override public SingleSlotStorage<ItemVariant> getMainSlot() { return input; }
-            @Override public long insert(ItemVariant variant, long maximum, TransactionContext transaction) {
-                return output.insert(variant, maximum, transaction);
-            }
-            @Override public long insertOverflow(ItemVariant variant, long maximum, TransactionContext transaction) {
-                return output.insert(variant, maximum, transaction);
-            }
-            @Override public List<SingleSlotStorage<ItemVariant>> getAdditionalSlots() { return List.of(output); }
-        };
+        ContainerItemContext context = ResourceTransfers.outputContext(input, output);
         Storage<FluidVariant> from = context.find(FluidStorage.ITEM);
         if (from == null) return;
         try (Transaction transaction = Transaction.openOuter()) {
             long moved = StorageUtil.move(from, internalWater, WATER::equals,
-                    SteamEngineBlockEntity.droplets(SteamEngineBlockEntity.rules().containerTransferMbPerTick()), transaction);
+                    FluidAmount.dropletsForMb(SteamEngineBlockEntity.rules().containerTransferMbPerTick()), transaction);
             if (moved > 0) transaction.commit();
         }
     }
 
     void pushEnergy(ServerLevel level) {
-        Direction[] directions = Direction.values();
-        int first = Math.floorMod(level.getGameTime(), directions.length);
-        for (int offset = 0; offset < directions.length && engine.snapshot().energy() > 0 && engine.outputRemaining() > 0; offset++) {
-            Direction direction = directions[(first + offset) % directions.length];
+        if (engine.snapshot().energy() <= 0 || engine.outputRemaining() <= 0) return;
+        LoadedEndpoint source = LoadedEndpoint.at(level, engine.getBlockPos());
+        if (source == null || source.entity() != engine) return;
+        int first = Math.floorMod(level.getGameTime(), SIDES.length);
+        for (int offset = 0; offset < SIDES.length; offset++) {
+            if (engine.snapshot().energy() <= 0 || engine.outputRemaining() <= 0) break;
+            Direction direction = SIDES[(first + offset) % SIDES.length];
             EnergyStorage energy = energy(direction);
             if (!energy.supportsExtraction()) continue;
             BlockPos neighbor = engine.getBlockPos().relative(direction);
-            var targetChunk = level.getChunkSource().getChunkNow(neighbor.getX() >> 4, neighbor.getZ() >> 4);
-            if (targetChunk == null) continue;
-            BlockState sourceState = engine.getBlockState();
-            BlockState targetState = targetChunk.getBlockState(neighbor);
-            BlockEntity targetEntity = targetChunk.getBlockEntities().get(neighbor);
-            // Fabric otherwise promotes a pending BE when a null entity accompanies a BE-bearing state.
-            if (targetState.hasBlockEntity() && targetEntity == null) continue;
-            EnergyStorage target = EnergyStorage.SIDED.find(level, neighbor, targetState, targetEntity, direction.getOpposite());
+            LoadedEndpoint destination = LoadedEndpoint.at(level, neighbor);
+            if (destination == null) continue;
+            EnergyStorage target = destination.energy(direction.getOpposite());
             if (target == null || target == energy || !target.supportsInsertion()) continue;
-            try (Transaction transaction = Transaction.openOuter()) {
-                long available;
-                try (Transaction simulation = transaction.openNested()) {
-                    available = energy.extract(engine.outputRemaining(), simulation);
-                }
-                long inserted = target.insert(available, transaction);
-                if (inserted <= 0 || inserted > available || !engine.currentServer()
-                        || !endpoint(level, engine.getBlockPos(), sourceState, engine)
-                        || !endpoint(level, neighbor, targetState, targetEntity)) continue;
-                if (energy.extract(inserted, transaction) == inserted && engine.currentServer()
-                        && endpoint(level, engine.getBlockPos(), sourceState, engine)
-                        && endpoint(level, neighbor, targetState, targetEntity)) transaction.commit();
-            }
+            ResourceTransfers.move(energy::extract, target::insert, engine.outputRemaining(),
+                    () -> source.current() && destination.current(), null);
         }
-    }
-
-    private static boolean endpoint(ServerLevel level, BlockPos position, BlockState state, BlockEntity entity) {
-        var chunk = level.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4);
-        return chunk != null && chunk.getBlockState(position) == state && chunk.getBlockEntities().get(position) == entity
-                && (entity == null || !entity.isRemoved());
     }
 
     private final class ItemPort implements SingleSlotStorage<ItemVariant> {

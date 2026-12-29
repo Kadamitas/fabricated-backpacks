@@ -24,27 +24,22 @@ public final class BackpackBattery extends SnapshotParticipant<ResourceSettingsS
 
     public BackpackBattery(BagInventory bag, InstalledUpgrade upgrade) { this(bag, upgrade, bag::save); }
 
-    private boolean attached() {
-        return upgrade.slot() >= 0 && upgrade.slot() < bag.upgrades().getContainerSize()
-                && bag.upgrades().getItem(upgrade.slot()) == upgrade.stack()
-                && upgrade.stack().getCount() == 1;
-    }
-
     @Override public long getAmount() {
-        long stored = attached() ? bag.settings(upgrade).getLongOr("amount", 0) : 0;
+        long stored = upgrade.attachedTo(bag) ? bag.settings(upgrade).getLongOr("amount", 0) : 0;
         if (stored < 0) throw new IllegalStateException("Negative stored energy");
         return stored;
     }
 
     @Override public long getCapacity() {
-        return attached() ? BackpackConfig.get().upgrades().battery().capacity(bag.rows(), bag.multiplier()) : 0;
+        return upgrade.attachedTo(bag) ? BackpackConfig.get().upgrades().battery().capacity(bag.rows(), bag.multiplier()) : 0;
     }
 
     @Override public long insert(long maximum, TransactionContext transaction) {
         if (maximum < 0) throw new IllegalArgumentException("Negative energy insertion");
-        if (!attached()) return 0;
         long amount = getAmount();
-        long accepted = Math.min(rate(maximum), Math.max(0, getCapacity() - amount));
+        long room = getCapacity() - amount;
+        if (room <= 0) return 0;
+        long accepted = Math.min(rate(maximum), room);
         if (accepted == 0) return 0;
         updateSnapshots(transaction);
         write(amount + accepted);
@@ -53,11 +48,12 @@ public final class BackpackBattery extends SnapshotParticipant<ResourceSettingsS
 
     @Override public long extract(long maximum, TransactionContext transaction) {
         if (maximum < 0) throw new IllegalArgumentException("Negative energy extraction");
-        if (!attached()) return 0;
-        long extracted = Math.min(rate(maximum), getAmount());
+        long amount = getAmount();
+        if (amount == 0) return 0;
+        long extracted = Math.min(rate(maximum), amount);
         if (extracted == 0) return 0;
         updateSnapshots(transaction);
-        write(getAmount() - extracted);
+        write(amount - extracted);
         return extracted;
     }
 

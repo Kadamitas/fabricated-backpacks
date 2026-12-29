@@ -1,7 +1,8 @@
 package com.kadamitas.fabricatedbackpacks.automation.conduit;
 
+import com.kadamitas.fabricatedbackpacks.automation.MachineSettingsMenu;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import com.kadamitas.fabricatedbackpacks.resource.FluidFilters;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -9,20 +10,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.Optional;
 
 /** Configuration for one physically clicked endpoint face; no virtual resource or cross-face controls. */
-public final class ConduitMenu extends AbstractContainerMenu {
-    private final Player owner;
-    private final BlockPos position;
+public final class ConduitMenu extends MachineSettingsMenu {
     private final ConduitBundleBlockEntity entity;
     private final Direction openedFace;
-    private final int[] state = new int[44];
     private ConduitFilter clientItemFilter = ConduitFilter.EMPTY;
     private ConduitFilter clientFluidFilter = ConduitFilter.EMPTY;
     private ConduitFilterState lastFilters;
@@ -32,22 +28,13 @@ public final class ConduitMenu extends AbstractContainerMenu {
         this(id, inventory.player, entity.getBlockPos(), entity, face);
     }
     private ConduitMenu(int id, Player owner, BlockPos position, ConduitBundleBlockEntity entity, Direction face) {
-        super(ConduitMenus.CONDUIT, id);
-        this.owner = owner;
-        this.position = position.immutable();
+        super(ConduitMenus.CONDUIT.type(), id, owner, position, 44);
         this.entity = entity;
         this.openedFace = face;
         state[1] = face.ordinal();
-        for (int index = 0; index < state.length; index++) {
-            final int slot = index;
-            addDataSlot(new DataSlot() {
-                @Override public int get() { refresh(); return state[slot]; }
-                @Override public void set(int value) { state[slot] = value; }
-            });
-        }
         refresh();
     }
-    private void refresh() {
+    @Override protected void refresh() {
         if (entity == null) return;
         state[1] = openedFace.ordinal();
         state[0] = entity.installedMask();
@@ -56,11 +43,11 @@ public final class ConduitMenu extends AbstractContainerMenu {
                 state[2 + kind.ordinal() * 6 + face.ordinal()] = entity.mode(kind, face).ordinal();
                 state[20 + kind.ordinal() * 6 + face.ordinal()] = entity.redstone(kind, face).ordinal();
             }
-            state[38 + kind.ordinal()] = ConduitNetworks.networkSize(entity, kind);
-            state[41 + kind.ordinal()] = ConduitNetworks.oversized(entity, kind) ? 1 : 0;
+            var network = entity.has(kind) ? ConduitNetworks.topology(entity, kind) : null;
+            state[38 + kind.ordinal()] = network == null ? 0 : Math.min(Short.MAX_VALUE, network.size());
+            state[41 + kind.ordinal()] = network != null && network.oversized() ? 1 : 0;
         }
     }
-    public BlockPos position() { return position; }
     public boolean installed(ConduitKind kind) { return (state[0] & kind.mask()) != 0; }
     public Direction selectedFace() { return entity == null ? Direction.values()[Math.floorMod(state[1], 6)] : openedFace; }
     public ConduitMode mode(ConduitKind kind, Direction face) { return ConduitMode.values()[Math.floorMod(state[2 + kind.ordinal() * 6 + face.ordinal()], 4)]; }
@@ -104,7 +91,6 @@ public final class ConduitMenu extends AbstractContainerMenu {
             return false;
         }
         boolean changed = entity.setFilter(action.kind(), openedFace, next);
-        refresh();
         broadcastChanges();
         if (!changed) sendFilters(true);
         return changed;
@@ -114,13 +100,9 @@ public final class ConduitMenu extends AbstractContainerMenu {
                 .filter(item -> item != Items.AIR && new ItemStack(item).isItemEnabled(player.level().enabledFeatures()))
                 .map(BuiltInRegistries.ITEM::getKey);
         if (kind != ConduitKind.FLUID) return Optional.empty();
-        return BuiltInRegistries.FLUID.getOptional(id).filter(fluid -> !fluid.defaultFluidState().isEmpty()).flatMap(fluid -> {
-            try {
-                var canonical = FluidVariant.of(fluid).getFluid();
-                return Optional.ofNullable(BuiltInRegistries.FLUID.getKey(canonical));
-            } catch (IllegalArgumentException failure) { return Optional.empty(); }
-        });
+        return FluidFilters.canonical(id);
     }
+
     @Override public void sendAllDataToRemote() {
         super.sendAllDataToRemote();
         sendFilters(true);
@@ -141,7 +123,6 @@ public final class ConduitMenu extends AbstractContainerMenu {
     @Override public boolean stillValid(Player player) {
         return player == owner && (entity == null ? player.level().isClientSide() : entity.stillValid(player));
     }
-    @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
     @Override public boolean clickMenuButton(Player player, int button) {
         if (entity == null || player.containerMenu != this || !stillValid(player)) return false;
         if (button >= 10 && button < 13) {
@@ -153,7 +134,6 @@ public final class ConduitMenu extends AbstractContainerMenu {
             if (!entity.has(kind)) return false;
             entity.setRedstone(kind, selectedFace(), entity.redstone(kind, selectedFace()).next());
         } else return false;
-        refresh();
         broadcastChanges();
         return true;
     }

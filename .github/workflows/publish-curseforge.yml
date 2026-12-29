@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+mc(26\.3|1\.21\.1)$ ]] || { echo "A stable, Minecraft-qualified release tag is required"; exit 1; }
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+mc(26\.3|26\.4(\.1)?|1\.21\.1)$ ]] || { echo "A stable, Minecraft-qualified release tag is required"; exit 1; }
           case "$LOADER" in fabric|quilt|forge|neoforge) ;; *) exit 1;; esac
           version="${RELEASE_TAG#v}"
           prefix="fabricated-backpacks"
@@ -69,6 +69,13 @@ jobs:
               and .client.full.passed == true and .client.restart.passed == true and .client.multiplayer.passed == true
              and .artifact.sha256 == $digest and .artifact.version == $version and .artifact.minecraft == $minecraft' \
             "$artifact.release.json" > /dev/null
+            if [[ "$version" == 1.0.1+mc* ]]; then
+              jq -e --arg loader "$LOADER" '
+                .artifact.loader == $loader and .server_tests > 0
+                and .loader_client.passed == true and .client.jei.passed == true
+                and .shared_gameplay.machine_tests > 0 and .shared_gameplay.unit_tests > 0
+              ' "$artifact.release.json" > /dev/null
+            fi
           fi
           echo "ARTIFACT=$artifact" >> "$GITHUB_ENV"
           echo "MOD_VERSION=$version" >> "$GITHUB_ENV"
@@ -104,7 +111,8 @@ jobs:
           jq -e --arg game "$minecraft" --arg loader "$loader_name" \
             'any(.[]; .name == $game) and any(.[]; .name == $loader)' versions.json > /dev/null
           dependencies='[]'
-          if [[ "$LOADER" == fabric || "$LOADER" == quilt ]]; then
+          # The 1.0.1 Quilt build bundles the compatible API modules.
+          if [[ "$LOADER" == fabric || ("$LOADER" == quilt && "$MOD_VERSION" != 1.0.1+mc*) ]]; then
             dependencies='[{"slug":"fabric-api","projectID":306612,"type":"requiredDependency"}]'
           fi
           jq --arg display "Fabricated Backpacks ${MOD_VERSION%%+*} for $loader_name — Minecraft $minecraft" \

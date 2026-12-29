@@ -1,5 +1,8 @@
 package com.kadamitas.fabricatedbackpacks.network;
 
+import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitMenu;
+import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitFilterState;
+import com.kadamitas.fabricatedbackpacks.automation.conduit.ConduitFilterAction;
 import com.kadamitas.fabricatedbackpacks.gameplay.BackpackRuntime;
 import com.kadamitas.fabricatedbackpacks.menu.BackpackMenu;
 import com.kadamitas.fabricatedbackpacks.menu.BackpackMenus;
@@ -23,15 +26,24 @@ import net.minecraft.world.phys.BlockHitResult;
 
 public final class BackpackNetworking {
     private BackpackNetworking() {}
+    public static void sendRules(ServerPlayer player) {
+        ServerPlayNetworking.send(player, new ServerRules(com.kadamitas.fabricatedbackpacks.config.ConfigFile.encode(
+                com.kadamitas.fabricatedbackpacks.config.BackpackConfig.get())));
+    }
+
     public static void initialize() {
         PayloadTypeRegistry.serverboundPlay().register(MenuAction.TYPE, MenuAction.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(JukeboxAudio.TYPE, JukeboxAudio.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BagSettings.TYPE, BagSettings.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(WorkstationState.TYPE, WorkstationState.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ServerRules.TYPE, ServerRules.STREAM_CODEC);
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-                sender.sendPacket(new ServerRules(com.kadamitas.fabricatedbackpacks.config.ConfigFile.encode(
-                        com.kadamitas.fabricatedbackpacks.config.BackpackConfig.get()))));
+        PayloadTypeRegistry.serverboundPlay().register(ConduitFilterAction.TYPE, ConduitFilterAction.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ConduitFilterState.TYPE, ConduitFilterState.STREAM_CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(ConduitFilterAction.TYPE, (action, context) ->
+                context.server().execute(() -> {
+                    ServerPlayer player = context.player();
+                    if (player.containerMenu instanceof ConduitMenu menu) menu.applyFilterAction(player, action);
+                }));
         com.kadamitas.fabricatedbackpacks.menu.WorkstationMenus.setStateListener((player, state) ->
                 ServerPlayNetworking.send(player, new WorkstationState(player.containerMenu.containerId, CustomData.of(state))));
         ServerPlayNetworking.registerGlobalReceiver(MenuAction.TYPE, (payload, context) -> context.server().execute(() -> handle(context.player(), payload)));
@@ -95,13 +107,28 @@ public final class BackpackNetworking {
         if (!(player.containerMenu instanceof BackpackMenu menu) || menu.containerId != packet.containerId() || !menu.stillValid(player)) return;
         var upgrade = menu.selected().orElse(null);
         switch (packet.action()) {
-            case "storage_view" -> { if (!menu.storageView(packet.text())) return; }
-            case "bulk_store", "bulk_take" -> com.kadamitas.fabricatedbackpacks.menu.StorageActions.transfer(menu, player,
-                    packet.action().equals("bulk_store"), packet.value() == 1);
+            case "storage_view" -> {
+                // The mask changes menu visibility and may reset the page. No items or settings changed.
+                if (menu.storageView(packet.text())) menu.broadcastChanges();
+                return;
+            }
+            case "bulk_store", "bulk_take" -> {
+                boolean pack = packet.action().equals("bulk_store");
+                int moved = com.kadamitas.fabricatedbackpacks.menu.StorageActions.transfer(menu, player, pack, packet.value() == 1);
+                String message = moved == 0 ? "Nothing moved. Check your matches and free spots."
+                        : (pack ? "Packed " : "Took out ") + moved + (moved == 1 ? " stack." : " stacks.");
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(message), true);
+            }
             case "workstation" -> { com.kadamitas.fabricatedbackpacks.menu.WorkstationMenus.open(player, menu); return; }
             case "resource_container" -> com.kadamitas.fabricatedbackpacks.resource.ResourceRuntime.action(menu.bag(), packet.index(), "container", player);
             case "release_mob" -> com.kadamitas.fabricatedbackpacks.gameplay.MobCapture.release(menu.bag(), packet.index(), player,
                     player.position().add(player.getLookAngle().multiply(2.5, 0, 2.5)).add(0, 0.2, 0));
+            case "liquid_filter" -> {
+                if (upgrade == null || !upgrade.kind().hasLiquidFilters() || !menu.getCarried().isEmpty()) return;
+                var liquid = com.kadamitas.fabricatedbackpacks.resource.FluidFilters.registered(Identifier.tryParse(packet.text()));
+                if (liquid.isEmpty() || !com.kadamitas.fabricatedbackpacks.resource.ResourceRuntime.setFluidFilter(
+                        menu.bag(), upgrade.slot(), packet.index(), liquid.get())) return;
+            }
             case "ghost", "ghost_registry" -> {
                 if (upgrade == null || packet.index() < 0 || packet.index() >= menu.bag().filterSlots(upgrade)) return;
                 ItemStack ghost = packet.value() == 1 ? ItemStack.EMPTY : menu.getCarried().copyWithCount(1);
@@ -109,6 +136,12 @@ public final class BackpackNetworking {
                     Identifier itemId = Identifier.tryParse(packet.text());
                     if (itemId == null) return;
                     ghost = BuiltInRegistries.ITEM.getOptional(itemId).map(ItemStack::new).orElse(ItemStack.EMPTY);
+                    if (ghost.isEmpty() || !ghost.isItemEnabled(player.level().enabledFeatures())) return;
+                }
+                if (!ghost.isEmpty() && upgrade.kind() == com.kadamitas.fabricatedbackpacks.domain.UpgradeKind.ADVANCED_PUMP
+                        && com.kadamitas.fabricatedbackpacks.resource.ResourceRuntime.containedFluid(ghost) == null) {
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Pick a liquid or use a full bucket."), true);
+                    return;
                 }
                 menu.bag().setFilter(upgrade, packet.index(), ghost);
             }
@@ -138,10 +171,8 @@ public final class BackpackNetworking {
                 menu.bag().stack().getOrDefault(BagComponents.MEMORY, InventorySnapshot.EMPTY)));
     }
     private static void transferLookedAt(ServerPlayer player, String action) {
-        if (!(player.pick(player.blockInteractionRange(), 1F, false) instanceof BlockHitResult hit)) return;
-        Container target = com.kadamitas.fabricatedbackpacks.block.BackpackBlockEntity.interactionTarget(
-                player.level().getBlockEntity(hit.getBlockPos()), player);
-        if (target == null) return;
+        if (!(player.pick(player.blockInteractionRange(), 1F, false) instanceof BlockHitResult hit)
+                || !(player.level().getBlockEntity(hit.getBlockPos()) instanceof Container target)) return;
         if (!target.stillValid(player) || !player.level().mayInteract(player, hit.getBlockPos())) return;
         if (com.kadamitas.fabricatedbackpacks.config.RuleMatchers.block(player.level().getBlockState(hit.getBlockPos()),
                 com.kadamitas.fabricatedbackpacks.config.BackpackConfig.get().storage().blockedInteractions())) return;

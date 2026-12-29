@@ -512,11 +512,21 @@ public final class UpgradeGameTests {
         refill.setFilter(upgrade(refill), 0, new ItemStack(Items.TORCH));
         refill.updateSettings(upgrade(refill), state -> state.putString("refill_target_0", "OFF_HAND"));
         refill.setItem(0, new ItemStack(Items.TORCH, 64));
+        refill.setFilter(upgrade(refill), 1, new ItemStack(Items.LANTERN));
+        refill.setItem(1, new ItemStack(Items.LANTERN, 13));
+        helper.assertTrue(UpgradeEngine.action(refill, 0, "filter_row:1", player), "Skip the lanterns without clearing their refill rule");
+        helper.assertFalse(UpgradeEngine.action(refill, 0, "filter_row:2", player), "An empty example cannot be put on the skip list");
         // Refill deliberately runs only at its five-tick cadence.
         helper.onEachTick(() -> TransferRuntime.refill(refill, upgrade(refill), helper.getLevel(), player.blockPosition(), player));
         helper.runAfterDelay(6, () -> {
             helper.assertValueEqual(player.getOffhandItem().getCount(), 64, "Advanced refill respects the offhand destination");
             helper.assertValueEqual(count(refill, Items.TORCH), 0, "Refill moves owned items without generating a second stack");
+            helper.assertValueEqual(count(refill, Items.LANTERN), 13, "The skipped row stays in storage while the other fills the offhand");
+            helper.assertTrue(UpgradeEngine.action(refill, 0, "filter_row:1", player), "Remove the lanterns from the skip list");
+        });
+        helper.runAfterDelay(12, () -> {
+            helper.assertValueEqual(count(player.getInventory(), Items.LANTERN), 13, "An unmarked refill rule resumes at the next interval");
+            helper.assertValueEqual(count(refill, Items.LANTERN), 0, "Exactly the original lanterns leave storage");
             helper.succeed();
         });
     }
@@ -815,6 +825,12 @@ public final class UpgradeGameTests {
             ItemStack unrelated = effectPotion(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 600));
             ItemStack extra = effectPotion(new MobEffectInstance(MobEffects.SPEED, 600), new MobEffectInstance(MobEffects.REGENERATION, 600), new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 600));
             ItemStack named = ghost.copy(); named.set(DataComponents.CUSTOM_NAME, Component.literal("Named formula"));
+            alchemyProbe(helper, player, ghost, ghost, "ALWAYS", 75, state -> state.putIntArray("filter_rows", new int[]{0}),
+                    false, "A skipped potion must stay in the bag even if its use condition is true");
+            alchemyProbe(helper, player, ghost, ghost, "ALWAYS", 75, state -> {
+                state.putIntArray("filter_rows", new int[]{0});
+                state.putString("filter_mode", "ALLOW");
+            }, true, "Only these permits a selected potion when its condition is met");
             List<ItemStack> candidates = List.of(ghost, duration, amplifier, onlyFirst, unrelated, extra, named);
             for (boolean matchDuration : List.of(false, true)) for (boolean matchAmplifier : List.of(false, true)) for (boolean all : List.of(false, true)) {
                 for (int index = 0; index < candidates.size(); index++) {

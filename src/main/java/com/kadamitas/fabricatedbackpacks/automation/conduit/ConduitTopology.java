@@ -1,33 +1,36 @@
 package com.kadamitas.fabricatedbackpacks.automation.conduit;
 
-import java.util.ArrayDeque;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongImmutableList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongList;
+
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.LongFunction;
 import java.util.function.LongPredicate;
 
 /** Incremental, iterative component discovery; incomplete and oversized components never become routes. */
 final class ConduitTopology {
-    record Component(List<Long> nodes, int size, boolean oversized) {
-        Component { nodes = List.copyOf(nodes); }
-    }
+    record Component(LongList nodes, int size, boolean oversized) {}
 
     private static final class Group {
-        final List<Long> sample = new ArrayList<>();
+        // Insertion order gives us a FIFO during discovery. Keep every member for local invalidation,
+        // including queued positions and entries beyond the display limit of an oversized group.
+        final LongArrayList members = new LongArrayList();
+        int next;
         int size;
         Component completed;
     }
 
-    private final Set<Long> seeds = new LinkedHashSet<>();
-    private final ArrayDeque<Long> frontier = new ArrayDeque<>();
-    private final Map<Long, Group> seen = new HashMap<>();
+    private final LongLinkedOpenHashSet seeds;
+    private final Long2ObjectOpenHashMap<Group> seen = new Long2ObjectOpenHashMap<>();
+    private final LongArrayList sample = new LongArrayList();
     private Group current;
     private final LongPredicate present;
     private final LongFunction<long[]> adjacent;
@@ -35,7 +38,7 @@ final class ConduitTopology {
 
     ConduitTopology(Collection<Long> roots, int maximumNodes, LongPredicate present, LongFunction<long[]> adjacent) {
         if (maximumNodes < 1) throw new IllegalArgumentException("A network must allow at least one node");
-        for (Long root : Objects.requireNonNull(roots)) seeds.add(Objects.requireNonNull(root));
+        seeds = new LongLinkedOpenHashSet(roots);
         this.maximumNodes = maximumNodes;
         this.present = Objects.requireNonNull(present);
         this.adjacent = Objects.requireNonNull(adjacent);
@@ -46,39 +49,33 @@ final class ConduitTopology {
         if (work < 1) throw new IllegalArgumentException("Work must be positive");
         List<Component> completed = new ArrayList<>();
         while (work-- > 0) {
-            if (frontier.isEmpty()) {
-                complete(completed);
+            if (current == null) {
                 if (seeds.isEmpty()) break;
-                var iterator = seeds.iterator();
-                long seed = iterator.next();
-                iterator.remove();
-                if (present.test(seed) && !seen.containsKey(seed)) {
-                    current = new Group();
-                    seen.put(seed, current);
-                    frontier.add(seed);
-                }
+                enqueue(seeds.removeFirstLong());
                 continue;
             }
-            long node = frontier.removeFirst();
+            long node = current.members.getLong(current.next++);
             if (present.test(node)) {
                 current.size++;
-                if (current.sample.size() < maximumNodes) current.sample.add(node);
-                for (long neighbor : adjacent.apply(node)) {
-                    if (present.test(neighbor) && seen.putIfAbsent(neighbor, current) == null) frontier.addLast(neighbor);
-                }
+                if (sample.size() < maximumNodes) sample.add(node);
+                for (long neighbor : adjacent.apply(node)) enqueue(neighbor);
             }
-            if (frontier.isEmpty()) complete(completed);
+            if (current.next == current.members.size()) {
+                current.completed = new Component(new LongImmutableList(sample), current.size, current.size > maximumNodes);
+                if (current.size > 0) completed.add(current.completed);
+                sample.clear();
+                current = null;
+            }
         }
         return completed;
     }
 
-    private void complete(List<Component> completed) {
-        if (current != null) {
-            current.completed = new Component(current.sample, current.size, current.size > maximumNodes);
-            current.sample.clear();
-            if (current.size > 0) completed.add(current.completed);
-            current = null;
-        }
+    private void enqueue(long node) {
+        // Check membership before asking the world about an already discovered node.
+        if (seen.containsKey(node) || !present.test(node)) return;
+        if (current == null) current = new Group();
+        seen.put(node, current);
+        current.members.add(node);
     }
 
     /**
@@ -95,22 +92,21 @@ final class ConduitTopology {
         }
         if (removed.isEmpty()) return List.of();
         List<Component> result = new ArrayList<>();
-        for (Group group : removed) if (group.completed != null) result.add(group.completed);
-        if (removed.contains(current)) {
-            frontier.clear();
-            current = null;
-        }
-        var iterator = seen.entrySet().iterator();
-        while (iterator.hasNext()) {
-            var entry = iterator.next();
-            if (removed.contains(entry.getValue())) {
-                seeds.add(entry.getKey());
-                iterator.remove();
+        for (Group group : removed) {
+            if (group.completed != null) result.add(group.completed);
+            if (group == current) {
+                sample.clear();
+                current = null;
+            }
+            for (int i = 0; i < group.members.size(); i++) {
+                long node = group.members.getLong(i);
+                seen.remove(node);
+                seeds.add(node);
             }
         }
         return List.copyOf(result);
     }
 
     Component component(long node) { Group group = seen.get(node); return group == null ? null : group.completed; }
-    boolean complete() { return seeds.isEmpty() && frontier.isEmpty() && current == null; }
+    boolean complete() { return seeds.isEmpty() && current == null; }
 }
