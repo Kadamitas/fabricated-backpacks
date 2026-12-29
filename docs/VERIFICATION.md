@@ -1,5 +1,11 @@
 # Verification record
 
+## Fabricated Backpacks 1.1.0
+
+Each 1.1.0 release includes per-loader model and archive reports. The 26.4.1 Fabric client captured the [gameplay clips](GALLERY.md) with OpenGL in a staged world. The mob scene used a guaranteed carrier roll. A separate server check covered eligibility, assignment and disabling new spawns while preserving equipped bags.
+
+The historical 1.0.1 results below apply to that release only.
+
 ## Fabricated Backpacks 1.0.1
 
 All 12 [release builds](RELEASES.md) passed automated server and client checks on Java 25. Each Minecraft version used its own builds and test worlds.

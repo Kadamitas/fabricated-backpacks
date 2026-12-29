@@ -217,10 +217,21 @@ release/collision checks still apply.
 
 ### `carriers`
 
+Set `carriers.enabled` to `false` to stop new monsters from receiving backpacks.
+Existing carriers keep their bags, contents and drop rules. Older files that omit
+this setting keep spawning carriers.
+
+A monster is eligible when its entity ID appears in `colors`, `lootTables` or
+both. The defaults cover the 17 monsters listed below. To include another
+monster, add its full ID to either map. To exclude one, remove its ID from both.
+These maps replace their defaults when supplied. The `loot` switch controls
+the contents of new bags independently of eligibility.
+
 Tier arrays are ordered leather, copper, iron, gold, diamond, netherite.
 
 | Key | Default | Allowed values/meaning |
 | --- | --- | --- |
+| `enabled` | `true` | Allow new monsters to receive bags |
 | `spawnChance` | `0.01` | Probability 0–1 for eligible monster spawns |
 | `tierWeights` | `[625,250,125,25,5,1]` | Six weights 0–1000000; at least one positive |
 | `midDifficulty`, `highDifficulty` | `2`, `4` | Thresholds 0–100, ordered low to high |

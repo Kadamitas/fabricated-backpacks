@@ -2,7 +2,7 @@
 
 <img src="docs/media/project-icon.png" alt="Original gold backpack model" width="144" height="144">
 
-**Minecraft Java Edition 26.4 · Java 25 · 1.0.1**
+**Minecraft Java Edition 26.4 · Java 25 · 1.1.0**
 
 Carry a backpack without taking off your chest armor. Add a magnet to pick up drops, cook ore while exploring, or put the bag next to a steam engine to move items, liquids and power.
 
@@ -10,7 +10,13 @@ Carry a backpack without taking off your chest armor. Add a magnet to pick up dr
 
 [Watch the gameplay gallery](docs/GALLERY.md) · [Pack your first bag](docs/UI_REVISION.md)
 
-[Downloads for 26.3, 26.4 and 26.4.1](docs/RELEASES.md)
+[Downloads for 1.21.1, 26.3, 26.4 and 26.4.1](docs/RELEASES.md)
+
+## Monster backpacks
+
+Watch for a roll of canvas on a monster’s back. Eligible monsters have a 1% chance to get a bag if their chest slot is free. The bag can drop when you defeat its wearer.
+
+To change this, close the game or stop the server and edit `config/fabricated_backpacks.json`. Set `carriers.enabled` to `false` to stop new carriers. To adjust frequency, set `carriers.spawnChance` between 0 and 1. Restart to apply changes. Existing carriers keep their backpacks.
 
 ## Install one build
 

@@ -51,7 +51,21 @@ jobs:
           # by a downloaded checksum file as paths or command-line options.
           digest="$(sha256sum "$artifact" | cut -d ' ' -f 1)"
           [[ "$(cat "$artifact.sha256")" == "$digest  $artifact" ]]
-          if [[ "$version" == 1.0.0+mc1.21.1 && "$LOADER" == fabric ]]; then
+          if [[ "$version" == 1.1.0+mc* ]]; then
+            # Visual release. Validate the model and archive checks for this exact file.
+            jq -e --arg digest "$digest" --arg loader "$LOADER" --arg version "$version" --arg minecraft "${version##*+mc}" '
+              .schema == 1 and .passed == true and .scope == "model-and-archive"
+              and .artifact.sha256 == $digest and .artifact.loader == $loader
+              and .artifact.version == $version and .artifact.minecraft == $minecraft
+              and (.loader_version | type == "string" and length > 0)
+              and .model.tiers == 6 and (.model.files | type == "number" and . > 0)
+              and (.model.sha256 | test("^[a-f0-9]{64}$"))
+              and (.archive.entries | type == "number" and . > 0)
+              and (.requires_fabric_api | type == "boolean")
+              and (.requires_fabric_api == ($loader == "fabric") or $loader == "quilt")
+            ' "$artifact.release.json" > /dev/null
+            echo "REQUIRES_FABRIC_API=$(jq -r '.requires_fabric_api' "$artifact.release.json")" >> "$GITHUB_ENV"
+          elif [[ "$version" == 1.0.0+mc1.21.1 && "$LOADER" == fabric ]]; then
             # This legacy target has no Fabric client GameTest API. Preserve
             # its honest unit/server scope and require both tested profiles.
             gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir . --pattern "$artifact.cobblemon.json"
@@ -111,8 +125,15 @@ jobs:
           jq -e --arg game "$minecraft" --arg loader "$loader_name" \
             'any(.[]; .name == $game) and any(.[]; .name == $loader)' versions.json > /dev/null
           dependencies='[]'
-          # The 1.0.1 Quilt build bundles the compatible API modules.
-          if [[ "$LOADER" == fabric || ("$LOADER" == quilt && "$MOD_VERSION" != 1.0.1+mc*) ]]; then
+          # New bundles record whether they use external Fabric API or included modules.
+          if [[ "$MOD_VERSION" == 1.1.0+mc* ]]; then
+            requires_api="$REQUIRES_FABRIC_API"
+          elif [[ "$LOADER" == fabric || ("$LOADER" == quilt && "$MOD_VERSION" != 1.0.1+mc*) ]]; then
+            requires_api=true
+          else
+            requires_api=false
+          fi
+          if [[ "$requires_api" == true ]]; then
             dependencies='[{"slug":"fabric-api","projectID":306612,"type":"requiredDependency"}]'
           fi
           jq --arg display "Fabricated Backpacks ${MOD_VERSION%%+*} for $loader_name — Minecraft $minecraft" \

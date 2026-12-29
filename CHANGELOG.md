@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0+mc26.4
+
+- Rework all six tiers with stitched pockets, paired buckles, reinforced corners and a rolled blanket. The blanket and handle lift with the lid. Your colors and pocket item stay on the bag.
+- See backpacks on eligible monsters. New spawns have a 1% chance by default. Set `carriers.enabled` to `false` to stop new assignments, or adjust `carriers.spawnChance` in `config/fabricated_backpacks.json`. Existing carriers keep their bags.
+- Keep tier weights, loot tables, armor checks and drop settings. Only monster types listed in the configured color or loot maps can receive a backpack.
+- Update the launcher icon and [gameplay gallery](docs/GALLERY.md).
+
 ## 1.0.1+mc26.4
 
 For Fabric, Quilt, NeoForge and Forge. Back up existing worlds before updating.

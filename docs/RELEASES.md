@@ -1,33 +1,31 @@
-# Fabricated Backpacks 1.0.1
+# Fabricated Backpacks 1.1.0
 
-Choose the row for your Minecraft version, then install **one** backpack JAR for your loader. Use the same file on both sides of a multiplayer game. All builds use Java 25. Back up your world before updating.
+Install **one backpack JAR** for your Minecraft version and loader. Use the same file on the client and server. Back up your worlds before updating.
 
-| Minecraft | Fabric 0.20.1 needs Fabric API | Quilt | NeoForge | Forge |
-| --- | --- | --- | --- | --- |
-| [26.4.1](https://github.com/Kadamitas/fabricated-backpacks/releases/tag/v1.0.1%2Bmc26.4.1) | 0.170.1+26.4.1 | 0.30.2 | 26.4.1.5-beta | 68.0.1 |
-| [26.4](https://github.com/Kadamitas/fabricated-backpacks/releases/tag/v1.0.1%2Bmc26.4) | 0.169.4+26.4 | 0.30.2 | 26.4.0.34-beta | 67.0.8 |
-| [26.3](https://github.com/Kadamitas/fabricated-backpacks/releases/tag/v1.0.1%2Bmc26.3) | 0.161.0+26.3 | 0.30.2 | 26.3.0.7-beta | 66.0.2 |
+| Minecraft | Java | Fabric Loader | Fabric API | Quilt Loader | NeoForge | Forge |
+| --- | --- | --- | --- | --- | --- | --- |
+| [26.4.1](https://github.com/Kadamitas/fabricated-backpacks/releases/tag/v1.1.0%2Bmc26.4.1) | 25 | 0.20.1 | 0.170.1+26.4.1 | 0.30.2 | 26.4.1.5-beta | 68.0.1 |
+| [26.4](https://github.com/Kadamitas/fabricated-backpacks/releases/tag/v1.1.0%2Bmc26.4) | 25 | 0.20.1 | 0.169.4+26.4 | 0.30.2 | 26.4.0.34-beta | 67.0.8 |
+| [26.3](https://github.com/Kadamitas/fabricated-backpacks/releases/tag/v1.1.0%2Bmc26.3) | 25 | 0.20.1 | 0.161.0+26.3 | 0.30.2 | 26.3.0.7-beta | 66.0.2 |
+| [1.21.1](https://github.com/Kadamitas/fabricated-backpacks/releases/tag/v1.1.0%2Bmc1.21.1) | 21 | 0.19.3 | 0.116.15+1.21.1 | 0.30.2 | 21.1.269 | 52.1.22 |
 
-The Fabric file has no loader name in its filename. The other files contain `-quilt-`, `-neoforge-` or `-forge-`. Quilt includes the Fabric API modules it needs. Leave standalone Fabric API out of the Quilt instance. The sources, checksums and verification reports are for developers.
+**Fabric** uses the JAR without a loader name and requires Fabric API. **Quilt 1.21.1** also requires Fabric API. The three Quilt 26.x builds include their API modules, so leave standalone Fabric API out of those instances. **Forge** and **NeoForge** each have a dedicated build.
 
 ## What changed
 
-- Start with **B** to open a bag. **Help** shows your current controls. The menus label each transfer direction, let you preview shared settings and show how to use saved spots.
-- Pick an item for the front pocket, wear the bag over your armor or set it down. The buckles and flap move when the bag opens. The flap lifts less under an overhead connection.
-- Connect a bag to the steam engine. The strands narrow at the sockets, the wheel and dial move together, and the lights show which way resources travel. Watch green for items, blue for liquids and gold for power.
-- Choose liquids by name or example. Set pump rules for held bags, collect cooking XP and pause the engine without losing unfinished fuel.
+- Rework all six tiers with stitched pockets, paired buckles, reinforced corners and a rolled blanket. The blanket and handle lift with the lid. Your colors and pocket item stay on the bag.
+- See backpacks on eligible monsters. New spawns have a 1% chance by default. Set `carriers.enabled` to `false` to stop new assignments, or adjust `carriers.spawnChance` in `config/fabricated_backpacks.json`. Existing carriers keep their bags.
+- Keep tier weights, loot tables, armor checks and drop settings. Only monster types listed in the configured color or loot maps can receive a backpack.
+- Update the launcher icon and [gameplay gallery](GALLERY.md).
 
-[Gameplay gallery](GALLERY.md) · [First backpack](UI_REVISION.md) · [Machines](AUTOMATION.md)
+## Build a specific version
 
-## Build an older version
-
-Each release tag contains its own Minecraft bindings, dependency pins and test fixtures. To build it alongside your current checkout, use a separate worktree. For example, from a clone with the release tags available, run
+Each release tag contains its Minecraft bindings, dependency versions and resource generator. Check out the matching tag in a separate directory and use its [build guide](BUILDING.md). For example, to build the 26.3 release in PowerShell, run
 
 ```powershell
-git worktree add --detach ../backpacks-26.3 v1.0.1+mc26.3
+git worktree add --detach ../backpacks-26.3 v1.1.0+mc26.3
 Set-Location ../backpacks-26.3
-python tools/verify_evidence.py loaders --clients
-python distribution/bundle.py
+python distribution/model_release.py
 ```
 
-For 26.4 use `v1.0.1+mc26.4`. Check the selected checkout's `gradle.properties` before building. The [build guide](BUILDING.md) covers development commands.
+The model report records the loader, game version, model and texture integrity, and the SHA-256 hash of the packaged JAR. The 1.0.1 gameplay verification reports remain on their original releases.

@@ -1,6 +1,6 @@
 # Fabricated Backpacks
 
-Carry a bag over your armor, turn it into a portable workshop, or set it beside a steam engine to move items, liquids and power. Six tiers and 54 upgrades let you choose what to bring. Version **1.0.1** targets **Minecraft 26.4**. Back up your worlds before updating.
+Carry a bag over your armor, turn it into a portable workshop, or set it beside a steam engine to move items, liquids and power. Six tiers and 54 upgrades let you choose what to bring. Version **1.1.0** targets **Minecraft 26.4**. Back up your worlds before updating.
 
 [Watch the backpacks in action](https://www.curseforge.com/minecraft/mc-mods/fabricated-backpacks/gallery)
 
